@@ -1,0 +1,201 @@
+1<?xml version="1.0" encoding="utf-8"?>
+2<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+3    package="com.kosin.app"
+4    android:versionCode="1"
+5    android:versionName="1.0.0" >
+6
+7    <uses-sdk
+8        android:minSdkVersion="26"
+9        android:targetSdkVersion="35" />
+10
+11    <uses-permission android:name="android.permission.INTERNET" />
+11-->D:\KULIAH\SMST 3\kotlin kosin\app\src\main\AndroidManifest.xml:4:5-67
+11-->D:\KULIAH\SMST 3\kotlin kosin\app\src\main\AndroidManifest.xml:4:22-64
+12    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+12-->D:\KULIAH\SMST 3\kotlin kosin\app\src\main\AndroidManifest.xml:5:5-79
+12-->D:\KULIAH\SMST 3\kotlin kosin\app\src\main\AndroidManifest.xml:5:22-76
+13    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+13-->D:\KULIAH\SMST 3\kotlin kosin\app\src\main\AndroidManifest.xml:6:5-79
+13-->D:\KULIAH\SMST 3\kotlin kosin\app\src\main\AndroidManifest.xml:6:22-76
+14    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+14-->D:\KULIAH\SMST 3\kotlin kosin\app\src\main\AndroidManifest.xml:7:5-81
+14-->D:\KULIAH\SMST 3\kotlin kosin\app\src\main\AndroidManifest.xml:7:22-78
+15    per
+16    <permission
+16-->[androidx.core:core:1.15.0] C:\Users\user\.gradle\caches\9.3.0\transforms\e99a69273cf236cd770ed561b6740630\workspace\transformed\core-1.15.0\AndroidManifest.xml:22:5-24:47
+17        android:name="com.kosin.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+17-->[androidx.core:core:1.15.0] C:\Users\user\.gradle\caches\9.3.0\transforms\e99a69273cf236cd770ed561b6740630\workspace\transformed\core-1.15.0\AndroidManifest.xml:23:9-81
+18        android:protectionLevel="signature" />
+18-->[androidx.core:core:1.15.0] C:\Users\user\.gradle\caches\9.3.0\transforms\e99a69273cf236cd770ed561b6740630\workspace\transformed\core-1.15.0\AndroidManifest.xml:24:9-44
+19
+20    <uses-permission android:name="com.kosin.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" />
+20-->[androidx.core:core:1.15.0] C:\Users\user\.gradle\caches\9.3.0\transforms\e99a69273cf236cd770ed561b6740630\workspace\transformed\core-1.15.0\AndroidManifest.xml:26:5-97
+20-->[androidx.core:core:1.15.0] C:\Users\user\.gradle\caches\9.3.0\transforms\e99a69273cf236cd770ed561b6740630\workspace\transformed\core-1.15.0\AndroidManifest.xml:26:22-94
+21
+22    <supports-screens
+22-->[org.osmdroid:osmdroid-android:6.1.20] C:\Users\user\.gradle\caches\9.3.0\transforms\e0d20be56c5c56d5fd9a4037ba67a53b\workspace\transformed\osmdroid-android-6.1.20\AndroidManifest.xml:9:5-12:40
+23        android:anyDensity="true"
+23-->[org.osmdroid:osmdroid-android:6.1.20] C:\Users\user\.gradle\caches\9.3.0\transforms\e0d20be56c5c56d5fd9a4037ba67a53b\workspace\transformed\osmdroid-android-6.1.20\AndroidManifest.xml:10:9-34
+24        android:largeScreens="true"
+24-->[org.osmdroid:osmdroid-android:6.1.20] C:\Users\user\.gradle\caches\9.3.0\transforms\e0d20be56c5c56d5fd9a4037ba67a53b\workspace\transformed\osmdroid-android-6.1.20\AndroidManifest.xml:11:9-36
+25        android:normalScreens="true" />
+25-->[org.osmdroid:osmdroid-android:6.1.20] C:\Users\user\.gradle\caches\9.3.0\transforms\e0d20be56c5c56d5fd9a4037ba67a53b\workspace\transformed\osmdroid-android-6.1.20\AndroidManifest.xml:12:9-37
+26
+27    <uses-feature
+27-->[org.osmdroid:osmdroid-android:6.1.20] C:\Users\user\.gradle\caches\9.3.0\transforms\e0d20be56c5c56d5fd9a4037ba67a53b\workspace\transformed\osmdroid-android-6.1.20\AndroidManifest.xml:14:5-16:36
+28        android:name="android.hardware.location.network"
+28-->[org.osmdroid:osmdroid-android:6.1.20] C:\Users\user\.gradle\caches\9.3.0\transforms\e0d20be56c5c56d5fd9a4037ba67a53b\workspace\transformed\osmdroid-android-6.1.20\AndroidManifest.xml:15:9-57
+29        android:required="false" />
+29-->[org.osmdroid:osmdroid-android:6.1.20] C:\Users\user\.gradle\caches\9.3.0\transforms\e0d20be56c5c56d5fd9a4037ba67a53b\workspace\transformed\osmdroid-android-6.1.20\AndroidManifest.xml:16:9-33
+30    <uses-feature
+30-->[org.osmdroid:osmdroid-android:6.1.20] C:\Users\user\.gradle\caches\9.3.0\transforms\e0d20be56c5c56d5fd9a4037ba67a53b\workspace\transformed\osmdroid-android-6.1.20\AndroidManifest.xml:17:5-19:36
+31        android:name="android.hardware.location.gps"
+31-->[org.osmdroid:osmdroid-android:6.1.20] C:\Users\user\.gradle\caches\9.3.0\transforms\e0d20be56c5c56d5fd9a4037ba67a53b\workspace\transformed\osmdroid-android-6.1.20\AndroidManifest.xml:18:9-53
+32        android:required="false" />
+32-->[org.osmdroid:osmdroid-android:6.1.20] C:\Users\user\.gradle\caches\9.3.0\transforms\e0d20be56c5c56d5fd9a4037ba67a53b\workspace\transformed\osmdroid-android-6.1.20\AndroidManifest.xml:19:9-33
+33    <uses-feature
+33-->[org.osmdroid:osmdroid-android:6.1.20] C:\Users\user\.gradle\caches\9.3.0\transforms\e0d20be56c5c56d5fd9a4037ba67a53b\workspace\transformed\osmdroid-android-6.1.20\AndroidManifest.xml:20:5-22:36
+34        android:name="android.hardware.telephony"
+34-->[org.osmdroid:osmdroid-android:6.1.20] C:\Users\user\.gradle\caches\9.3.0\transforms\e0d20be56c5c56d5fd9a4037ba67a53b\workspace\transformed\osmdroid-android-6.1.20\AndroidManifest.xml:21:9-50
+35        android:required="false" />
+35-->[org.osmdroid:osmdroid-android:6.1.20] C:\Users\user\.gradle\caches\9.3.0\transforms\e0d20be56c5c56d5fd9a4037ba67a53b\workspace\transformed\osmdroid-android-6.1.20\AndroidManifest.xml:22:9-33
+36    <uses-feature
+36-->[org.osmdroid:osmdroid-android:6.1.20] C:\Users\user\.gradle\caches\9.3.0\transforms\e0d20be56c5c56d5fd9a4037ba67a53b\workspace\transformed\osmdroid-android-6.1.20\AndroidManifest.xml:23:5-25:36
+37        android:name="android.hardware.wifi"
+37-->[org.osmdroid:osmdroid-android:6.1.20] C:\Users\user\.gradle\caches\9.3.0\transforms\e0d20be56c5c56d5fd9a4037ba67a53b\workspace\transformed\osmdroid-android-6.1.20\AndroidManifest.xml:24:9-45
+38        android:required="false" />
+38-->[org.osmdroid:osmdroid-android:6.1.20] C:\Users\user\.gradle\caches\9.3.0\transforms\e0d20be56c5c56d5fd9a4037ba67a53b\workspace\transformed\osmdroid-android-6.1.20\AndroidManifest.xml:25:9-33
+39
+40    <application
+40-->D:\KULIAH\SMST 3\kotlin kosin\app\src\main\AndroidManifest.xml:9:8-27:19
+41        android:name="com.kosin.app.KosinApplication"
+41-->D:\KULIAH\SMST 3\kotlin kosin\app\src\main\AndroidManifest.xml:10:9-41
+42        android:allowBackup="true"
+42-->D:\KULIAH\SMST 3\kotlin kosin\app\src\main\AndroidManifest.xml:11:9-35
+43        android:appComponentFactory="androidx.core.app.CoreComponentFactory"
+43-->[androidx.core:core:1.15.0] C:\Users\user\.gradle\caches\9.3.0\transforms\e99a69273cf236cd770ed561b6740630\workspace\transformed\core-1.15.0\AndroidManifest.xml:28:18-86
+44        android:debuggable="true"
+45        android:extractNativeLibs="false"
+46        android:icon="@drawable/ic_launcher_kosin"
+46-->D:\KULIAH\SMST 3\kotlin kosin\app\src\main\AndroidManifest.xml:12:9-51
+47        android:label="KOSIN"
+47-->D:\KULIAH\SMST 3\kotlin kosin\app\src\main\AndroidManifest.xml:13:9-30
+48        android:roundIcon="@drawable/ic_launcher_kosin"
+48-->D:\KULIAH\SMST 3\kotlin kosin\app\src\main\AndroidManifest.xml:14:9-56
+49        android:supportsRtl="true"
+49-->D:\KULIAH\SMST 3\kotlin kosin\app\src\main\AndroidManifest.xml:15:9-35
+50        android:testOnly="true"
+51        android:theme="@android:style/Theme.Material.Light.NoActionBar" >
+51-->D:\KULIAH\SMST 3\kotlin kosin\app\src\main\AndroidManifest.xml:16:9-72
+52        <activity
+52-->D:\KULIAH\SMST 3\kotlin kosin\app\src\main\AndroidManifest.xml:18:9-26:20
+53            android:name="com.kosin.app.MainActivity"
+53-->D:\KULIAH\SMST 3\kotlin kosin\app\src\main\AndroidManifest.xml:19:13-41
+54            android:exported="true"
+54-->D:\KULIAH\SMST 3\kotlin kosin\app\src\main\AndroidManifest.xml:20:13-36
+55            android:windowSoftInputMode="adjustResize" >
+55-->D:\KULIAH\SMST 3\kotlin kosin\app\src\main\AndroidManifest.xml:21:13-55
+56            <intent-filter>
+56-->D:\KULIAH\SMST 3\kotlin kosin\app\src\main\AndroidManifest.xml:22:13-25:29
+57                <action android:name="android.intent.action.MAIN" />
+57-->D:\KULIAH\SMST 3\kotlin kosin\app\src\main\AndroidManifest.xml:23:17-69
+57-->D:\KULIAH\SMST 3\kotlin kosin\app\src\main\AndroidManifest.xml:23:25-66
+58
+59                <category android:name="android.intent.category.LAUNCHER" />
+59-->D:\KULIAH\SMST 3\kotlin kosin\app\src\main\AndroidManifest.xml:24:17-77
+59-->D:\KULIAH\SMST 3\kotlin kosin\app\src\main\AndroidManifest.xml:24:27-74
+60            </intent-filter>
+61        </activity>
+62        <activity
+62-->[androidx.compose.ui:ui-tooling-android:1.7.5] C:\Users\user\.gradle\caches\9.3.0\transforms\52a6f102573bdae16c72d94d8c68ef65\workspace\transformed\ui-tooling-release\AndroidManifest.xml:23:9-25:39
+63            android:name="androidx.compose.ui.tooling.PreviewActivity"
+63-->[androidx.compose.ui:ui-tooling-android:1.7.5] C:\Users\user\.gradle\caches\9.3.0\transforms\52a6f102573bdae16c72d94d8c68ef65\workspace\transformed\ui-tooling-release\AndroidManifest.xml:24:13-71
+64            android:exported="true" />
+64-->[androidx.compose.ui:ui-tooling-android:1.7.5] C:\Users\user\.gradle\caches\9.3.0\transforms\52a6f102573bdae16c72d94d8c68ef65\workspace\transformed\ui-tooling-release\AndroidManifest.xml:25:13-36
+65
+66        <provider
+66-->[io.github.jan-tennert.supabase:storage-kt-android-debug:3.0.3] C:\Users\user\.gradle\caches\9.3.0\transforms\0a6c91462ed5811727ddd935f0687541\workspace\transformed\storage-kt-debug\AndroidManifest.xml:9:9-17:20
+67            android:name="androidx.startup.InitializationProvider"
+67-->[io.github.jan-tennert.supabase:storage-kt-android-debug:3.0.3] C:\Users\user\.gradle\caches\9.3.0\transforms\0a6c91462ed5811727ddd935f0687541\workspace\transformed\storage-kt-debug\AndroidManifest.xml:10:13-67
+68            android:authorities="com.kosin.app.androidx-startup"
+68-->[io.github.jan-tennert.supabase:storage-kt-android-debug:3.0.3] C:\Users\user\.gradle\caches\9.3.0\transforms\0a6c91462ed5811727ddd935f0687541\workspace\transformed\storage-kt-debug\AndroidManifest.xml:11:13-68
+69            android:exported="false" >
+69-->[io.github.jan-tennert.supabase:storage-kt-android-debug:3.0.3] C:\Users\user\.gradle\caches\9.3.0\transforms\0a6c91462ed5811727ddd935f0687541\workspace\transformed\storage-kt-debug\AndroidManifest.xml:12:13-37
+70            <meta-data
+70-->[io.github.jan-tennert.supabase:storage-kt-android-debug:3.0.3] C:\Users\user\.gradle\caches\9.3.0\transforms\0a6c91462ed5811727ddd935f0687541\workspace\transformed\storage-kt-debug\AndroidManifest.xml:14:13-16:52
+71                android:name="io.github.jan.supabase.storage.SupabaseInitializer"
+71-->[io.github.jan-tennert.supabase:storage-kt-android-debug:3.0.3] C:\Users\user\.gradle\caches\9.3.0\transforms\0a6c91462ed5811727ddd935f0687541\workspace\transformed\storage-kt-debug\AndroidManifest.xml:15:17-82
+72                android:value="androidx.startup" />
+72-->[io.github.jan-tennert.supabase:storage-kt-android-debug:3.0.3] C:\Users\user\.gradle\caches\9.3.0\transforms\0a6c91462ed5811727ddd935f0687541\workspace\transformed\storage-kt-debug\AndroidManifest.xml:16:17-49
+73            <meta-data
+73-->[io.github.jan-tennert.supabase:auth-kt-android-debug:3.0.3] C:\Users\user\.gradle\caches\9.3.0\transforms\f25a45abceb488e124dc3c7a9b504f7d\workspace\transformed\auth-kt-debug\AndroidManifest.xml:14:13-16:52
+74                android:name="io.github.jan.supabase.auth.SupabaseInitializer"
+74-->[io.github.jan-tennert.supabase:auth-kt-android-debug:3.0.3] C:\Users\user\.gradle\caches\9.3.0\transforms\f25a45abceb488e124dc3c7a9b504f7d\workspace\transformed\auth-kt-debug\AndroidManifest.xml:15:17-79
+75                android:value="androidx.startup" />
+75-->[io.github.jan-tennert.supabase:auth-kt-android-debug:3.0.3] C:\Users\user\.gradle\caches\9.3.0\transforms\f25a45abceb488e124dc3c7a9b504f7d\workspace\transformed\auth-kt-debug\AndroidManifest.xml:16:17-49
+76            <meta-data
+76-->[androidx.emoji2:emoji2:1.3.0] C:\Users\user\.gradle\caches\9.3.0\transforms\daa0c8f1f2161d45b9136cafd75869bd\workspace\transformed\emoji2-1.3.0\AndroidManifest.xml:29:13-31:52
+77                android:name="androidx.emoji2.text.EmojiCompatInitializer"
+77-->[androidx.emoji2:emoji2:1.3.0] C:\Users\user\.gradle\caches\9.3.0\transforms\daa0c8f1f2161d45b9136cafd75869bd\workspace\transformed\emoji2-1.3.0\AndroidManifest.xml:30:17-75
+78                android:value="androidx.startup" />
+78-->[androidx.emoji2:emoji2:1.3.0] C:\Users\user\.gradle\caches\9.3.0\transforms\daa0c8f1f2161d45b9136cafd75869bd\workspace\transformed\emoji2-1.3.0\AndroidManifest.xml:31:17-49
+79            <meta-data
+79-->[androidx.lifecycle:lifecycle-process:2.8.7] C:\Users\user\.gradle\caches\9.3.0\transforms\a08ad2807c5cc953f96bbedae04dafdf\workspace\transformed\lifecycle-process-2.8.7\AndroidManifest.xml:29:13-31:52
+80                android:name="androidx.lifecycle.ProcessLifecycleInitializer"
+80-->[androidx.lifecycle:lifecycle-process:2.8.7] C:\Users\user\.gradle\caches\9.3.0\transforms\a08ad2807c5cc953f96bbedae04dafdf\workspace\transformed\lifecycle-process-2.8.7\AndroidManifest.xml:30:17-78
+81                android:value="androidx.startup" />
+81-->[androidx.lifecycle:lifecycle-process:2.8.7] C:\Users\user\.gradle\caches\9.3.0\transforms\a08ad2807c5cc953f96bbedae04dafdf\workspace\transformed\lifecycle-process-2.8.7\AndroidManifest.xml:31:17-49
+82            <meta-data
+82-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\user\.gradle\caches\9.3.0\transforms\ab5f097f299890db598c7e73df0044dd\workspace\transformed\profileinstaller-1.3.1\AndroidManifest.xml:29:13-31:52
+83                android:name="androidx.profileinstaller.ProfileInstallerInitializer"
+83-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\user\.gradle\caches\9.3.0\transforms\ab5f097f299890db598c7e73df0044dd\workspace\transformed\profileinstaller-1.3.1\AndroidManifest.xml:30:17-85
+84                android:value="androidx.startup" />
+84-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\user\.gradle\caches\9.3.0\transforms\ab5f097f299890db598c7e73df0044dd\workspace\transformed\profileinstaller-1.3.1\AndroidManifest.xml:31:17-49
+85            <meta-data
+85-->[com.russhwolf:multiplatform-settings-no-arg-android-debug:1.3.0] C:\Users\user\.gradle\caches\9.3.0\transforms\9534facdbde524a9a52fa7c3e6370b08\workspace\transformed\multiplatform-settings-no-arg-debug\AndroidManifest.xml:29:13-31:52
+86                android:name="com.russhwolf.settings.SettingsInitializer"
+86-->[com.russhwolf:multiplatform-settings-no-arg-android-debug:1.3.0] C:\Users\user\.gradle\caches\9.3.0\transforms\9534facdbde524a9a52fa7c3e6370b08\workspace\transformed\multiplatform-settings-no-arg-debug\AndroidManifest.xml:30:17-74
+87                android:value="androidx.startup" />
+87-->[com.russhwolf:multiplatform-settings-no-arg-android-debug:1.3.0] C:\Users\user\.gradle\caches\9.3.0\transforms\9534facdbde524a9a52fa7c3e6370b08\workspace\transformed\multiplatform-settings-no-arg-debug\AndroidManifest.xml:31:17-49
+88        </provider>
+89
+90        <receiver
+90-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\user\.gradle\caches\9.3.0\transforms\ab5f097f299890db598c7e73df0044dd\workspace\transformed\profileinstaller-1.3.1\AndroidManifest.xml:34:9-52:20
+91            android:name="androidx.profileinstaller.ProfileInstallReceiver"
+91-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\user\.gradle\caches\9.3.0\transforms\ab5f097f299890db598c7e73df0044dd\workspace\transformed\profileinstaller-1.3.1\AndroidManifest.xml:35:13-76
+92            android:directBootAware="false"
+92-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\user\.gradle\caches\9.3.0\transforms\ab5f097f299890db598c7e73df0044dd\workspace\transformed\profileinstaller-1.3.1\AndroidManifest.xml:36:13-44
+93            android:enabled="true"
+93-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\user\.gradle\caches\9.3.0\transforms\ab5f097f299890db598c7e73df0044dd\workspace\transformed\profileinstaller-1.3.1\AndroidManifest.xml:37:13-35
+94            android:exported="true"
+94-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\user\.gradle\caches\9.3.0\transforms\ab5f097f299890db598c7e73df0044dd\workspace\transformed\profileinstaller-1.3.1\AndroidManifest.xml:38:13-36
+95            android:permission="android.permission.DUMP" >
+95-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\user\.gradle\caches\9.3.0\transforms\ab5f097f299890db598c7e73df0044dd\workspace\transformed\profileinstaller-1.3.1\AndroidManifest.xml:39:13-57
+96            <intent-filter>
+96-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\user\.gradle\caches\9.3.0\transforms\ab5f097f299890db598c7e73df0044dd\workspace\transformed\profileinstaller-1.3.1\AndroidManifest.xml:40:13-42:29
+97                <action android:name="androidx.profileinstaller.action.INSTALL_PROFILE" />
+97-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\user\.gradle\caches\9.3.0\transforms\ab5f097f299890db598c7e73df0044dd\workspace\transformed\profileinstaller-1.3.1\AndroidManifest.xml:41:17-91
+97-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\user\.gradle\caches\9.3.0\transforms\ab5f097f299890db598c7e73df0044dd\workspace\transformed\profileinstaller-1.3.1\AndroidManifest.xml:41:25-88
+98            </intent-filter>
+99            <intent-filter>
+99-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\user\.gradle\caches\9.3.0\transforms\ab5f097f299890db598c7e73df0044dd\workspace\transformed\profileinstaller-1.3.1\AndroidManifest.xml:43:13-45:29
+100                <action android:name="androidx.profileinstaller.action.SKIP_FILE" />
+100-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\user\.gradle\caches\9.3.0\transforms\ab5f097f299890db598c7e73df0044dd\workspace\transformed\profileinstaller-1.3.1\AndroidManifest.xml:44:17-85
+100-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\user\.gradle\caches\9.3.0\transforms\ab5f097f299890db598c7e73df0044dd\workspace\transformed\profileinstaller-1.3.1\AndroidManifest.xml:44:25-82
+101            </intent-filter>
+102            <intent-filter>
+102-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\user\.gradle\caches\9.3.0\transforms\ab5f097f299890db598c7e73df0044dd\workspace\transformed\profileinstaller-1.3.1\AndroidManifest.xml:46:13-48:29
+103                <action android:name="androidx.profileinstaller.action.SAVE_PROFILE" />
+103-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\user\.gradle\caches\9.3.0\transforms\ab5f097f299890db598c7e73df0044dd\workspace\transformed\profileinstaller-1.3.1\AndroidManifest.xml:47:17-88
+103-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\user\.gradle\caches\9.3.0\transforms\ab5f097f299890db598c7e73df0044dd\workspace\transformed\profileinstaller-1.3.1\AndroidManifest.xml:47:25-85
+104            </intent-filter>
+105            <intent-filter>
+105-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\user\.gradle\caches\9.3.0\transforms\ab5f097f299890db598c7e73df0044dd\workspace\transformed\profileinstaller-1.3.1\AndroidManifest.xml:49:13-51:29
+106                <action android:name="androidx.profileinstaller.action.BENCHMARK_OPERATION" />
+106-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\user\.gradle\caches\9.3.0\transforms\ab5f097f299890db598c7e73df0044dd\workspace\transformed\profileinstaller-1.3.1\AndroidManifest.xml:50:17-95
+106-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\user\.gradle\caches\9.3.0\transforms\ab5f097f299890db598c7e73df0044dd\workspace\transformed\profileinstaller-1.3.1\AndroidManifest.xml:50:25-92
+107            </intent-filter>
+108        </receiver>
+109    </application>
+110
+111</manifest>

@@ -1,0 +1,123 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="85 95 342 320" width="100%" height="100%">
+  <defs>
+    <!-- Bayangan lembut antar lapisan pita -->
+    <filter id="softLuxuryShadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="-4" dy="10" stdDeviation="8" flood-color="#230F66" flood-opacity="0.38" />
+    </filter>
+
+    <!-- 1. Gradasi Kubah Belakang (Ungu Gelap #4826AB ke Ungu Utama #632FF1) -->
+    <linearGradient id="backArchGrad" x1="0%" y1="100%" x2="85%" y2="0%">
+      <stop offset="0%" stop-color="#4826AB" />
+      <stop offset="50%" stop-color="#5423E6" />
+      <stop offset="100%" stop-color="#8156FA" />
+    </linearGradient>
+
+    <!-- 2. Lipatan Cahaya Kubah Belakang -->
+    <linearGradient id="backFoldGrad" x1="0%" y1="80%" x2="100%" y2="10%">
+      <stop offset="0%" stop-color="#4826AB" />
+      <stop offset="55%" stop-color="#6E40F6" />
+      <stop offset="100%" stop-color="#4826AB" />
+    </linearGradient>
+
+    <!-- 3. Gradasi Pita Utama Depan (Ungu Tua ke Ungu Sangat Muda) -->
+    <linearGradient id="frontRibbonGrad" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#4826AB" />
+      <stop offset="30%" stop-color="#5423E6" />
+      <stop offset="65%" stop-color="#8156FA" />
+      <stop offset="100%" stop-color="#C2A9F7" />
+    </linearGradient>
+
+    <!-- 4. Kilau Mahkota 3D (Persis Efek Mengilap pada LogoKosin.svg) -->
+    <linearGradient id="glossyEdgeGrad" x1="10%" y1="60%" x2="95%" y2="15%">
+      <stop offset="0%" stop-color="#6E40F6" />
+      <stop offset="45%" stop-color="#9673F9" />
+      <stop offset="80%" stop-color="#F8F5FE" />
+      <stop offset="100%" stop-color="#C2A9F7" />
+    </linearGradient>
+
+    <!-- 5. Gradasi Pita Dasar & Pintu Dalam -->
+    <linearGradient id="innerSwooshGrad" x1="0%" y1="80%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#4826AB" />
+      <stop offset="40%" stop-color="#632FF1" />
+      <stop offset="80%" stop-color="#9673F9" />
+      <stop offset="100%" stop-color="#F8F5FE" />
+    </linearGradient>
+
+    <!-- Clip Path 1: Kubah Pelindung Belakang yang Menyatu ke Dasar Bawah -->
+    <clipPath id="clipBackSanctuary">
+      <path d="M 116 254
+               C 116 168, 182 110, 264 110
+               C 320 110, 368 142, 386 192
+               A 24 24 0 0 1 341 208
+               C 329 176, 299 158, 264 158
+               C 208 158, 164 198, 164 254
+               L 164 312
+               C 164 334, 180 348, 204 348
+               L 234 348
+               C 254 348, 266 336, 266 316
+               L 266 258
+               A 24 24 0 0 1 314 258
+               L 314 316
+               C 314 364, 282 396, 234 396
+               L 204 396
+               C 152 396, 116 362, 116 312 Z" />
+    </clipPath>
+
+    <!-- Clip Path 2: Pita Kubah Depan yang Melengkung Elegan -->
+    <clipPath id="clipFrontArch">
+      <path d="M 184 268
+               C 184 194, 240 142, 310 142
+               C 368 142, 408 186, 408 252
+               L 408 358
+               A 24 24 0 0 1 360 358
+               L 360 252
+               C 360 212, 340 190, 310 190
+               C 266 190, 232 222, 232 268
+               A 24 24 0 0 1 184 268 Z" />
+    </clipPath>
+  </defs>
+
+  <!-- ================================================================= -->
+  <!-- 1. PITA KUBAH BELAKANG & LANTAI DASAR MENYATU (SIMPEL & KOKOH)    -->
+  <!-- ================================================================= -->
+  <g clip-path="url(#clipBackSanctuary)">
+    <!-- Warna Dasar Lengkungan Belakang -->
+    <rect x="105" y="100" width="295" height="305" fill="url(#backArchGrad)" />
+
+    <!-- Bayangan Dalam di Bawah Perpotongan Pita Depan -->
+    <path d="M 180 120 C 250 120, 330 160, 375 220 L 390 120 L 180 100 Z" fill="#230F66" opacity="0.45" />
+
+    <!-- Lipatan 3D Pita Atas Belakang -->
+    <path d="M 116 270
+             C 116 180, 185 122, 272 134
+             C 320 140, 355 165, 378 205
+             L 385 100 L 105 100 Z" fill="url(#backFoldGrad)" />
+
+    <!-- Sapuan Cahaya Lembut dari Lantai Bawah Naik ke Pilar Tengah -->
+    <path d="M 116 300
+             C 116 360, 152 396, 204 396
+             L 234 396
+             C 282 396, 314 364, 314 316
+             L 314 230
+             L 255 230
+             L 255 340
+             L 116 340 Z" fill="url(#innerSwooshGrad)" />
+  </g>
+
+  <!-- ================================================================= -->
+  <!-- 2. PITA MAHKOTA DEPAN (EFEK KILAU 3D KHAS LOGOKOSIN.SVG)          -->
+  <!-- ================================================================= -->
+  <g filter="url(#softLuxuryShadow)">
+    <g clip-path="url(#clipFrontArch)">
+      <!-- Warna Dasar Pita Depan -->
+      <rect x="175" y="135" width="240" height="255" fill="url(#frontRibbonGrad)" />
+
+      <!-- Lipatan Cahaya Mengilap di Puncak Kanan -->
+      <path d="M 184 268
+               C 192 186, 252 142, 316 142
+               C 374 142, 408 188, 408 265
+               C 394 210, 354 190, 310 190
+               C 260 190, 212 220, 184 285 Z" fill="url(#glossyEdgeGrad)" />
+    </g>
+  </g>
+</svg>

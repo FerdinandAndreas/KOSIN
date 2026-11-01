@@ -1,0 +1,794 @@
+package com.kosin.app.presentation.auth
+
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Phone
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.hilt.navigation.compose.hiltViewModel
+import com.kosin.app.core.components.KosinLogo
+import com.kosin.app.core.theme.PlusJakartaSansFamily
+
+// Warna spesifik Figma Auth (Image 5 & Image 6)
+private val AuthPurplePrimary = Color(0xFF5341CD)
+private val AuthPurpleSoftBg = Color(0xFFF1EBFF)
+private val AuthTextDark = Color(0xFF1B1736)
+private val AuthTextMuted = Color(0xFF797587)
+private val AuthBg = Color(0xFFFAF9FF)
+private val AuthInputBorder = Color(0xFFF1EBFF)
+
+@Composable
+fun AuthScreen(
+    initialIsRegister: Boolean = false,
+    onNavigateBack: () -> Unit,
+    onAuthSuccess: () -> Unit,
+    viewModel: AuthViewModel = hiltViewModel(),
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    var isRegister by remember { mutableStateOf(initialIsRegister) }
+
+    var fullName by remember { mutableStateOf("") }
+    var email by remember { mutableStateOf("") }
+    var phone by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var passwordVisible by remember { mutableStateOf(false) }
+
+    var showForgotPasswordDialog by remember { mutableStateOf(false) }
+    var forgotPasswordEmail by remember { mutableStateOf("") }
+
+    val uiState by viewModel.uiState.collectAsState()
+    val isLoading = uiState is AuthUiState.Loading
+
+    // Memuat grafis bawah 'Madiun Smart Living' dari assets
+    val bottomIllustrationBitmap = remember {
+        try {
+            context.assets.open("animasibawahlogin.png").use { stream ->
+                val options = BitmapFactory.Options().apply {
+                    inPreferredConfig = Bitmap.Config.ARGB_8888
+                }
+                BitmapFactory.decodeStream(stream, null, options)?.asImageBitmap()
+            }
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(AuthBg)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp)
+            .padding(top = 16.dp, bottom = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        // Baris Navigasi Kembali Minimalis
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Start
+        ) {
+            IconButton(
+                onClick = onNavigateBack,
+                modifier = Modifier
+                    .size(38.dp)
+                    .clip(CircleShape)
+                    .background(Color.White)
+                    .border(1.dp, AuthInputBorder, CircleShape)
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "Kembali",
+                    tint = AuthTextDark,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        // 1. Logo KOSIN & Subtitle (Figma Image 5 & 6)
+        KosinLogo(size = 72.dp)
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Text(
+            text = "KOSIN",
+            fontFamily = PlusJakartaSansFamily,
+            fontSize = 24.sp,
+            fontWeight = FontWeight.ExtraBold,
+            color = AuthTextDark,
+            letterSpacing = 1.sp
+        )
+
+        Spacer(modifier = Modifier.height(4.dp))
+
+        Text(
+            text = "Cari Kos dan Kelola Properti",
+            fontFamily = PlusJakartaSansFamily,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Medium,
+            color = AuthTextMuted
+        )
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        // 2. Segmented Pill Tab: [ Masuk | Daftar ] (Image 5 & 6)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+                .clip(RoundedCornerShape(50))
+                .background(AuthPurpleSoftBg)
+                .padding(4.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxSize(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // Tab Masuk
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .   fillMaxHeight()
+                        .shadow(
+                            elevation = if (!isRegister) 2.dp else 0.dp,
+                            shape = RoundedCornerShape(50),
+                            spotColor = Color(0x335341CD)
+                        )
+                        .clip(RoundedCornerShape(50))
+                        .background(if (!isRegister) AuthPurplePrimary else Color.Transparent)
+                        .clickable {
+                            isRegister = false
+                            viewModel.resetState()
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Masuk",
+                        fontFamily = PlusJakartaSansFamily,
+                        fontSize = 14.sp,
+                        fontWeight = if (!isRegister) FontWeight.Bold else FontWeight.Medium,
+                        color = if (!isRegister) Color.White else AuthTextDark
+                    )
+                }
+
+                // Tab Daftar
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .shadow(
+                            elevation = if (isRegister) 2.dp else 0.dp,
+                            shape = RoundedCornerShape(50),
+                            spotColor = Color(0x335341CD)
+                        )
+                        .clip(RoundedCornerShape(50))
+                        .background(if (isRegister) AuthPurplePrimary else Color.Transparent)
+                        .clickable {
+                            isRegister = true
+                            viewModel.resetState()
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Daftar",
+                        fontFamily = PlusJakartaSansFamily,
+                        fontSize = 14.sp,
+                        fontWeight = if (isRegister) FontWeight.Bold else FontWeight.Medium,
+                        color = if (isRegister) Color.White else AuthTextDark
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(20.dp))
+
+        // 3. Form Input Fields (Sesuai Mockup Figma Image 5 & 6)
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            if (isRegister) {
+                // Field 1: Nama Lengkap
+                AuthFormField(
+                    label = "Nama Lengkap",
+                    value = fullName,
+                    onValueChange = {
+                        fullName = it
+                        if (uiState is AuthUiState.Error) viewModel.resetState()
+                    },
+                    placeholder = "Contoh: Naufal Rizqi",
+                    leadingIcon = Icons.Default.Person
+                )
+
+                // Field 2: Alamat Email
+                AuthFormField(
+                    label = "Alamat Email",
+                    value = email,
+                    onValueChange = {
+                        email = it
+                        if (uiState is AuthUiState.Error) viewModel.resetState()
+                    },
+                    placeholder = "nama@email.com",
+                    leadingIcon = Icons.Default.Email,
+                    keyboardType = KeyboardType.Email
+                )
+
+                // Field 3: Nomor WhatsApp / HP dengan prefix +62
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = "Nomor WhatsApp / HP",
+                        fontFamily = PlusJakartaSansFamily,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = AuthTextDark
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp)
+                            .shadow(elevation = 1.dp, shape = RoundedCornerShape(16.dp), spotColor = Color(0x1404164D))
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(Color.White)
+                            .border(1.dp, AuthInputBorder, RoundedCornerShape(16.dp))
+                            .padding(horizontal = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Phone,
+                            contentDescription = null,
+                            tint = AuthPurplePrimary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text(
+                            text = "+62",
+                            fontFamily = PlusJakartaSansFamily,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = AuthTextDark
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Box(
+                            modifier = Modifier
+                                .width(1.dp)
+                                .height(20.dp)
+                                .background(Color(0xFFE5DEFF))
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Box(modifier = Modifier.weight(1f)) {
+                            if (phone.isEmpty()) {
+                                Text(
+                                    text = "812 3456 7890",
+                                    fontFamily = PlusJakartaSansFamily,
+                                    fontSize = 13.sp,
+                                    color = AuthTextMuted
+                                )
+                            }
+                            BasicTextField(
+                                value = phone,
+                                onValueChange = {
+                                    phone = it
+                                    if (uiState is AuthUiState.Error) viewModel.resetState()
+                                },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                                textStyle = TextStyle(
+                                    fontFamily = PlusJakartaSansFamily,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = AuthTextDark
+                                ),
+                                cursorBrush = SolidColor(AuthPurplePrimary),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    }
+                }
+
+                // Field 4: Kata Sandi
+                AuthFormField(
+                    label = "Kata Sandi",
+                    value = password,
+                    onValueChange = {
+                        password = it
+                        if (uiState is AuthUiState.Error) viewModel.resetState()
+                    },
+                    placeholder = "Minimal 8 karakter",
+                    leadingIcon = Icons.Default.Lock,
+                    isPassword = true,
+                    passwordVisible = passwordVisible,
+                    onTogglePasswordVisible = { passwordVisible = !passwordVisible }
+                )
+
+                // Pesan Validasi saat Daftar jika ada ketentuan yang belum terpenuhi
+                if (uiState is AuthUiState.Error) {
+                    val errorMsg = (uiState as AuthUiState.Error).message
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 2.dp, start = 4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.ErrorOutline,
+                            contentDescription = null,
+                            tint = Color(0xFFE53935),
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = errorMsg,
+                            fontFamily = PlusJakartaSansFamily,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = Color(0xFFE53935)
+                        )
+                    }
+                }
+            } else {
+                // Masuk Mode: Email & Password
+                AuthFormField(
+                    label = "Alamat Email",
+                    value = email,
+                    onValueChange = {
+                        email = it
+                        if (uiState is AuthUiState.Error) viewModel.resetState()
+                        viewModel.checkEmailSuspension(it)
+                    },
+                    placeholder = "nama@email.com",
+                    leadingIcon = Icons.Default.Email,
+                    keyboardType = KeyboardType.Email
+                )
+
+                AuthFormField(
+                    label = "Kata Sandi",
+                    value = password,
+                    onValueChange = {
+                        password = it
+                        if (uiState is AuthUiState.Error) viewModel.resetState()
+                    },
+                    placeholder = "Minimal 8 karakter",
+                    leadingIcon = Icons.Default.Lock,
+                    isPassword = true,
+                    passwordVisible = passwordVisible,
+                    onTogglePasswordVisible = { passwordVisible = !passwordVisible }
+                )
+
+                // Tautan Lupa Kata Sandi
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    Text(
+                        text = "Lupa Kata Sandi?",
+                        fontFamily = PlusJakartaSansFamily,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = AuthPurplePrimary,
+                        modifier = Modifier
+                            .clickable {
+                                forgotPasswordEmail = email.trim()
+                                showForgotPasswordDialog = true
+                            }
+                            .padding(top = 2.dp, bottom = 4.dp, end = 2.dp)
+                    )
+                }
+
+                // Pesan Kesalahan saat Masuk (Ditempatkan langsung di bawah kolom kata sandi dengan icon Image #5)
+                val isAccountSuspended = !isRegister && uiState is AuthUiState.Suspended
+                val isLoginError = !isRegister && uiState is AuthUiState.Error
+                if (isAccountSuspended || isLoginError) {
+                    val message = if (isAccountSuspended) {
+                        "Terlalu banyak percobaan login. Silakan coba kembali nanti."
+                    } else {
+                        "Email atau kata sandi yang Anda masukkan salah"
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 2.dp, start = 4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.ErrorOutline,
+                            contentDescription = null,
+                            tint = Color(0xFFE53935),
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = message,
+                            fontFamily = PlusJakartaSansFamily,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = Color(0xFFE53935)
+                        )
+                    }
+                }
+            }
+        }
+
+        // Pesan Sukses jika pengiriman email reset kata sandi berhasil
+        if (uiState is AuthUiState.Success && !isRegister) {
+            Spacer(modifier = Modifier.height(10.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color(0xFFE8F5E9))
+                    .border(1.dp, Color(0xFFA5D6A7), RoundedCornerShape(12.dp))
+                    .padding(12.dp)
+            ) {
+                Text(
+                    text = (uiState as AuthUiState.Success).message,
+                    fontFamily = PlusJakartaSansFamily,
+                    fontSize = 12.sp,
+                    color = Color(0xFF2E7D32),
+                    lineHeight = 16.sp
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(18.dp))
+
+        // 4. Syarat & Ketentuan Disclaimer (Image 5 & 6)
+        Text(
+            text = buildAnnotatedString {
+                append("Dengan mendaftar, Anda menyetujui ")
+                withStyle(SpanStyle(color = AuthPurplePrimary, fontWeight = FontWeight.SemiBold)) {
+                    append("Syarat &\nKetentuan")
+                }
+                append(" serta Kebijakan Privasi KOSIN Madiun.")
+            },
+            fontFamily = PlusJakartaSansFamily,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Normal,
+            color = AuthTextMuted,
+            textAlign = TextAlign.Center,
+            lineHeight = 18.sp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp)
+        )
+
+        Spacer(modifier = Modifier.height(20.dp))
+
+        // 5. Tombol Aksi Utama (Daftar Sekarang / Masuk)
+        val isSuspended = !isRegister && uiState is AuthUiState.Suspended
+        val isButtonEnabled = !isLoading && !isSuspended
+        val buttonBackground = if (isSuspended) Color(0xFFBDBDBD) else AuthPurplePrimary
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(52.dp)
+                .shadow(elevation = if (isSuspended) 0.dp else 4.dp, shape = RoundedCornerShape(50), spotColor = Color(0x3D5341CD))
+                .clip(RoundedCornerShape(50))
+                .background(buttonBackground)
+                .clickable(enabled = isButtonEnabled) {
+                    if (isRegister) {
+                        val cleanPhone = phone.trim()
+                        val fullPhoneNumber = when {
+                            cleanPhone.startsWith("+62") -> cleanPhone
+                            cleanPhone.startsWith("0") -> "+62" + cleanPhone.substring(1)
+                            cleanPhone.startsWith("62") -> "+$cleanPhone"
+                            else -> "+62$cleanPhone"
+                        }
+                        viewModel.register(
+                            fullName = fullName,
+                            email = email,
+                            phone = fullPhoneNumber,
+                            password = password,
+                            role = "tenant",
+                            onSuccess = onAuthSuccess
+                        )
+                    } else {
+                        viewModel.login(
+                            email = email,
+                            password = password,
+                            onSuccess = onAuthSuccess
+                        )
+                    }
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            if (isLoading) {
+                CircularProgressIndicator(
+                    color = Color.White,
+                    modifier = Modifier.size(24.dp),
+                    strokeWidth = 2.5.dp
+                )
+            } else if (isSuspended) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Lock,
+                        contentDescription = "Terkunci",
+                        tint = Color(0xFF757575),
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = "Masuk",
+                        fontFamily = PlusJakartaSansFamily,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF757575)
+                    )
+                }
+            } else {
+                Text(
+                    text = if (isRegister) "Daftar Sekarang" else "Masuk",
+                    fontFamily = PlusJakartaSansFamily,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(18.dp))
+
+        // 6. Footer Link Beralih Tab
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center
+        ) {
+            Text(
+                text = if (isRegister) "Sudah punya akun? " else "Belum punya akun? ",
+                fontFamily = PlusJakartaSansFamily,
+                fontSize = 13.sp,
+                color = AuthTextMuted
+            )
+            Text(
+                text = if (isRegister) "Masuk" else "Daftar",
+                fontFamily = PlusJakartaSansFamily,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                color = AuthPurplePrimary,
+                modifier = Modifier.clickable {
+                    isRegister = !isRegister
+                    viewModel.resetState()
+                }
+            )
+        }
+
+        Spacer(modifier = Modifier.height(28.dp))
+
+        // 7. Ilustrasi Dekorasi Bawah 'MADIUN SMART LIVING' (Image 5 & 6)
+        if (bottomIllustrationBitmap != null) {
+            Image(
+                bitmap = bottomIllustrationBitmap,
+                contentDescription = "Madiun Smart Living",
+                contentScale = ContentScale.Fit,
+                filterQuality = FilterQuality.High,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(46.dp)
+            )
+        }
+    }
+
+    // Dialog Pemulihan Lupa Kata Sandi
+    if (showForgotPasswordDialog) {
+        AlertDialog(
+            onDismissRequest = { showForgotPasswordDialog = false },
+            title = {
+                Text(
+                    text = "Lupa Kata Sandi",
+                    fontFamily = PlusJakartaSansFamily,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = AuthTextDark
+                )
+            },
+            text = {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = "Masukkan alamat email akun Anda. Kami akan mengirimkan tautan untuk mengatur ulang kata sandi Anda.",
+                        fontFamily = PlusJakartaSansFamily,
+                        fontSize = 13.sp,
+                        color = AuthTextMuted,
+                        lineHeight = 18.sp
+                    )
+                    AuthFormField(
+                        label = "Alamat Email",
+                        value = forgotPasswordEmail,
+                        onValueChange = { forgotPasswordEmail = it },
+                        placeholder = "nama@email.com",
+                        leadingIcon = Icons.Default.Email,
+                        keyboardType = KeyboardType.Email
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        viewModel.sendPasswordReset(forgotPasswordEmail) {
+                            showForgotPasswordDialog = false
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = AuthPurplePrimary),
+                    shape = RoundedCornerShape(50)
+                ) {
+                    Text(
+                        text = "Kirim Tautan",
+                        fontFamily = PlusJakartaSansFamily,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showForgotPasswordDialog = false }) {
+                    Text(
+                        text = "Batal",
+                        fontFamily = PlusJakartaSansFamily,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = AuthTextMuted
+                    )
+                }
+            },
+            containerColor = Color.White,
+            shape = RoundedCornerShape(20.dp)
+        )
+    }
+}
+
+@Composable
+private fun AuthFormField(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    leadingIcon: ImageVector,
+    keyboardType: KeyboardType = KeyboardType.Text,
+    isPassword: Boolean = false,
+    passwordVisible: Boolean = false,
+    onTogglePasswordVisible: () -> Unit = {}
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = label,
+            fontFamily = PlusJakartaSansFamily,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = AuthTextDark
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(50.dp)
+                .shadow(elevation = 1.dp, shape = RoundedCornerShape(16.dp), spotColor = Color(0x1404164D))
+                .clip(RoundedCornerShape(16.dp))
+                .background(Color.White)
+                .border(1.dp, AuthInputBorder, RoundedCornerShape(16.dp))
+                .padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = leadingIcon,
+                contentDescription = null,
+                tint = AuthPurplePrimary,
+                modifier = Modifier.size(20.dp)
+            )
+
+            Spacer(modifier = Modifier.width(10.dp))
+
+            Box(modifier = Modifier.weight(1f)) {
+                if (value.isEmpty()) {
+                    Text(
+                        text = placeholder,
+                        fontFamily = PlusJakartaSansFamily,
+                        fontSize = 13.sp,
+                        color = AuthTextMuted
+                    )
+                }
+                BasicTextField(
+                    value = value,
+                    onValueChange = onValueChange,
+                    singleLine = true,
+                    visualTransformation = if (isPassword && !passwordVisible) PasswordVisualTransformation() else VisualTransformation.None,
+                    keyboardOptions = if (isPassword) KeyboardOptions(keyboardType = KeyboardType.Password) else KeyboardOptions(keyboardType = keyboardType),
+                    textStyle = TextStyle(
+                        fontFamily = PlusJakartaSansFamily,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = AuthTextDark
+                    ),
+                    cursorBrush = SolidColor(AuthPurplePrimary),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
+            if (isPassword) {
+                IconButton(
+                    onClick = onTogglePasswordVisible,
+                    modifier = Modifier.size(28.dp)
+                ) {
+                    Icon(
+                        imageVector = if (passwordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
+                        contentDescription = if (passwordVisible) "Sembunyikan" else "Tampilkan",
+                        tint = AuthTextMuted,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+

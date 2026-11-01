@@ -1,0 +1,33 @@
+package com.kosin.app.core.security
+
+sealed class AuthSecurityException(message: String) : Exception(message) {
+    /**
+     * Dilemparkan saat perangkat dibatasi login (5 menit pertama kali, 15 menit jika berulang)
+     * setelah 5 kali percobaan gagal berturut-turut.
+     */
+    data class DeviceSuspended(
+        val remainingMinutes: Long
+    ) : AuthSecurityException(
+        "Terlalu banyak percobaan login. Silakan coba kembali nanti."
+    )
+
+    /**
+     * Kompatibilitas mundur
+     */
+    data class AccountSuspended(
+        val email: String,
+        val remainingMinutes: Long
+    ) : AuthSecurityException(
+        "Terlalu banyak percobaan login. Silakan coba kembali nanti."
+    )
+
+    /**
+     * Dilemparkan saat password atau email salah dengan menyertakan jumlah percobaan gagal.
+     */
+    data class InvalidCredentials(
+        val failedAttempts: Int = 1,
+        val maxAttempts: Int = 5
+    ) : AuthSecurityException(
+        "Email atau kata sandi yang Anda masukkan salah"
+    )
+}

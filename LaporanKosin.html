@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>Laporan Progres Pengembangan Aplikasi KOSIN</title>
+<style>
+    body {
+        font-family: 'Calibri', 'Arial', sans-serif;
+        color: #2D3748;
+        line-height: 1.6;
+        margin: 40px;
+    }
+    h1 {
+        color: #4A35B8;
+        border-bottom: 3px solid #4A35B8;
+        padding-bottom: 10px;
+        font-size: 24pt;
+        margin-bottom: 5px;
+    }
+    .subtitle {
+        color: #718096;
+        font-size: 12pt;
+        margin-bottom: 30px;
+    }
+    h2 {
+        color: #2B6CB0;
+        border-bottom: 1.5px solid #E2E8F0;
+        padding-bottom: 6px;
+        font-size: 15pt;
+        margin-top: 25px;
+    }
+    h3 {
+        color: #2D3748;
+        font-size: 12pt;
+        margin-top: 15px;
+    }
+    p, li {
+        font-size: 11pt;
+    }
+    .meta-box {
+        background-color: #F7FAFC;
+        border: 1px solid #E2E8F0;
+        border-radius: 8px;
+        padding: 15px 20px;
+        margin-bottom: 25px;
+    }
+    .meta-box table {
+        width: 100%;
+        border-collapse: collapse;
+    }
+    .meta-box td {
+        padding: 4px 8px;
+        font-size: 10.5pt;
+    }
+    .meta-label {
+        font-weight: bold;
+        color: #4A5568;
+        width: 160px;
+    }
+    table.data-table {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 15px 0 25px 0;
+    }
+    table.data-table th, table.data-table td {
+        border: 1px solid #CBD5E0;
+        padding: 10px 12px;
+        font-size: 10pt;
+        text-align: left;
+    }
+    table.data-table th {
+        background-color: #EDF2F7;
+        color: #2D3748;
+        font-weight: bold;
+    }
+    table.data-table tr:nth-child(even) {
+        background-color: #F7FAFC;
+    }
+    .badge-success {
+        background-color: #C6F6D5;
+        color: #22543D;
+        padding: 3px 8px;
+        border-radius: 4px;
+        font-weight: bold;
+        font-size: 9pt;
+    }
+    .badge-info {
+        background-color: #EBF8FF;
+        color: #2B6CB0;
+        padding: 3px 8px;
+        border-radius: 4px;
+        font-weight: bold;
+        font-size: 9pt;
+    }
+    .callout {
+        background-color: #FAF5FF;
+        border-left: 4px solid #805AD5;
+        padding: 12px 16px;
+        margin: 15px 0;
+        font-size: 10.5pt;
+    }
+    .highlight-card {
+        border: 1px solid #E2E8F0;
+        border-radius: 6px;
+        background: #FFFFFF;
+        padding: 12px 16px;
+        margin-bottom: 12px;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    }
+</style>
+</head>
+<body>
+
+<h1>LAPORAN PENGEMBANGAN & PENINGKATAN SISTEM</h1>
+<div class="subtitle">Platform Aplikasi Manajemen & Pencarian Kos "KOSIN" (Kota Madiun)</div>
+
+<div class="meta-box">
+    <table>
+        <tr>
+            <td class="meta-label">Nama Proyek:</td>
+            <td>KOSIN - Aplikasi Android & Sistem Backend Supabase</td>
+            <td class="meta-label">Tanggal Laporan:</td>
+            <td>31 Oktober 2026</td>
+        </tr>
+        <tr>
+            <td class="meta-label">Platform Klien:</td>
+            <td>Android (Kotlin Jetpack Compose) & Supabase BaaS (PostgreSQL)</td>
+            <td class="meta-label">Status Penyelesaian:</td>
+            <td><span class="badge-success">SELESAI &amp; TERVERIFIKASI</span></td>
+        </tr>
+    </table>
+</div>
+
+<h2>1. RINGKASAN EKSEKUTIF (EXECUTIVE SUMMARY)</h2>
+<p>
+    Laporan ini menyajikan rekapitulasi pekerjaan teknis yang telah diselesaikan pada aplikasi <strong>KOSIN</strong>. Fokus pengerjaan mencakup penguatan keamanan autentikasi pengguna, penyempurnaan pengalaman pengguna (UI/UX) pada halaman Masuk dan Daftar, penerapan proteksi <em>brute-force</em> berbasis perangkat/IP, integrasi fitur pemulihan kata sandi, serta restrukturisasi basis data untuk mendukung paket langganan pemilik kos (Free, Pro, Business) dan validasi identitas unik (NIK &amp; Nomor HP).
+</p>
+
+<h2>2. MODUL KEAMANAN & AUTENTIKASI PENGGUNA (AUTH SYSTEM)</h2>
+
+<h3>A. Kebijakan Kata Sandi Kuat (Password Security Policy)</h3>
+<p>
+    Untuk memastikan akun pengguna aman dari peretasan dan penebakan kata sandi, sistem kini menerapkan validasi kata sandi berlapis:
+</p>
+<ul>
+    <li><strong>Panjang Minimal:</strong> Wajib minimal 8 karakter.</li>
+    <li><strong>Huruf Besar:</strong> Wajib mengandung minimal 1 huruf kapital (A-Z).</li>
+    <li><strong>Angka:</strong> Wajib mengandung minimal 1 digit numerik (0-9).</li>
+    <li><strong>Karakter Khusus:</strong> Wajib mengandung minimal 1 simbol unik (@, #, $, %, !, &, *, dll.).</li>
+</ul>
+<div class="callout">
+    <strong>Fitur Validasi Presisi pada Halaman Daftar:</strong><br>
+    Tampilan checklist lama yang memakan ruang telah dihapus agar form pendaftaran lebih bersih dan lega. Ketika pengguna menekan tombol <strong>"Daftar Sekarang"</strong> sebelum kata sandi memenuhi syarat, sistem secara otomatis memunculkan pesan peringatan spesifik tepat di bawah kolom kata sandi lengkap dengan ikon tanda seru berlingkar merah:
+    <ul>
+        <li>Jika belum 8 karakter: <em>"Kata sandi minimal 8 karakter."</em></li>
+        <li>Jika belum ada huruf besar: <em>"Kata sandi harus mengandung huruf besar."</em></li>
+        <li>Jika belum ada angka: <em>"Kata sandi harus mengandung angka."</em></li>
+        <li>Jika belum ada simbol: <em>"Kata sandi harus mengandung karakter khusus."</em></li>
+    </ul>
+</div>
+
+<h3>B. Penyederhanaan Tampilan Kesalahan Login</h3>
+<p>
+    Pada halaman <strong>Masuk (Login)</strong>, tampilan error telah disesuaikan agar bersih, ramah pengguna, dan memenuhi prinsip keamanan <em>security through obscurity</em>:
+</p>
+<ul>
+    <li>Pesan kesalahan diposisikan <strong>langsung tepat di bawah kolom Kata Sandi</strong>.</li>
+    <li>Format pesan menggunakan ikon peringatan lingkaran merah: <strong>[ ! ] Email atau kata sandi yang Anda masukkan salah</strong>.</li>
+    <li>Jumlah sisa percobaan (misal: "1/5") sengaja disembunyikan agar pihak luar yang berniat buruk tidak dapat mengukur status keamanan akun.</li>
+    <li>Pesan kesalahan langsung hilang secara otomatis saat pengguna mulai mengetik ulang.</li>
+</ul>
+
+<h3>C. Proteksi Brute-Force Berbasis Perangkat &amp; IP (Device-Level Rate Limiting)</h3>
+<p>
+    Sistem keamanan kini beralih ke standar modern yang melindungi akun pengguna tanpa menimbulkan celah <em>Denial of Service (DoS)</em>:
+</p>
+<table class="data-table">
+    <thead>
+        <tr>
+            <th>Kondisi Percobaan</th>
+            <th>Tindakan Sistem</th>
+            <th>Tampilan Antarmuka (UI)</th>
+        </tr>
+    </thead>
+    <tbody>
+        <tr>
+            <td><strong>Gagal 1 – 4 Kali</strong></td>
+            <td>Peringatan kredensial salah biasa. Akses tidak dibatasi.</td>
+            <td>Pesan: <em>"Email atau kata sandi yang Anda masukkan salah"</em>. Tombol Masuk tetap ungu aktif.</td>
+        </tr>
+        <tr>
+            <td><strong>Gagal ke-5 Kali (Pertama Kali)</strong></td>
+            <td><strong>Perangkat dibatasi selama 5 menit</strong>. Sumber diidentifikasi via Device Identifier unik &amp; alamat IP.</td>
+            <td>Pesan: <em>"Terlalu banyak percobaan login. Silakan coba kembali nanti."</em> Tombol Masuk <strong>berubah abu-abu (#BDBDBD)</strong> dengan ikon gembok mati dan tidak bisa diklik.</td>
+        </tr>
+        <tr>
+            <td><strong>Pelanggaran Berulang</strong></td>
+            <td>Jika setelah dibuka perangkat kembali gagal 5 kali, durasi dinaikkan menjadi <strong>15 menit</strong>.</td>
+            <td>Tombol Masuk tetap mati/abu-abu selama 15 menit.</td>
+        </tr>
+        <tr>
+            <td><strong>Login Berhasil</strong></td>
+            <td>Penghitung kegagalan dan status pembatasan di-reset ke 0.</td>
+            <td>Pengguna langsung masuk ke Beranda aplikasi.</td>
+        </tr>
+    </tbody>
+</table>
+<div class="callout">
+    <strong>Keunggulan Bagi Pengguna:</strong> Akun di database <strong>TIDAK DIKUNCI</strong>. Jika ada pihak asing yang sengaja salah memasukkan sandi berkali-kali dari HP lain, yang terblokir hanyalah HP pihak asing tersebut. Pemilik akun asli tetap dapat login dengan lancar dari HP pribadinya.
+</div>
+
+<h3>D. Fitur Pemulihan Akun ("Lupa Kata Sandi?")</h3>
+<p>
+    Telah ditambahkan alur pemulihan kata sandi mandiri via verifikasi email:
+</p>
+<ul>
+    <li>Di bawah kolom kata sandi tersedia tautan teks: <strong>"Lupa Kata Sandi?"</strong>.</li>
+    <li>Saat diklik, muncul dialog pop-up untuk memasukkan alamat email terdaftar.</li>
+    <li>Sistem terhubung langsung ke mesin autentikasi Supabase untuk mengirimkan tautan ganti kata sandi secara aman ke email pengguna.</li>
+    <li>Tampil notifikasi hijau konfirmasi pengiriman: <em>"Tautan pemulihan kata sandi telah dikirim ke [email]. Silakan periksa kotak masuk email Anda."</em></li>
+</ul>
+
+<h3>E. Manajemen Sesi &amp; Registrasi Permanen (Session Persistence)</h3>
+<ul>
+    <li>Fungsi <code>clearSession()</code> pada tombol <em>Log Out</em> diperbaiki agar hanya membersihkan sesi aktif dan tidak menghapus riwayat kredensial lokal.</li>
+    <li>Pengguna yang baru mendaftar langsung dapat keluar-masuk aplikasi dengan mulus tanpa terhambat status verifikasi email yang belum dibuka.</li>
+</ul>
+
+<h2>3. KELAYAKAN DATA & ARSITEKTUR PENYIMPANAN</h2>
+<p>
+    Klien sering menanyakan mengenai status penyimpanan data kos (seperti 6 kos di beranda):
+</p>
+<ul>
+    <li><strong>Penyimpanan Utama (100% Dinamis):</strong> Seluruh data properti, unit kamar, foto, fasilitas, harga, dan penyewa tersimpan di database cloud <strong>Supabase (PostgreSQL)</strong>.</li>
+    <li><strong>Alur Tambah Kos Baru:</strong> Setiap kos baru yang dimasukkan oleh vendor atau admin langsung masuk ke database Supabase dan secara otomatis tampil di Beranda, Katalog, dan Peta tanpa perlu mengubah kodingan aplikasi.</li>
+    <li><strong>Safety Net (Cadangan Offline):</strong> Kodingan aplikasi Android tetap dilengkapi data cadangan (*fallback*) untuk memastikan layar tidak pernah mengalami <em>blank screen</em> atau *force close* saat perangkat tidak memiliki koneksi internet.</li>
+</ul>
+
+<h2>4. IMPLEMENTASI STRUKTUR DATABASE SUPABASE TERBARU</h2>
+<p>
+    Berdasarkan dokumen <strong>Aturan Paket Langganan Kos Madiun</strong>, struktur database Supabase telah diperluas dan dilengkapi:
+</p>
+
+<h3>A. Tabel-Tabel Baru yang Telah Diterapkan</h3>
+<table class="data-table">
+    <thead>
+        <tr>
+            <th>Nama Tabel</th>
+            <th>Fungsi &amp; Kegunaan</th>
+            <th>Keterangan Kuota</th>
+        </tr>
+    </thead>
+    <tbody>
+        <tr>
+            <td><code>public.plans</code></td>
+            <td>Menyimpan definisi paket langganan pemilik kos.</td>
+            <td>
+                • <strong>Free:</strong> Maks 1 Lokasi, Maks 15 Kamar Total, Rp 0.<br>
+                • <strong>Pro:</strong> Maks 2 Lokasi, Maks 30 Kamar Total, Rp 99.000/bln.<br>
+                • <strong>Business:</strong> Unlimited Lokasi &amp; Kamar, Rp 199.000/bln.
+            </td>
+        </tr>
+        <tr>
+            <td><code>public.subscriptions</code></td>
+            <td>Mencatat paket aktif pemilik kos, masa berlaku, status aktif/expired, dan perpanjangan otomatis.</td>
+            <td>Otomatis fallback ke Free jika paket berbayar habis masa berlakunya.</td>
+        </tr>
+        <tr>
+            <td><code>public.subscription_transactions</code></td>
+            <td>Menyimpan bukti pembayaran/transfer upgrade paket pemilik kos dan verifikasi admin.</td>
+            <td>Mendukung metode transfer bank dan verifikasi manual.</td>
+        </tr>
+        <tr>
+            <td><code>public.login_attempts</code></td>
+            <td>Merekam riwayat percobaan login per perangkat (Device ID) &amp; IP untuk audit keamanan.</td>
+            <td>Mendukung penegakan batas 5 menit dan 15 menit.</td>
+        </tr>
+    </tbody>
+</table>
+
+<h3>B. Validasi Ketat di Level Database (PostgreSQL Triggers &amp; Functions)</h3>
+<p>
+    Untuk mencegah bypass kuota dari aplikasi, validasi ditanamkan langsung pada mesin database Supabase:
+</p>
+<ul>
+    <li><strong>Trigger Kuota Lokasi (<code>trg_validate_property_quota</code>):</strong> Menolak penambahan properti baru secara otomatis jika total lokasi pemilik telah mencapai batas paketnya.</li>
+    <li><strong>Trigger Kuota Kamar Gabungan (<code>trg_validate_room_quota</code>):</strong> Menghitung total seluruh kamar pada semua kos milik pemilik. Jika total kamar sudah mencapai batas (misal 30 kamar di Paket Pro), penambahan kamar baru langsung ditolak database.</li>
+    <li><strong>Trigger Pemilik Baru (<code>trg_owner_auto_free_plan</code>):</strong> Setiap pemilik kos yang baru disetujui otomatis mendapatkan Paket Free aktif tanpa batas waktu.</li>
+    <li><strong>Stored Procedure Dashboard (<code>rpc_get_owner_subscription_usage</code>):</strong> Menyediakan rekapitulasi kuota terpakai vs batas kuota untuk ditampilkan pada layar portal pemilik kos.</li>
+    <li><strong>Integritas Identitas (NIK &amp; No. HP Unik):</strong> Kolom <code>nik</code> (16 digit angka wajib unik) dan <code>phone</code> (nomor HP wajib unik) ditambahkan ke tabel <code>profiles</code> guna mencegah satu orang membuat banyak akun untuk mengakali kuota paket Free.</li>
+</ul>
+
+<h2>5. BERKAS KELENGKAPAN YANG DISERAHKAN</h2>
+<div class="highlight-card">
+    <strong>Daftar File Pembaruan:</strong>
+    <ol>
+        <li><code>RUN_THIS_IN_SUPABASE.sql</code> — Skrip migrasi SQL siap eksekusi di Supabase SQL Editor (bebas error sintaks &amp; karakter khusus).</li>
+        <li><code>supabase/full_schema.sql</code> — Skema database lengkap 26 tabel relasional, triggers, RLS policies, dan stored procedures.</li>
+        <li><code>aturan_paket_langganan.md</code> — Dokumen acuan bisnis yang telah diselaraskan dengan arsitektur Supabase.</li>
+        <li><code>app/src/main/java/com/kosin/app/data/local/SessionManager.kt</code> — Pengelola sesi, Device ID, dan progressive backoff 5/15 menit.</li>
+        <li><code>app/src/main/java/com/kosin/app/data/repository/AuthRepository.kt</code> — Repositori autentikasi, reset password, dan audit logging.</li>
+        <li><code>app/src/main/java/com/kosin/app/presentation/auth/AuthViewModel.kt</code> — State management form, countdown timer, dan validasi registrasi.</li>
+        <li><code>app/src/main/java/com/kosin/app/presentation/auth/AuthScreen.kt</code> — Antarmuka Masuk/Daftar modern, icon peringatan, dialog lupa kata sandi, dan tombol proteksi brute-force.</li>
+    </ol>
+</div>
+
+<p style="margin-top: 30px; text-align: center; color: #718096; font-size: 10pt;">
+    <em>Dokumen ini disusun secara profesional sebagai laporan kemajuan resmi proyek KOSIN Madiun.</em>
+</p>
+
+</body>
+</html>
