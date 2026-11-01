@@ -98,6 +98,10 @@ drawable ic_call_answer_video
 drawable ic_call_answer_video_low
 drawable ic_call_decline
 drawable ic_call_decline_low
+drawable ic_category_baru
+drawable ic_category_harga
+drawable ic_category_kampus
+drawable ic_category_populer
 drawable ic_facility_ac
 drawable ic_facility_parkir
 drawable ic_facility_wifi
@@ -108,6 +112,11 @@ drawable ic_menu_compass
 drawable ic_menu_mapmode
 drawable ic_menu_mylocation
 drawable ic_menu_offline
+drawable ic_nav_beranda
+drawable ic_nav_favorit
+drawable ic_nav_katalog
+drawable ic_nav_peta
+drawable ic_nav_profil
 drawable ic_pin_location
 drawable ic_star_rating
 drawable logo_kosin

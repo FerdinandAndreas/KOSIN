@@ -236,71 +236,198 @@
     <li><strong>Safety Net (Cadangan Offline):</strong> Kodingan aplikasi Android tetap dilengkapi data cadangan (*fallback*) untuk memastikan layar tidak pernah mengalami <em>blank screen</em> atau *force close* saat perangkat tidak memiliki koneksi internet.</li>
 </ul>
 
-<h2>4. IMPLEMENTASI STRUKTUR DATABASE SUPABASE TERBARU</h2>
+<h2>4. PEMBERSIHAN STRUKTUR DATABASE: MODEL 100% BEBAS BIAYA (UNLIMITED ACCESS)</h2>
 <p>
-    Berdasarkan dokumen <strong>Aturan Paket Langganan Kos Madiun</strong>, struktur database Supabase telah diperluas dan dilengkapi:
+    Sesuai keputusan strategis produk untuk mempercepat adopsi pemilik kos di Kota Madiun (Pilot Phase), model paket langganan berbayar kaku (Free, Pro, Business) telah <strong>dinonaktifkan dan 3 tabel langganannya telah dihapus</strong> dari Supabase (<code>plans</code>, <code>subscriptions</code>, <code>subscription_transactions</code>).
+</p>
+<div class="callout">
+    <strong>Model Operasional Baru:</strong> Semua pemilik kos kini memiliki akses penuh tanpa batasan kuota properti dan kamar (100% Gratis). Database Supabase kini murni berkonsentrasi pada integritas operasional kos, inventaris kamar, siklus hunian, dan penagihan sewa.
+</div>
+
+<h2>5. DOKUMENTASI LENGKAP 23 TABEL OPERASIONAL DATABASE SUPABASE</h2>
+<p>
+    Berikut adalah rincian lengkap <strong>23 tabel database PostgreSQL</strong> yang aktif digunakan pada platform KOSIN beserta fungsi bisnis dan struktur penjelasannya:
 </p>
 
-<h3>A. Tabel-Tabel Baru yang Telah Diterapkan</h3>
 <table class="data-table">
     <thead>
         <tr>
-            <th>Nama Tabel</th>
-            <th>Fungsi &amp; Kegunaan</th>
-            <th>Keterangan Kuota</th>
+            <th style="width: 40px;">No</th>
+            <th style="width: 170px;">Nama Tabel</th>
+            <th style="width: 140px;">Kategori Modul</th>
+            <th>Fungsi Utama &amp; Penjelasan Bisnis dalam Aplikasi</th>
         </tr>
     </thead>
     <tbody>
+        <!-- GRUP 1: PENGGUNA & PROFIL -->
         <tr>
-            <td><code>public.plans</code></td>
-            <td>Menyimpan definisi paket langganan pemilik kos.</td>
-            <td>
-                • <strong>Free:</strong> Maks 1 Lokasi, Maks 15 Kamar Total, Rp 0.<br>
-                • <strong>Pro:</strong> Maks 2 Lokasi, Maks 30 Kamar Total, Rp 99.000/bln.<br>
-                • <strong>Business:</strong> Unlimited Lokasi &amp; Kamar, Rp 199.000/bln.
-            </td>
+            <td>1</td>
+            <td><code>profiles</code></td>
+            <td><span class="badge-info">Akun &amp; Identitas</span></td>
+            <td><strong>Master Data Profil Pengguna:</strong> Menyimpan biodata semua pengguna (pencari kos, penghuni, pemilik kos, dan admin). Dilengkapi validasi NIK unik 16 digit dan No. HP unik untuk mencegah multi-akun palsu.</td>
         </tr>
         <tr>
-            <td><code>public.subscriptions</code></td>
-            <td>Mencatat paket aktif pemilik kos, masa berlaku, status aktif/expired, dan perpanjangan otomatis.</td>
-            <td>Otomatis fallback ke Free jika paket berbayar habis masa berlakunya.</td>
+            <td>2</td>
+            <td><code>owner_applications</code></td>
+            <td><span class="badge-info">Pendaftaran Mitra</span></td>
+            <td><strong>Berkas Pengajuan Pemilik Kos:</strong> Formulir pendaftaran penyewa yang ingin menjadi pengelola kos (mencatat nama usaha kos, kontak WhatsApp bisnis, rekening bank penampung sewa, serta status review admin: <code>pending</code>, <code>approved</code>, <code>rejected</code>).</td>
         </tr>
         <tr>
-            <td><code>public.subscription_transactions</code></td>
-            <td>Menyimpan bukti pembayaran/transfer upgrade paket pemilik kos dan verifikasi admin.</td>
-            <td>Mendukung metode transfer bank dan verifikasi manual.</td>
+            <td>3</td>
+            <td><code>owner_profiles</code></td>
+            <td><span class="badge-info">Mitra Pemilik</span></td>
+            <td><strong>Data Profil Bisnis Pemilik Resmi:</strong> Akun pemilik kos yang telah diverifikasi dan disetujui. Berfungsi sebagai entitas pengelola yang menaungi properti kos dan menerima pembayaran sewa.</td>
+        </tr>
+
+        <!-- GRUP 2: PROPERTI & FASILITAS -->
+        <tr>
+            <td>4</td>
+            <td><code>properties</code></td>
+            <td><span class="badge-success">Properti Kos</span></td>
+            <td><strong>Master Data Properti/Gedung Kos:</strong> Menyimpan informasi utama lokasi kos di Madiun (nama kos, jenis: putra/putri/campur, deskripsi, peraturan, alamat lengkap, kecamatan: Kartoharjo/Taman/Manguharjo, titik koordinat GPS, harga mulai, status publikasi).</td>
         </tr>
         <tr>
-            <td><code>public.login_attempts</code></td>
-            <td>Merekam riwayat percobaan login per perangkat (Device ID) &amp; IP untuk audit keamanan.</td>
-            <td>Mendukung penegakan batas 5 menit dan 15 menit.</td>
+            <td>5</td>
+            <td><code>property_photos</code></td>
+            <td><span class="badge-success">Galeri Kos</span></td>
+            <td><strong>Foto Eksterior &amp; Fasilitas Kos:</strong> Menyimpan path foto bangunan kos di Supabase Storage (fasad depan, gerbang, area parkir, dapur bersama) lengkap dengan urutan tampilan dan tanda foto sampul utama (<code>is_cover</code>).</td>
+        </tr>
+        <tr>
+            <td>6</td>
+            <td><code>facilities</code></td>
+            <td><span class="badge-success">Master Fasilitas</span></td>
+            <td><strong>Daftar Master Fasilitas Standar:</strong> Katalog fasilitas yang berlaku di Kota Madiun (WiFi, AC, Parkir Motor, CCTV 24 Jam, Dapur, KM Dalam, Kasur Springbed, Lemari, dll) dengan cakupan level kos (<code>property</code>) atau kamar (<code>room</code>).</td>
+        </tr>
+        <tr>
+            <td>7</td>
+            <td><code>property_facilities</code></td>
+            <td><span class="badge-success">Relasi Fasilitas</span></td>
+            <td><strong>Fasilitas Bersama Properti (Many-to-Many):</strong> Menghubungkan properti kos dengan fasilitas umum yang dapat diakses oleh seluruh penghuni di kos tersebut.</td>
+        </tr>
+
+        <!-- GRUP 3: MANAJEMEN UNIT KAMAR -->
+        <tr>
+            <td>8</td>
+            <td><code>rooms</code></td>
+            <td><span class="badge-info">Inventaris Kamar</span></td>
+            <td><strong>Master Unit Kamar Fisik:</strong> Mencatat setiap kamar yang ada di dalam kos (nama/nomor kamar: Kamar A1, lantai, tipe kamar, ukuran dimensi m², kapasitas penghuni, harga sewa bulanan, dan status ketersediaan: <code>available</code>, <code>occupied</code>, <code>unavailable</code>).</td>
+        </tr>
+        <tr>
+            <td>9</td>
+            <td><code>room_photos</code></td>
+            <td><span class="badge-info">Galeri Kamar</span></td>
+            <td><strong>Foto Detail Bagian Dalam Kamar:</strong> Menyimpan foto-foto interior spesifik per unit kamar agar calon penyewa bisa melihat kondisi kasur, meja, jendela, dan kamar mandi dalam sebelum memesan.</td>
+        </tr>
+        <tr>
+            <td>10</td>
+            <td><code>room_facilities</code></td>
+            <td><span class="badge-info">Fasilitas Kamar</span></td>
+            <td><strong>Fasilitas Unit Kamar (Many-to-Many):</strong> Menghubungkan kamar spesifik dengan fasilitas privat yang ada di dalam kamar tersebut (misal: AC, KM Dalam, Meja Belajar).</td>
+        </tr>
+
+        <!-- GRUP 4: PENCARIAN & MINAT SEWA -->
+        <tr>
+            <td>11</td>
+            <td><code>favorites</code></td>
+            <td><span class="badge-info">Interaksi Pencari</span></td>
+            <td><strong>Daftar Kos Favorit Pengguna:</strong> Menyimpan bookmark kos yang disukai oleh pencari kos agar mudah dibuka kembali dari menu tab Favorit.</td>
+        </tr>
+        <tr>
+            <td>12</td>
+            <td><code>inquiries</code></td>
+            <td><span class="badge-info">Minat Sewa</span></td>
+            <td><strong>Tiket Minat Sewa Calon Penghuni:</strong> Formulir pertanyaan/minat yang dikirimkan pencari kos ke pemilik kos lengkap dengan rencana tanggal mulai masuk dan catatan kebutuhan khusus.</td>
+        </tr>
+
+        <!-- GRUP 5: KODE UNDANGAN & SIKLUS HUNIAN -->
+        <tr>
+            <td>13</td>
+            <td><code>invitation_codes</code></td>
+            <td><span class="badge-success">Kode Kamar</span></td>
+            <td><strong>Kode Undangan 8 Karakter Sekali Pakai:</strong> Kode acak unik (misal: <code>KOSIN202</code>) yang diterbitkan pemilik untuk kamar kosong tertentu. Digunakan calon penghuni untuk mengklaim dan menempati kamar secara instan &amp; aman. Masa berlaku 7 hari.</td>
+        </tr>
+        <tr>
+            <td>14</td>
+            <td><code>invitation_attempts</code></td>
+            <td><span class="badge-success">Keamanan Kode</span></td>
+            <td><strong>Audit Penebakan Kode Undangan:</strong> Melindungi sistem dari serangan brute-force dengan mencatat frekuensi percobaan klaim kode. Jika salah menebak lebih dari 5 kali dalam 1 jam, akses ditepis sementara.</td>
+        </tr>
+        <tr>
+            <td>15</td>
+            <td><code>occupancies</code></td>
+            <td><span class="badge-success">Kontrak Hunian</span></td>
+            <td><strong>Data Kontrak &amp; Hunian Aktif:</strong> Mengikat relasi resmi antara penyewa dengan kamar kos yang dihuninya. Mencatat tanggal mulai sewa, nominal sewa bulanan, tanggal jatuh tempo bulanan (<code>due_day</code>), dan status sewa aktif.</td>
+        </tr>
+
+        <!-- GRUP 6: TAGIHAN SEWA & PEMBAYARAN -->
+        <tr>
+            <td>16</td>
+            <td><code>invoices</code></td>
+            <td><span class="badge-info">Tagihan Sewa</span></td>
+            <td><strong>Lembar Tagihan Sewa Bulanan:</strong> Diterbitkan secara otomatis setiap bulan untuk setiap hunian aktif. Memuat periode sewa, nominal tagihan, tanggal jatuh tempo, dan status pembayaran (<code>unpaid</code>, <code>awaiting_verification</code>, <code>paid</code>).</td>
+        </tr>
+        <tr>
+            <td>17</td>
+            <td><code>rent_payments</code></td>
+            <td><span class="badge-info">Bukti Pembayaran</span></td>
+            <td><strong>Riwayat &amp; Verifikasi Pembayaran Sewa:</strong> Menyimpan bukti transfer bank yang diunggah oleh penghuni dan memfasilitasi pemilik kos untuk memverifikasi (menyetujui atau menolak bukti bayar).</td>
+        </tr>
+
+        <!-- GRUP 7: KOMPLAIN & PENGADUAN -->
+        <tr>
+            <td>18</td>
+            <td><code>complaints</code></td>
+            <td><span class="badge-success">Pengaduan Fasilitas</span></td>
+            <td><strong>Tiket Pengaduan Kerusakan:</strong> Sarana bagi penghuni aktif untuk melaporkan kerusakan fasilitas (air, listrik, genteng bocor, kebersihan). Memuat deskripsi masalah, status penanganan (<code>new</code>, <code>in_progress</code>, <code>resolved</code>), dan catatan respon pemilik.</td>
+        </tr>
+        <tr>
+            <td>19</td>
+            <td><code>complaint_photos</code></td>
+            <td><span class="badge-success">Bukti Komplain</span></td>
+            <td><strong>Foto Bukti Kerusakan Fisik:</strong> Foto pendukung yang diunggah penghuni untuk memperlihatkan kondisi fasilitas yang rusak kepada pemilik kos.</td>
+        </tr>
+
+        <!-- GRUP 8: NOTIFIKASI, KEAMANAN & AUDIT -->
+        <tr>
+            <td>20</td>
+            <td><code>notifications</code></td>
+            <td><span class="badge-info">Notifikasi In-App</span></td>
+            <td><strong>Kotak Masuk Pemberitahuan:</strong> Merekam riwayat notifikasi di dalam aplikasi untuk pengguna (misal: tagihan baru terbit, pembayaran sewa diverifikasi, tiket komplain ditanggapi pemilik).</td>
+        </tr>
+        <tr>
+            <td>21</td>
+            <td><code>device_tokens</code></td>
+            <td><span class="badge-info">Push Notification</span></td>
+            <td><strong>Token Perangkat Firebase (FCM):</strong> Menyimpan token perangkat keras HP pengguna untuk keperluan pengiriman notifikasi push langsung ke bilah status Android.</td>
+        </tr>
+        <tr>
+            <td>22</td>
+            <td><code>login_attempts</code></td>
+            <td><span class="badge-info">Proteksi Login</span></td>
+            <td><strong>Rate Limiting Brute Force Login:</strong> Merekam riwayat kegagalan login berdasarkan kombinasi Device ID dan IP Address untuk memberlakukan penundaan progresif 5 menit (gagal 5x) dan 15 menit (pelanggaran berulang).</td>
+        </tr>
+        <tr>
+            <td>23</td>
+            <td><code>audit_logs</code></td>
+            <td><span class="badge-info">Audit Jejak Sistem</span></td>
+            <td><strong>Catatan Jejak Audit Keamanan:</strong> Merekam aktivitas kritis yang terjadi di dalam sistem (seperti persetujuan akun pemilik, penerbitan kos, perubahan data finansial) demi transparansi dan audit forensik data.</td>
         </tr>
     </tbody>
 </table>
 
-<h3>B. Validasi Ketat di Level Database (PostgreSQL Triggers &amp; Functions)</h3>
-<p>
-    Untuk mencegah bypass kuota dari aplikasi, validasi ditanamkan langsung pada mesin database Supabase:
-</p>
-<ul>
-    <li><strong>Trigger Kuota Lokasi (<code>trg_validate_property_quota</code>):</strong> Menolak penambahan properti baru secara otomatis jika total lokasi pemilik telah mencapai batas paketnya.</li>
-    <li><strong>Trigger Kuota Kamar Gabungan (<code>trg_validate_room_quota</code>):</strong> Menghitung total seluruh kamar pada semua kos milik pemilik. Jika total kamar sudah mencapai batas (misal 30 kamar di Paket Pro), penambahan kamar baru langsung ditolak database.</li>
-    <li><strong>Trigger Pemilik Baru (<code>trg_owner_auto_free_plan</code>):</strong> Setiap pemilik kos yang baru disetujui otomatis mendapatkan Paket Free aktif tanpa batas waktu.</li>
-    <li><strong>Stored Procedure Dashboard (<code>rpc_get_owner_subscription_usage</code>):</strong> Menyediakan rekapitulasi kuota terpakai vs batas kuota untuk ditampilkan pada layar portal pemilik kos.</li>
-    <li><strong>Integritas Identitas (NIK &amp; No. HP Unik):</strong> Kolom <code>nik</code> (16 digit angka wajib unik) dan <code>phone</code> (nomor HP wajib unik) ditambahkan ke tabel <code>profiles</code> guna mencegah satu orang membuat banyak akun untuk mengakali kuota paket Free.</li>
-</ul>
-
-<h2>5. BERKAS KELENGKAPAN YANG DISERAHKAN</h2>
+<h2>6. BERKAS KELENGKAPAN YANG DISERAHKAN</h2>
 <div class="highlight-card">
-    <strong>Daftar File Pembaruan:</strong>
+    <strong>Daftar File Pembaruan &amp; Kode Sumber:</strong>
     <ol>
-        <li><code>RUN_THIS_IN_SUPABASE.sql</code> — Skrip migrasi SQL siap eksekusi di Supabase SQL Editor (bebas error sintaks &amp; karakter khusus).</li>
-        <li><code>supabase/full_schema.sql</code> — Skema database lengkap 26 tabel relasional, triggers, RLS policies, dan stored procedures.</li>
-        <li><code>aturan_paket_langganan.md</code> — Dokumen acuan bisnis yang telah diselaraskan dengan arsitektur Supabase.</li>
-        <li><code>app/src/main/java/com/kosin/app/data/local/SessionManager.kt</code> — Pengelola sesi, Device ID, dan progressive backoff 5/15 menit.</li>
-        <li><code>app/src/main/java/com/kosin/app/data/repository/AuthRepository.kt</code> — Repositori autentikasi, reset password, dan audit logging.</li>
-        <li><code>app/src/main/java/com/kosin/app/presentation/auth/AuthViewModel.kt</code> — State management form, countdown timer, dan validasi registrasi.</li>
-        <li><code>app/src/main/java/com/kosin/app/presentation/auth/AuthScreen.kt</code> — Antarmuka Masuk/Daftar modern, icon peringatan, dialog lupa kata sandi, dan tombol proteksi brute-force.</li>
+        <li><code>ALLOW_DIRECT_PROPERTY_INSERT.sql</code> — Skrip SQL untuk membuka izin penambahan kos langsung dari aplikasi mobile ke Supabase.</li>
+        <li><code>DROP_SUBSCRIPTION_TABLES.sql</code> — Skrip SQL pembersihan 3 tabel langganan (<code>plans</code>, <code>subscriptions</code>, <code>subscription_transactions</code>) agar database 100% bebas kuota.</li>
+        <li><code>supabase/full_schema.sql</code> — Skema database lengkap 23 tabel relasional, triggers, RLS policies, dan stored procedures.</li>
+        <li><code>app/src/main/java/com/kosin/app/presentation/owner/AddPropertyScreens.kt</code> — Form Tambah Properti Langkah 1 &amp; 2 (Pick Foto Galeri, Peta Koordinat OSMDroid Madiun).</li>
+        <li><code>app/src/main/java/com/kosin/app/presentation/owner/PublishScreens.kt</code> — Layar Validasi Dokumen (Audit 5/5) &amp; Publikasi Sukses ke Katalog Publik.</li>
+        <li><code>app/src/main/java/com/kosin/app/presentation/owner/OwnerPropertiesScreen.kt</code> — Dashboard portofolio properti aktif dan draft.</li>
+        <li><code>app/src/main/java/com/kosin/app/presentation/owner/OwnerRoomsScreen.kt</code> — Manajemen unit kamar, okupansi, dan detail penyewa.</li>
+        <li><code>app/src/main/java/com/kosin/app/core/navigation/BottomNavBar.kt</code> — Navbar modern dengan animasi kapsul geser (Sliding Pill Animation).</li>
+        <li><code>LaporanKosin.html</code> — Laporan resmi progres teknis &amp; kamus data 23 tabel database Supabase KOSIN.</li>
     </ol>
 </div>
 

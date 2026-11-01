@@ -1,0 +1,77 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="44dp"
+    android:height="44dp"
+    android:viewportWidth="44"
+    android:viewportHeight="44">
+
+    <!-- Soft Lavender Background -->
+    <path
+        android:pathData="M22,2C11,2 2,11 2,22C2,33 11,42 22,42C33,42 42,33 42,22C42,11 33,2 22,2Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="6"
+                android:startY="6"
+                android:endX="38"
+                android:endY="38">
+                <item android:offset="0.0" android:color="#F5F0FF" />
+                <item android:offset="1.0" android:color="#E9DEFF" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Star Drop Shadow -->
+    <path
+        android:fillColor="#DDD6FE"
+        android:pathData="M22,12.5L25,18.8L32,19.6L26.8,24.3L28.3,31.2L22,27.7L15.7,31.2L17.2,24.3L12,19.6L19,18.8L22,12.5Z"/>
+
+    <!-- 3D Star Body Base -->
+    <path
+        android:pathData="M22,11L25,17.5L32,18.2L26.8,23L28.2,30L22,26.5L15.8,30L17.2,23L12,18.2L19,17.5L22,11Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="12"
+                android:startY="11"
+                android:endX="32"
+                android:endY="30">
+                <item android:offset="0.0" android:color="#7C3AED" />
+                <item android:offset="1.0" android:color="#5B21B6" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- 3D Facet Shading (Light side) -->
+    <path
+        android:fillColor="#C4B5FD"
+        android:pathData="M22,11L22,26.5L25,17.5Z"/>
+    <path
+        android:fillColor="#A78BFA"
+        android:pathData="M22,26.5L32,18.2L26.8,23Z"/>
+    <path
+        android:fillColor="#C4B5FD"
+        android:pathData="M22,26.5L28.2,30L22,26.5Z"/>
+    <path
+        android:fillColor="#8B5CF6"
+        android:pathData="M22,11L19,17.5L22,26.5Z"/>
+    <path
+        android:fillColor="#7C3AED"
+        android:pathData="M22,26.5L12,18.2L17.2,23Z"/>
+
+    <!-- Central Center Sparkle Core -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M22,18C22.6,19.5 23.5,20.4 25,21C23.5,21.6 22.6,22.5 22,24C21.4,22.5 20.5,21.6 19,21C20.5,20.4 21.4,19.5 22,18Z"/>
+
+    <!-- Sparkle Diamond Glints (Outer) -->
+    <path
+        android:fillColor="#7C3AED"
+        android:pathData="M22,4C22.4,6 23,6.6 25,7C23,7.4 22.4,8 22,10C21.6,8 21,7.4 19,7C21,6.6 21.6,4 22,4Z"/>
+    <path
+        android:fillColor="#A78BFA"
+        android:pathData="M34,8C34.3,9.5 34.8,10 36.5,10.2C34.8,10.5 34.3,11 34,12.5C33.7,11 33.2,10.5 31.5,10.2C33.2,10 33.7,8 34,8Z"/>
+    <path
+        android:fillColor="#A78BFA"
+        android:pathData="M10,8C10.3,9.5 10.8,10 12.5,10.2C10.8,10.5 10.3,11 10,12.5C9.7,11 9.2,10.5 7.5,10.2C9.2,10 9.7,8 10,8Z"/>
+</vector>

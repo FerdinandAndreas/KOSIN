@@ -97,6 +97,10 @@ int drawable ic_call_answer_video 0x7f070006
 int drawable ic_call_answer_video_low 0x7f070007
 int drawable ic_call_decline 0x7f070008
 int drawable ic_call_decline_low 0x7f070009
+int drawable ic_category_baru 0x7f070040
+int drawable ic_category_harga 0x7f070041
+int drawable ic_category_kampus 0x7f07003e
+int drawable ic_category_populer 0x7f07003f
 int drawable ic_facility_ac 0x7f070037
 int drawable ic_facility_parkir 0x7f070038
 int drawable ic_facility_wifi 0x7f070039
@@ -107,6 +111,11 @@ int drawable ic_menu_compass 0x7f07000f
 int drawable ic_menu_mapmode 0x7f070010
 int drawable ic_menu_mylocation 0x7f070011
 int drawable ic_menu_offline 0x7f070012
+int drawable ic_nav_beranda 0x7f07004c
+int drawable ic_nav_favorit 0x7f07004d
+int drawable ic_nav_katalog 0x7f07004e
+int drawable ic_nav_peta 0x7f07004f
+int drawable ic_nav_profil 0x7f070050
 int drawable ic_pin_location 0x7f07003c
 int drawable ic_star_rating 0x7f07003d
 int drawable logo_kosin 0x7f070033

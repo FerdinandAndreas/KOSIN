@@ -42,6 +42,10 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Spring
+import androidx.compose.ui.draw.scale
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -79,31 +83,40 @@ private val FigmaDotInactive = Color(0xFFC4B5FD)
 
 private data class PromoBannerItem(
     val id: Int,
-    val assetFileName: String,
+    val candidateFiles: List<String>,
     val title: String
 )
 
 private val promoBanners = listOf(
-    PromoBannerItem(1, "CardPromosi1.png", "Bingung Cari Kos Murah?"),
-    PromoBannerItem(2, "CardPromosi2.png", "Punya Kos? Kelola di KOSIN!"),
-    PromoBannerItem(3, "CardPromosi3.png", "Kelola Kos Sesuai Kebutuhanmu"),
-    PromoBannerItem(4, "CaordPromosi4.png", "Pilih Kos, Jangan Asal!"),
-    PromoBannerItem(5, "CardPromosi5.png", "Cari Kos Dekat Kampus?"),
-    PromoBannerItem(6, "CardPromosi6.png", "Informasi Kos Lebih Transparan")
+    PromoBannerItem(1, listOf("CardPromosi1.webp", "CardPromosi1.jpg", "CardPromosi1.png"), "Bingung Cari Kos Murah?"),
+    PromoBannerItem(2, listOf("CardPromosi2.jpg", "CardPromosi2.webp", "CardPromosi2.png"), "Punya Kos? Kelola di KOSIN!"),
+    PromoBannerItem(3, listOf("CardPromosi3.jpg.jpg", "CardPromosi3.jpg", "CardPromosi3.webp", "CardPromosi3.png"), "Kelola Kos Sesuai Kebutuhanmu"),
+    PromoBannerItem(4, listOf("CardPromosi4.jpg.jpg", "CardPromosi4.jpg", "CardPromosi4.webp", "CaordPromosi4.png"), "Pilih Kos, Jangan Asal!"),
+    PromoBannerItem(5, listOf("CardPromosi5.jpg.jpg", "CardPromosi5.jpg", "CardPromosi5.webp", "CardPromosi5.png"), "Cari Kos Dekat Kampus?"),
+    PromoBannerItem(6, listOf("CaordPromosi6.webp", "CardPromosi6.webp", "CardPromosi6.jpg", "CardPromosi6.png"), "Informasi Kos Lebih Transparan")
 )
+
+private fun resolveBannerAsset(context: android.content.Context, candidates: List<String>): String {
+    return try {
+        val assetList = context.assets.list("")?.toSet() ?: emptySet()
+        candidates.firstOrNull { it in assetList } ?: candidates.first()
+    } catch (e: Exception) {
+        candidates.first()
+    }
+}
 
 private data class QuickCategoryItem(
     val filterKey: String,
     val line1: String,
     val line2: String,
-    val assetIcon: String
+    val drawableRes: Int
 )
 
 private val quickCategories = listOf(
-    QuickCategoryItem("Lagi Populer", "Lagi", "Populer", "iconlagipopuler.png"),
-    QuickCategoryItem("Dekat Kampus", "Dekat", "Kampus", "icondekatkampus.png"),
-    QuickCategoryItem("Harga Bersahabat", "Harga", "Bersahabat", "iconhargabersahabat.png"),
-    QuickCategoryItem("Baru Ditambah", "Baru", "Ditambah", "iconbaruditambah.png")
+    QuickCategoryItem("Lagi Populer", "Lagi", "Populer", R.drawable.ic_category_populer),
+    QuickCategoryItem("Dekat Kampus", "Dekat", "Kampus", R.drawable.ic_category_kampus),
+    QuickCategoryItem("Harga Bersahabat", "Harga", "Bersahabat", R.drawable.ic_category_harga),
+    QuickCategoryItem("Baru Ditambah", "Baru", "Ditambah", R.drawable.ic_category_baru)
 )
 
 @Composable
@@ -247,6 +260,9 @@ fun HomeScreen(
                 pageSpacing = 12.dp
             ) { page ->
                 val banner = promoBanners[page]
+                val resolvedFileName = remember(banner.id) {
+                    resolveBannerAsset(context, banner.candidateFiles)
+                }
                 Card(
                     shape = RoundedCornerShape(16.dp),
                     colors = CardDefaults.cardColors(containerColor = Color.Transparent),
@@ -258,12 +274,12 @@ fun HomeScreen(
                 ) {
                     AsyncImage(
                         model = ImageRequest.Builder(context)
-                            .data("file:///android_asset/${banner.assetFileName}")
+                            .data("file:///android_asset/$resolvedFileName")
                             .crossfade(true)
-                            .allowHardware(true)
+                            .size(coil.size.Size.ORIGINAL) // Muat 100% resolusi penuh HD tanpa kompresi
                             .build(),
                         contentDescription = banner.title,
-                        contentScale = ContentScale.FillBounds,
+                        contentScale = ContentScale.Crop, // Crop proporsional menjaga rasio gambar asli
                         filterQuality = FilterQuality.High,
                         modifier = Modifier.fillMaxSize()
                     )
@@ -307,40 +323,36 @@ fun HomeScreen(
                 quickCategories.forEach { cat ->
                     val isSelected = selectedFeature == cat.filterKey
 
-                    // Decode icon bitmap langsung dengan ARGB_8888 dan FilterQuality.High (Anti-blur)
-                    val catBitmap = remember(cat.assetIcon) {
-                        try {
-                            context.assets.open(cat.assetIcon).use { stream ->
-                                val options = BitmapFactory.Options().apply {
-                                    inPreferredConfig = Bitmap.Config.ARGB_8888
-                                }
-                                BitmapFactory.decodeStream(stream, null, options)?.asImageBitmap()
-                            }
-                        } catch (e: Exception) {
-                            null
-                        }
-                    }
+                    val cardScale by animateFloatAsState(
+                        targetValue = if (isSelected) 1.05f else 1.0f,
+                        animationSpec = spring(
+                            dampingRatio = 0.6f,
+                            stiffness = Spring.StiffnessMedium
+                        ),
+                        label = "category_card_scale"
+                    )
 
                     Card(
                         modifier = Modifier
                             .weight(1f)
-                            .height(84.dp)
+                            .height(86.dp)
+                            .scale(cardScale)
                             .shadow(
-                                elevation = if (isSelected) 4.dp else 2.dp,
-                                shape = RoundedCornerShape(15.dp),
+                                elevation = if (isSelected) 5.dp else 2.dp,
+                                shape = RoundedCornerShape(16.dp),
                                 spotColor = FigmaCardShadow
                             )
-                            .clip(RoundedCornerShape(15.dp))
+                            .clip(RoundedCornerShape(16.dp))
                             .background(if (isSelected) Color(0xFFF8F5FF) else Color.White)
                             .border(
                                 width = if (isSelected) 1.5.dp else 1.dp,
                                 color = if (isSelected) FigmaPrimaryPurple else FigmaCardBorder,
-                                shape = RoundedCornerShape(15.dp)
+                                shape = RoundedCornerShape(16.dp)
                             )
                             .clickable {
                                 viewModel.onFeatureFilterSelect(cat.filterKey)
                             },
-                        shape = RoundedCornerShape(15.dp),
+                        shape = RoundedCornerShape(16.dp),
                         colors = CardDefaults.cardColors(
                             containerColor = if (isSelected) Color(0xFFF8F5FF) else Color.White
                         ),
@@ -349,31 +361,18 @@ fun HomeScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(horizontal = 4.dp, vertical = 8.dp),
+                                .padding(horizontal = 4.dp, vertical = 6.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center
                         ) {
-                            if (catBitmap != null) {
-                                Image(
-                                    bitmap = catBitmap,
-                                    contentDescription = "${cat.line1} ${cat.line2}",
-                                    modifier = Modifier.size(width = 34.dp, height = 30.dp),
-                                    contentScale = ContentScale.Fit,
-                                    filterQuality = FilterQuality.High
-                                )
-                            } else {
-                                AsyncImage(
-                                    model = ImageRequest.Builder(context)
-                                        .data("file:///android_asset/${cat.assetIcon}")
-                                        .crossfade(true)
-                                        .build(),
-                                    contentDescription = "${cat.line1} ${cat.line2}",
-                                    modifier = Modifier.size(width = 34.dp, height = 30.dp),
-                                    contentScale = ContentScale.Fit,
-                                    filterQuality = FilterQuality.High
-                                )
-                            }
-                            Spacer(modifier = Modifier.height(5.dp))
+                            // Render HD 3D-Styled Vector Icon (Resolusi Tajam Tidak Pecah di Layar Mana Pun)
+                            Image(
+                                painter = painterResource(id = cat.drawableRes),
+                                contentDescription = "${cat.line1} ${cat.line2}",
+                                modifier = Modifier.size(38.dp),
+                                contentScale = ContentScale.Fit
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
                             Text(
                                 text = "${cat.line1}\n${cat.line2}",
                                 fontFamily = PlusJakartaSansFamily,

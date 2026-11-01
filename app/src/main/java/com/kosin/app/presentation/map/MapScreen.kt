@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -83,6 +84,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -317,76 +319,126 @@ fun MapScreen(
         )
     }
 
-    // Bottom Sheet Pilihan Layer Peta (Google Maps Asli, Satelit, Terrain, OSM)
+    // Modal Bottom Sheet Pilihan Tampilan Peta Horisontal (Persis Image #19)
     if (showLayerSheet) {
         ModalBottomSheet(
             onDismissRequest = { showLayerSheet = false },
             sheetState = rememberModalBottomSheetState(),
             containerColor = Color.White,
-            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            dragHandle = {
+                Box(
+                    modifier = Modifier
+                        .padding(top = 10.dp, bottom = 4.dp)
+                        .width(42.dp)
+                        .height(4.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(Color(0xFFCBD5E1))
+                )
+            }
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 12.dp)
-                    .padding(bottom = 24.dp)
+                    .padding(bottom = 28.dp)
             ) {
-                Text(
-                    text = "Pilih Tampilan Peta",
-                    fontFamily = PlusJakartaSansFamily,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MapTextDark
-                )
-                Spacer(modifier = Modifier.height(14.dp))
+                // Header Bar: "Pilih Tampilan Peta" di kiri dan tombol Close (X) lingkaran di kanan
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Pilih Tampilan Peta",
+                        fontFamily = PlusJakartaSansFamily,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF1B1736)
+                    )
 
-                LayerOptionItem(
-                    title = "Google Maps Standar",
-                    subtitle = "Tampilan jalan, perumahan & gedung khas Google Maps asli",
-                    icon = "🗺️",
-                    isSelected = currentTileSource == GoogleMapsRoadmapSource,
-                    onClick = {
-                        currentTileSource = GoogleMapsRoadmapSource
-                        mapViewInstance?.setTileSource(GoogleMapsRoadmapSource)
-                        showLayerSheet = false
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFFF3E8FF))
+                            .clickable { showLayerSheet = false },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "Tutup",
+                            tint = Color(0xFF1F1B3A),
+                            modifier = Modifier.size(16.dp)
+                        )
                     }
-                )
+                }
 
-                LayerOptionItem(
-                    title = "Google Maps Satelit (Hybrid)",
-                    subtitle = "Foto udara satelit resolusi tinggi asli dengan label jalan",
-                    icon = "🛰️",
-                    isSelected = currentTileSource == GoogleMapsSatelliteSource,
-                    onClick = {
-                        currentTileSource = GoogleMapsSatelliteSource
-                        mapViewInstance?.setTileSource(GoogleMapsSatelliteSource)
-                        showLayerSheet = false
-                    }
-                )
+                Spacer(modifier = Modifier.height(8.dp))
 
-                LayerOptionItem(
-                    title = "Google Maps Medan (Terrain)",
-                    subtitle = "Peta kontur elevasi dan topografi alam",
-                    icon = "⛰️",
-                    isSelected = currentTileSource == GoogleMapsTerrainSource,
-                    onClick = {
-                        currentTileSource = GoogleMapsTerrainSource
-                        mapViewInstance?.setTileSource(GoogleMapsTerrainSource)
-                        showLayerSheet = false
+                // Baris Horizontal Kartu Peta yang Bisa Digeser ke Kanan & Kiri (LazyRow)
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(horizontal = 20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    // 1. Standar (Roadmap Asli dari Assets)
+                    item {
+                        MapStyleOptionCard(
+                            title = "Standar",
+                            assetFileName = "petastandar.webp",
+                            isSelected = currentTileSource == GoogleMapsRoadmapSource,
+                            onClick = {
+                                currentTileSource = GoogleMapsRoadmapSource
+                                mapViewInstance?.setTileSource(GoogleMapsRoadmapSource)
+                                showLayerSheet = false
+                            }
+                        )
                     }
-                )
 
-                LayerOptionItem(
-                    title = "OpenStreetMap (Klasik)",
-                    subtitle = "Peta vektor standar komunitas OpenStreetMap",
-                    icon = "🌿",
-                    isSelected = currentTileSource == TileSourceFactory.MAPNIK,
-                    onClick = {
-                        currentTileSource = TileSourceFactory.MAPNIK
-                        mapViewInstance?.setTileSource(TileSourceFactory.MAPNIK)
-                        showLayerSheet = false
+                    // 2. Satelit (Hybrid Aerial dari Assets)
+                    item {
+                        MapStyleOptionCard(
+                            title = "Satelit",
+                            assetFileName = "petasatelit.webp",
+                            isSelected = currentTileSource == GoogleMapsSatelliteSource,
+                            onClick = {
+                                currentTileSource = GoogleMapsSatelliteSource
+                                mapViewInstance?.setTileSource(GoogleMapsSatelliteSource)
+                                showLayerSheet = false
+                            }
+                        )
                     }
-                )
+
+                    // 3. Medan (Terrain & Kontur Elevasi dari Assets)
+                    item {
+                        MapStyleOptionCard(
+                            title = "Medan (Terrain)",
+                            assetFileName = "petamedan.webp",
+                            isSelected = currentTileSource == GoogleMapsTerrainSource,
+                            onClick = {
+                                currentTileSource = GoogleMapsTerrainSource
+                                mapViewInstance?.setTileSource(GoogleMapsTerrainSource)
+                                showLayerSheet = false
+                            }
+                        )
+                    }
+
+                    // 4. OpenStreetMap (Klasik Komunitas dari Assets)
+                    item {
+                        MapStyleOptionCard(
+                            title = "OpenStreetMap",
+                            assetFileName = "petaopenstreet.webp",
+                            isSelected = currentTileSource == TileSourceFactory.MAPNIK,
+                            onClick = {
+                                currentTileSource = TileSourceFactory.MAPNIK
+                                mapViewInstance?.setTileSource(TileSourceFactory.MAPNIK)
+                                showLayerSheet = false
+                            }
+                        )
+                    }
+                }
             }
         }
     }
@@ -1022,48 +1074,142 @@ fun MapScreen(
 }
 
 @Composable
-private fun LayerOptionItem(
+private fun MapStyleOptionCard(
     title: String,
-    subtitle: String,
-    icon: String,
+    assetFileName: String,
     isSelected: Boolean,
     onClick: () -> Unit
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(if (isSelected) Color(0xFFF1EBFF) else Color.Transparent)
-            .clickable { onClick() }
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Text(text = icon, fontSize = 24.sp)
+    val context = LocalContext.current
 
-        Column(modifier = Modifier.weight(1f)) {
+    // Pencarian nama file cerdas (mendukung petastandar.webp maupun standarpeta.webp)
+    val resolvedFileName = remember(assetFileName) {
+        try {
+            val list = context.assets.list("")?.toSet() ?: emptySet()
+            if (assetFileName in list) {
+                assetFileName
+            } else {
+                val candidates = listOf(
+                    assetFileName,
+                    assetFileName.replace("peta", "") + "peta.webp",
+                    "peta" + assetFileName.removeSuffix(".webp").removePrefix("peta") + ".webp",
+                    assetFileName.replace("petastandar", "standarpeta")
+                        .replace("petasatelit", "satelitpeta")
+                        .replace("petamedan", "medanpeta")
+                        .replace("petaopenstreet", "openstreetpeta")
+                )
+                candidates.firstOrNull { it in list } ?: assetFileName
+            }
+        } catch (e: Exception) {
+            assetFileName
+        }
+    }
+
+    // Decode langsung dari folder assets secara instan (0 ms, super tajam ARGB_8888)
+    val assetBitmap = remember(resolvedFileName) {
+        try {
+            context.assets.open(resolvedFileName).use { stream ->
+                val options = BitmapFactory.Options().apply {
+                    inPreferredConfig = Bitmap.Config.ARGB_8888
+                }
+                BitmapFactory.decodeStream(stream, null, options)?.asImageBitmap()
+            }
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    Card(
+        modifier = Modifier
+            .width(128.dp) // Lebih besar & jelas
+            .shadow(
+                elevation = if (isSelected) 6.dp else 1.5.dp,
+                shape = RoundedCornerShape(18.dp),
+                spotColor = if (isSelected) Color(0x335B3CEE) else Color(0x1A000000)
+            )
+            .clip(RoundedCornerShape(18.dp))
+            .background(if (isSelected) Color(0xFFF8F5FF) else Color.White)
+            .border(
+                width = if (isSelected) 1.8.dp else 1.dp,
+                color = if (isSelected) Color(0xFF5B3CEE) else Color(0xFFE2E8F0),
+                shape = RoundedCornerShape(18.dp)
+            )
+            .clickable { onClick() },
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = if (isSelected) Color(0xFFF8F5FF) else Color.White
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(3.5.dp), // Mepet frame kartu secara rapat & presisi
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            // Preview Thumbnail Mepet Frame & Tidak Kepotong
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(98.dp) // Lebih besar & tinggi
+                    .clip(RoundedCornerShape(15.dp)), // Mengikuti lekukan sudut kartu 18.dp - 3.dp
+                contentAlignment = Alignment.Center
+            ) {
+                if (assetBitmap != null) {
+                    Image(
+                        bitmap = assetBitmap,
+                        contentDescription = title,
+                        contentScale = ContentScale.FillBounds, // Mengisi penuh mepet frame tanpa celah/kepotong
+                        filterQuality = FilterQuality.High,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    AsyncImage(
+                        model = ImageRequest.Builder(context)
+                            .data("file:///android_asset/$resolvedFileName")
+                            .crossfade(true)
+                            .size(coil.size.Size.ORIGINAL)
+                            .build(),
+                        contentDescription = title,
+                        contentScale = ContentScale.FillBounds, // Mengisi penuh mepet frame tanpa celah/kepotong
+                        filterQuality = FilterQuality.High,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+
+                // Badge Centang Ungu (✓) di pojok kanan atas thumbnail saat aktif
+                if (isSelected) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(5.dp)
+                            .size(22.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFF5B3CEE)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Check,
+                            contentDescription = "Dipilih",
+                            tint = Color.White,
+                            modifier = Modifier.size(14.dp)
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(7.dp))
+
             Text(
                 text = title,
                 fontFamily = PlusJakartaSansFamily,
-                fontSize = 14.sp,
-                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
-                color = if (isSelected) MapPurplePrimary else MapTextDark
-            )
-            Text(
-                text = subtitle,
-                fontFamily = PlusJakartaSansFamily,
-                fontSize = 11.sp,
-                color = MapTextMuted,
-                lineHeight = 14.sp
-            )
-        }
-
-        if (isSelected) {
-            Icon(
-                imageVector = Icons.Default.Check,
-                contentDescription = null,
-                tint = MapPurplePrimary,
-                modifier = Modifier.size(20.dp)
+                fontSize = 12.5.sp,
+                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                color = if (isSelected) Color(0xFF1B1736) else Color(0xFF475569),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(bottom = 6.dp)
             )
         }
     }

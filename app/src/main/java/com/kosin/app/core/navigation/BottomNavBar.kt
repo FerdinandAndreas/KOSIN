@@ -1,30 +1,28 @@
 package com.kosin.app.core.navigation
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.outlined.BookmarkBorder
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Map
-import androidx.compose.material.icons.outlined.TravelExplore
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -35,237 +33,216 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.currentBackStackEntryAsState
-import com.kosin.app.core.theme.KosinBorder
+import com.kosin.app.R
 import com.kosin.app.core.theme.PlusJakartaSansFamily
 
-// Warna signature Navbar Utama KOSIN sesuai Figma Image #12
-private val NavPurplePrimary = Color(0xFF5B3CEE)
-private val NavActivePillBg = Color(0xFFEDE9FE)
-private val NavActivePillBorder = Color(0xFFD8CCFF)
-
 /**
- * Navbar Utama Aplikasi KOSIN (Pencari Kos & Pengguna Umum)
- * Dirancang persis sesuai spesifikasi Figma Image #12 (Navbar utama.png):
- * - Kapsul rounded-pill ungu lavender pada item yang sedang aktif
- * - Ikon presisi: Home, TravelExplore (Katalog), Map + Search (Peta), Bookmark + Heart (Favorit), Person (Profil)
- * - Warna konsisten ungu modern pada teks dan ikon di setiap state
+ * Navbar Utama Aplikasi KOSIN (Sliding Blue Oval Indicator)
+ * - Bubble kapsul biru royal/navy yang meluncur halus (spring physics)
+ * - Ketika aktif: Ikon & teks berwarna PUTIH BERSIH di dalam oval biru
+ * - Ketika non-aktif: Ikon & teks berwarna abu-abu/slate elegan di atas navbar putih
  */
 @Composable
 fun BottomNavBar(navController: NavController) {
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
 
+    val navItems = Screen.bottomNavItems
+    val selectedIndex = remember(currentRoute) {
+        val idx = navItems.indexOfFirst { it.route == currentRoute }
+        if (idx >= 0) idx else 0
+    }
+
+    // Floating Capsule Bar Container
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(elevation = 16.dp, spotColor = Color(0x1F1F1B3A)),
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+            .padding(horizontal = 14.dp, vertical = 8.dp)
+            .shadow(
+                elevation = 16.dp,
+                shape = RoundedCornerShape(36.dp),
+                spotColor = Color(0x281B2F99)
+            ),
+        shape = RoundedCornerShape(36.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White),
         border = CardDefaults.outlinedCardBorder().copy(
-            brush = androidx.compose.ui.graphics.SolidColor(KosinBorder)
+            brush = androidx.compose.ui.graphics.SolidColor(Color(0xFFE2E8F0))
         )
     ) {
-        Row(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.SpaceAround,
-            verticalAlignment = Alignment.CenterVertically
+                .padding(horizontal = 6.dp, vertical = 5.dp)
         ) {
-            Screen.bottomNavItems.forEach { screen ->
-                val isSelected = currentRoute == screen.route
+            val totalWidth = maxWidth
+            val itemCount = navItems.size
+            val itemWidth = totalWidth / itemCount
+            val pillPadding = 2.dp
+            val pillWidth = itemWidth - (pillPadding * 2)
 
-                MainNavItem(
-                    screen = screen,
-                    isSelected = isSelected,
-                    onClick = {
-                        if (currentRoute != screen.route) {
-                            if (screen.route == Screen.Home.route) {
-                                val popped = navController.popBackStack(Screen.Home.route, inclusive = false)
-                                if (!popped) {
-                                    navController.navigate(Screen.Home.route) {
-                                        popUpTo(navController.graph.findStartDestination().id) {
-                                            saveState = true
-                                        }
-                                        launchSingleTop = true
-                                        restoreState = true
-                                    }
-                                }
-                            } else {
-                                navController.navigate(screen.route) {
-                                    popUpTo(navController.graph.findStartDestination().id) {
-                                        saveState = true
-                                    }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
-                            }
-                        }
-                    }
+            // Animasi pergeseran posisi horizontal (Sliding Spring Animation)
+            val animatedPillOffset by animateDpAsState(
+                targetValue = (itemWidth * selectedIndex) + pillPadding,
+                animationSpec = spring(
+                    dampingRatio = 0.74f, // Pantulan pegas natural yang hidup
+                    stiffness = Spring.StiffnessMediumLow
+                ),
+                label = "sliding_pill_indicator"
+            )
+
+            // 1. OVAL BIRU PEMBUNGKUS DENGAN HIGHLIGHT GLOSSY (Persis Image #15)
+            Box(
+                modifier = Modifier
+                    .offset(x = animatedPillOffset, y = 0.dp)
+                    .width(pillWidth)
+                    .height(56.dp)
+                    .shadow(
+                        elevation = 8.dp,
+                        shape = RoundedCornerShape(28.dp),
+                        spotColor = Color(0x551B32A8)
+                    )
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                Color(0xFF2E53E5), // Royal Blue Terang
+                                Color(0xFF1B32A8)  // Deep Navy Blue (Warna Referensi Image #15)
+                            )
+                        )
+                    )
+            ) {
+                // Kilauan halus di atas kapsul agar berdimensi 3D
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(20.dp)
+                        .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(
+                                    Color.White.copy(alpha = 0.22f),
+                                    Color.Transparent
+                                )
+                            )
+                        )
                 )
             }
-        }
-    }
-}
 
-@Composable
-private fun MainNavItem(
-    screen: Screen,
-    isSelected: Boolean,
-    onClick: () -> Unit
-) {
-    val interactionSource = remember { MutableInteractionSource() }
+            // 2. LAYER 5 TAB MENU (Berada di atas indicator)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(56.dp),
+                horizontalArrangement = Arrangement.SpaceAround,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                navItems.forEachIndexed { index, screen ->
+                    val isSelected = selectedIndex == index
+                    val interactionSource = remember { MutableInteractionSource() }
 
-    val containerBgColor by animateColorAsState(
-        targetValue = if (isSelected) NavActivePillBg else Color.Transparent,
-        animationSpec = tween(durationMillis = 200),
-        label = "nav_pill_bg"
-    )
+                    // Warna konten: PUTIH saat di dalam bubble biru, Slate saat non-aktif
+                    val contentColor by animateColorAsState(
+                        targetValue = if (isSelected) Color.White else Color(0xFF475569),
+                        animationSpec = tween(durationMillis = 220),
+                        label = "tab_content_color"
+                    )
 
-    val containerBorderColor by animateColorAsState(
-        targetValue = if (isSelected) NavActivePillBorder else Color.Transparent,
-        animationSpec = tween(durationMillis = 200),
-        label = "nav_pill_border"
-    )
+                    // Animasi scale bounce saat ikon terpilih (terasa lebih hidup)
+                    val iconScale by animateFloatAsState(
+                        targetValue = if (isSelected) 1.14f else 1.0f,
+                        animationSpec = spring(
+                            dampingRatio = 0.6f,
+                            stiffness = Spring.StiffnessMedium
+                        ),
+                        label = "tab_icon_scale"
+                    )
 
-    Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(22.dp))
-            .background(containerBgColor)
-            .border(
-                width = if (isSelected) 1.5.dp else 0.dp,
-                color = containerBorderColor,
-                shape = RoundedCornerShape(22.dp)
-            )
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null
-            ) { onClick() }
-            .padding(
-                horizontal = if (isSelected) 16.dp else 10.dp,
-                vertical = 6.dp
-            ),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            // Render Ikon Spesifik Sesuai Figma Image #12
-            MainNavIcon(screen = screen)
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .clickable(
+                                interactionSource = interactionSource,
+                                indication = null
+                            ) {
+                                if (currentRoute != screen.route) {
+                                    if (screen.route == Screen.Home.route) {
+                                        val popped = navController.popBackStack(Screen.Home.route, inclusive = false)
+                                        if (!popped) {
+                                            navController.navigate(Screen.Home.route) {
+                                                popUpTo(navController.graph.findStartDestination().id) {
+                                                    saveState = true
+                                                }
+                                                launchSingleTop = true
+                                                restoreState = true
+                                            }
+                                        }
+                                    } else {
+                                        navController.navigate(screen.route) {
+                                            popUpTo(navController.graph.findStartDestination().id) {
+                                                saveState = true
+                                            }
+                                            launchSingleTop = true
+                                            restoreState = true
+                                        }
+                                    }
+                                }
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            // Ikon Vektor Kustom HD dengan Animasi Scale
+                            Icon(
+                                painter = painterResource(id = getNavDrawableRes(screen.route)),
+                                contentDescription = screen.title,
+                                tint = contentColor,
+                                modifier = Modifier
+                                    .size(23.dp)
+                                    .scale(iconScale)
+                            )
 
-            Spacer(modifier = Modifier.height(2.dp))
+                            Spacer(modifier = Modifier.height(2.dp))
 
-            Text(
-                text = screen.title,
-                fontFamily = PlusJakartaSansFamily,
-                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                fontSize = 11.5.sp,
-                color = NavPurplePrimary
-            )
+                            Text(
+                                text = screen.title,
+                                fontFamily = PlusJakartaSansFamily,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                fontSize = 11.sp,
+                                color = contentColor,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }
 
 /**
- * Komponen Ikon Presisi Sesuai Figma Navbar Utama:
- * - Beranda: Outlined Home
- * - Katalog: Globe dengan Kaca Pembesar (TravelExplore)
- * - Peta: Peta Lipat (Tri-Fold) dengan Kaca Pembesar di Pojok Bawah
- * - Favorit: Bookmark Pita dengan Hati di Pojok Bawah
- * - Profil: Solid Person Avatar
+ * Pemetaan Ikon Vektor Kustom Berkualitas Tinggi untuk Setiap Tab
  */
-@Composable
-private fun MainNavIcon(screen: Screen) {
-    when (screen.route) {
-        Screen.Home.route -> {
-            Icon(
-                imageVector = Icons.Outlined.Home,
-                contentDescription = "Beranda",
-                tint = NavPurplePrimary,
-                modifier = Modifier.size(24.dp)
-            )
-        }
-
-        Screen.Catalog.route -> {
-            Icon(
-                imageVector = Icons.Outlined.TravelExplore,
-                contentDescription = "Katalog",
-                tint = NavPurplePrimary,
-                modifier = Modifier.size(24.dp)
-            )
-        }
-
-        Screen.Map.route -> {
-            Box(
-                modifier = Modifier.size(24.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Map,
-                    contentDescription = "Peta",
-                    tint = NavPurplePrimary,
-                    modifier = Modifier.size(22.dp)
-                )
-                Icon(
-                    imageVector = Icons.Filled.Search,
-                    contentDescription = null,
-                    tint = NavPurplePrimary,
-                    modifier = Modifier
-                        .size(11.dp)
-                        .align(Alignment.BottomEnd)
-                        .offset(x = 1.dp, y = 1.dp)
-                )
-            }
-        }
-
-        Screen.Favorites.route -> {
-            Box(
-                modifier = Modifier.size(24.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.BookmarkBorder,
-                    contentDescription = "Favorit",
-                    tint = NavPurplePrimary,
-                    modifier = Modifier.size(22.dp)
-                )
-                Icon(
-                    imageVector = Icons.Filled.Favorite,
-                    contentDescription = null,
-                    tint = NavPurplePrimary,
-                    modifier = Modifier
-                        .size(10.dp)
-                        .align(Alignment.BottomEnd)
-                        .offset(x = 2.dp, y = 2.dp)
-                )
-            }
-        }
-
-        Screen.Profile.route -> {
-            Icon(
-                imageVector = Icons.Filled.Person,
-                contentDescription = "Profil",
-                tint = NavPurplePrimary,
-                modifier = Modifier.size(24.dp)
-            )
-        }
-
-        else -> {
-            Icon(
-                imageVector = Icons.Outlined.Home,
-                contentDescription = null,
-                tint = NavPurplePrimary,
-                modifier = Modifier.size(24.dp)
-            )
-        }
+private fun getNavDrawableRes(route: String): Int {
+    return when (route) {
+        Screen.Home.route -> R.drawable.ic_nav_beranda
+        Screen.Catalog.route -> R.drawable.ic_nav_katalog
+        Screen.Map.route -> R.drawable.ic_nav_peta
+        Screen.Favorites.route -> R.drawable.ic_nav_favorit
+        Screen.Profile.route -> R.drawable.ic_nav_profil
+        else -> R.drawable.ic_nav_beranda
     }
 }
