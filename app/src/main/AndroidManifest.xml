@@ -6,7 +6,7 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
 
-    per<application
+    <application
         android:name=".KosinApplication"
         android:allowBackup="true"
         android:icon="@drawable/ic_launcher_kosin"
