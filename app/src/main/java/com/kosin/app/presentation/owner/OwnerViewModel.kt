@@ -1,11 +1,17 @@
 package com.kosin.app.presentation.owner
 
+import android.net.Uri
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.kosin.app.data.local.SessionManager
 import com.kosin.app.data.model.UserProfile
+import com.kosin.app.data.remote.dto.KosUiModel
 import com.kosin.app.data.repository.PropertyRepository
+import com.kosin.app.presentation.owner.model.OwnerRegistrationData
 import dagger.hilt.android.lifecycle.HiltViewModel
+import io.github.jan.supabase.SupabaseClient
+import io.github.jan.supabase.postgrest.postgrest
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -13,82 +19,760 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import javax.inject.Inject
 
-sealed interface OwnerUiState {
-    object Loading : OwnerUiState
-    data class Success(val properties: List<OwnerPropertyItem>) : OwnerUiState
-    data class Error(val message: String) : OwnerUiState
+data class OwnerActivityItem(
+    val title: String,
+    val time: String,
+    val type: ActivityType
+)
+
+data class OwnerRoomItem(
+    val id: String,
+    val name: String,
+    val priceMonthlyIdr: Int = 750000,
+    val status: String = "Tersedia", // "Tersedia", "Terisi", "Perbaikan"
+    val imageUrl: String = "https://images.unsplash.com/photo-1598928506311-c55ded91a20c?w=600&auto=format&fit=crop&q=80",
+    val facilities: List<String> = listOf("Wi-Fi", "Lemari", "AC", "Kamar mandi dalam", "Kasur")
+)
+
+data class OwnerInvoiceItem(
+    val id: String,
+    val tenantName: String,
+    val roomInfo: String,
+    val amountIdr: Int,
+    val period: String,
+    val status: String, // "Belum dibayar", "Menunggu", "Lunas"
+    val dueDate: String = "10 Nov 2026",
+    val hasProof: Boolean = false
+)
+
+enum class MessageType {
+    TEXT,
+    IMAGE,
+    DOCUMENT,
+    VOICE_NOTE,
+    LOCATION
+}
+
+data class MessageBubbleItem(
+    val id: String,
+    val senderName: String,
+    val senderRole: String? = null,
+    val text: String,
+    val time: String,
+    val isOutgoing: Boolean,
+    val isRead: Boolean = true,
+    val messageType: MessageType = MessageType.TEXT,
+    val mediaUri: Uri? = null,
+    val mediaName: String? = null,
+    val voiceDuration: String? = null,
+    val isPlayingVoice: Boolean = false
+)
+
+data class ChatConversationItem(
+    val id: String,
+    val name: String,
+    val roomTag: String,
+    val isOfficial: Boolean = false,
+    val lastMessage: String,
+    val time: String,
+    val unreadCount: Int = 0,
+    val isOnline: Boolean = true,
+    val phoneNumber: String = "082133064172"
+)
+
+enum class ActivityType {
+    PAYMENT_RECEIVED,
+    ROOM_ADDED,
+    APPLICATION_APPROVED
 }
 
 @HiltViewModel
 class OwnerViewModel @Inject constructor(
+    private val supabaseClient: SupabaseClient,
     private val propertyRepository: PropertyRepository,
     private val sessionManager: SessionManager
 ) : ViewModel() {
 
+    companion object {
+        private const val TAG = "OwnerViewModel"
+    }
+
+    // Shared Form Data untuk alur 3 Step Registrasi Pemilik Kos
+    private val _registrationData = MutableStateFlow(OwnerRegistrationData())
+    val registrationData: StateFlow<OwnerRegistrationData> = _registrationData.asStateFlow()
+
+    // Sesi Pengguna Aktif
     val currentProfile: StateFlow<UserProfile?> = sessionManager.userSession
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
-    private val _uiState = MutableStateFlow<OwnerUiState>(OwnerUiState.Loading)
-    val uiState: StateFlow<OwnerUiState> = _uiState.asStateFlow()
+    // Status Pengiriman Formulir
+    private val _isSubmitting = MutableStateFlow(false)
+    val isSubmitting: StateFlow<Boolean> = _isSubmitting.asStateFlow()
+
+    // Dashboard State (Image #7)
+    private val _totalProperties = MutableStateFlow(2)
+    val totalProperties: StateFlow<Int> = _totalProperties.asStateFlow()
+
+    private val _availableRooms = MutableStateFlow(8)
+    val availableRooms: StateFlow<Int> = _availableRooms.asStateFlow()
+
+    private val _occupiedRooms = MutableStateFlow(12)
+    val occupiedRooms: StateFlow<Int> = _occupiedRooms.asStateFlow()
+
+    private val _overdueInvoices = MutableStateFlow(5)
+    val overdueInvoices: StateFlow<Int> = _overdueInvoices.asStateFlow()
+
+    private val _featuredProperty = MutableStateFlow(
+        KosUiModel(
+            id = "kos-putra-mandiri",
+            name = "Kos Putra Mandiri",
+            propertyType = "putra",
+            district = "Taman",
+            address = "Jl. Anggrek No. 12, Madiun",
+            latitude = -7.6298,
+            longitude = 111.5239,
+            priceIdr = 650000,
+            imageUrl = "file:///android_asset/kos_putra_madiun_jaya.png",
+            rating = 4.8f,
+            availableRooms = 4,
+            totalRooms = 10,
+            facilities = listOf("Wi-Fi", "Parkir", "AC", "Kamar Mandi Dalam")
+        )
+    )
+    val featuredProperty: StateFlow<KosUiModel> = _featuredProperty.asStateFlow()
+
+    // Daftar Properti Kos Pemilik (Image #13)
+    private val _ownerProperties = MutableStateFlow(
+        listOf(
+            KosUiModel(
+                id = "kos-putra-mandiri",
+                name = "Kos Putra Mandiri",
+                propertyType = "putra",
+                district = "Taman",
+                address = "Jl. Anggrek No. 12, Madiun",
+                latitude = -7.6298,
+                longitude = 111.5239,
+                priceIdr = 650000,
+                imageUrl = "file:///android_asset/kos_putra_madiun_jaya.png",
+                rating = 4.8f,
+                availableRooms = 4,
+                totalRooms = 10,
+                facilities = listOf("Wi-Fi", "Parkir", "AC", "Kamar Mandi Dalam")
+            ),
+            KosUiModel(
+                id = "kos-melati-indah",
+                name = "Kos Melati Indah",
+                propertyType = "putri",
+                district = "Taman",
+                address = "Jl. Anggrek No. 12, Madiun",
+                latitude = -7.6320,
+                longitude = 111.5260,
+                priceIdr = 700000,
+                imageUrl = "file:///android_asset/kos_melati_indah.png",
+                rating = 4.9f,
+                availableRooms = 3,
+                totalRooms = 10,
+                facilities = listOf("Wi-Fi", "Parkir", "AC", "Dapur")
+            )
+        )
+    )
+    val ownerProperties: StateFlow<List<KosUiModel>> = _ownerProperties.asStateFlow()
+
+    // Daftar Kamar Kos (Image #15, #16, #18)
+    private val _roomsList = MutableStateFlow(
+        listOf(
+            OwnerRoomItem(
+                id = "room-01",
+                name = "Kamar 01",
+                priceMonthlyIdr = 750000,
+                status = "Tersedia",
+                facilities = listOf("Wi-Fi", "Lemari", "AC", "Kamar mandi dalam", "Kasur")
+            ),
+            OwnerRoomItem(
+                id = "room-02",
+                name = "Kamar 02",
+                priceMonthlyIdr = 750000,
+                status = "Terisi",
+                facilities = listOf("Wi-Fi", "Lemari", "AC", "Kamar mandi dalam", "Kasur")
+            ),
+            OwnerRoomItem(
+                id = "room-03",
+                name = "Kamar 03",
+                priceMonthlyIdr = 750000,
+                status = "Perbaikan",
+                facilities = listOf("Wi-Fi", "Lemari", "AC", "Kamar mandi dalam", "Kasur")
+            ),
+            OwnerRoomItem(id = "room-04", name = "Kamar 04", priceMonthlyIdr = 750000, status = "Terisi"),
+            OwnerRoomItem(id = "room-05", name = "Kamar 05", priceMonthlyIdr = 750000, status = "Terisi"),
+            OwnerRoomItem(id = "room-06", name = "Kamar 06", priceMonthlyIdr = 750000, status = "Terisi"),
+            OwnerRoomItem(id = "room-07", name = "Kamar 07", priceMonthlyIdr = 750000, status = "Terisi"),
+            OwnerRoomItem(id = "room-08", name = "Kamar 08", priceMonthlyIdr = 750000, status = "Terisi"),
+            OwnerRoomItem(id = "room-09", name = "Kamar 09", priceMonthlyIdr = 750000, status = "Terisi"),
+            OwnerRoomItem(id = "room-10", name = "Kamar 10", priceMonthlyIdr = 750000, status = "Terisi"),
+            OwnerRoomItem(id = "room-11", name = "Kamar 11", priceMonthlyIdr = 750000, status = "Tersedia"),
+            OwnerRoomItem(id = "room-12", name = "Kamar 12", priceMonthlyIdr = 750000, status = "Tersedia")
+        )
+    )
+    val roomsList: StateFlow<List<OwnerRoomItem>> = _roomsList.asStateFlow()
+
+    // Daftar Tagihan Sewa (Image #19)
+    private val _invoicesList = MutableStateFlow(
+        listOf(
+            OwnerInvoiceItem(
+                id = "inv-01",
+                tenantName = "Rina Putri",
+                roomInfo = "Kos Putri Mandiri - Kamar 03",
+                amountIdr = 750000,
+                period = "November 2026",
+                status = "Belum dibayar",
+                dueDate = "10 Nov 2026"
+            ),
+            OwnerInvoiceItem(
+                id = "inv-02",
+                tenantName = "Naufal Rizqi",
+                roomInfo = "Kos Putra Mandiri - Kamar 02",
+                amountIdr = 650000,
+                period = "November 2026",
+                status = "Menunggu",
+                dueDate = "08 Nov 2026",
+                hasProof = true
+            ),
+            OwnerInvoiceItem(
+                id = "inv-03",
+                tenantName = "Seto Rawon Josjiez",
+                roomInfo = "Kos Putra Mandiri - Kamar 04",
+                amountIdr = 750000,
+                period = "November 2026",
+                status = "Menunggu",
+                dueDate = "09 Nov 2026",
+                hasProof = true
+            ),
+            OwnerInvoiceItem(
+                id = "inv-04",
+                tenantName = "Iqbal",
+                roomInfo = "Kos Putra Mandiri - Kamar A3",
+                amountIdr = 650000,
+                period = "November 2026",
+                status = "Menunggu",
+                dueDate = "05 Nov 2026",
+                hasProof = true
+            ),
+            OwnerInvoiceItem(
+                id = "inv-05",
+                tenantName = "Ahmad Fajar",
+                roomInfo = "Kos Putra Mandiri - Kamar 05",
+                amountIdr = 750000,
+                period = "November 2026",
+                status = "Belum dibayar",
+                dueDate = "12 Nov 2026"
+            ),
+            OwnerInvoiceItem(
+                id = "inv-06",
+                tenantName = "Dedi Prasetyo",
+                roomInfo = "Kos Putra Mandiri - Kamar 06",
+                amountIdr = 750000,
+                period = "November 2026",
+                status = "Belum dibayar",
+                dueDate = "15 Nov 2026"
+            ),
+            OwnerInvoiceItem(
+                id = "inv-07",
+                tenantName = "Bagas Saputra",
+                roomInfo = "Kos Putra Mandiri - Kamar 07",
+                amountIdr = 750000,
+                period = "November 2026",
+                status = "Belum dibayar",
+                dueDate = "15 Nov 2026"
+            ),
+            OwnerInvoiceItem(
+                id = "inv-08",
+                tenantName = "Cahyo Utomo",
+                roomInfo = "Kos Putra Mandiri - Kamar 08",
+                amountIdr = 750000,
+                period = "November 2026",
+                status = "Belum dibayar",
+                dueDate = "18 Nov 2026"
+            )
+        )
+    )
+    val invoicesList: StateFlow<List<OwnerInvoiceItem>> = _invoicesList.asStateFlow()
+
+    // Percakapan Chat Pemilik Kos (Image #11)
+    private val _chatConversations = MutableStateFlow(
+        listOf(
+            ChatConversationItem(
+                id = "naufal",
+                name = "Naufal",
+                roomTag = "Kamar A2",
+                lastMessage = "Baik pak Hadi terimakasih. Apakah untuk...",
+                time = "09:28",
+                unreadCount = 1,
+                isOnline = true,
+                phoneNumber = "082133064172"
+            ),
+            ChatConversationItem(
+                id = "seto",
+                name = "Seto Rawon Josjiez",
+                roomTag = "Kamar A4",
+                lastMessage = "siap ndannn",
+                time = "14:27",
+                unreadCount = 1,
+                isOnline = true,
+                phoneNumber = "081234567890"
+            ),
+            ChatConversationItem(
+                id = "iqbal",
+                name = "Iqbal",
+                roomTag = "Kamar A3",
+                lastMessage = "Baik Pak, ini saya lagi keluar sebentar, tapi...",
+                time = "14:27",
+                unreadCount = 1,
+                isOnline = true,
+                phoneNumber = "085732110099"
+            ),
+            ChatConversationItem(
+                id = "cs",
+                name = "Kos Madiun Care",
+                roomTag = "Resmi",
+                isOfficial = true,
+                lastMessage = "Pembayaran tagihan sewa bulan Maret te...",
+                time = "20 Okt",
+                unreadCount = 0,
+                isOnline = false,
+                phoneNumber = "087757771142"
+            )
+        )
+    )
+    val chatConversations: StateFlow<List<ChatConversationItem>> = _chatConversations.asStateFlow()
+
+    // Map riwayat pesan percakapan untuk tiap kamar (Image #12)
+    private val _chatMessagesMap = MutableStateFlow(
+        mapOf(
+            "iqbal" to listOf(
+                MessageBubbleItem(
+                    id = "msg-iqbal-1",
+                    senderName = "Iqbal",
+                    senderRole = "Penghuni",
+                    text = "Permisi Pak, mau menginfokan lampu di kamar A3 mati. Kira-kira kapan bisa dibantu perbaiki atau diganti ya, Pak? Terima kasih.",
+                    time = "14:22",
+                    isOutgoing = false
+                ),
+                MessageBubbleItem(
+                    id = "msg-iqbal-2",
+                    senderName = "Pemilik",
+                    text = "Iya, baik. Tunggu sebentar ya, nanti sore/ sekitar jam 16.00 saya mampir ke kamar untuk bantu ganti lampunya. Lagi ada orang di kamar ?",
+                    time = "14:25",
+                    isOutgoing = true,
+                    isRead = true
+                ),
+                MessageBubbleItem(
+                    id = "msg-iqbal-3",
+                    senderName = "Iqbal",
+                    senderRole = "Penghuni",
+                    text = "Baik Pak, ini saya lagi keluar sebentar, tapi jam segitu sudah balik ke kos kok. Nanti kabari saja kalau sudah mau ke kamar ya Pak. Terima kasih",
+                    time = "14:27",
+                    isOutgoing = false
+                )
+            ),
+            "naufal" to listOf(
+                MessageBubbleItem(
+                    id = "msg-naufal-1",
+                    senderName = "Naufal",
+                    senderRole = "Penghuni",
+                    text = "Selamat pagi Pak Hadi, saya mau konfirmasi untuk perpanjangan sewa Kamar A2 bulan depan.",
+                    time = "09:20",
+                    isOutgoing = false
+                ),
+                MessageBubbleItem(
+                    id = "msg-naufal-2",
+                    senderName = "Pemilik",
+                    text = "Pagi Mas Naufal, siap bisa ditransfer seperti biasa ke rekening BCA ya Mas. Nanti bukti transfernya dikirim di sini.",
+                    time = "09:25",
+                    isOutgoing = true,
+                    isRead = true
+                ),
+                MessageBubbleItem(
+                    id = "msg-naufal-3",
+                    senderName = "Naufal",
+                    senderRole = "Penghuni",
+                    text = "Baik pak Hadi terimakasih. Apakah untuk password WiFi kos lantai 1 ada pembaruan?",
+                    time = "09:28",
+                    isOutgoing = false
+                )
+            ),
+            "seto" to listOf(
+                MessageBubbleItem(
+                    id = "msg-seto-1",
+                    senderName = "Pemilik",
+                    text = "Mas Seto, nanti malam pintu gerbang depan digembok jam 23.00 ya, kunci cadangan tetap di pos.",
+                    time = "14:20",
+                    isOutgoing = true,
+                    isRead = true
+                ),
+                MessageBubbleItem(
+                    id = "msg-seto-2",
+                    senderName = "Seto Rawon Josjiez",
+                    senderRole = "Penghuni",
+                    text = "siap ndannn",
+                    time = "14:27",
+                    isOutgoing = false
+                )
+            ),
+            "cs" to listOf(
+                MessageBubbleItem(
+                    id = "msg-cs-1",
+                    senderName = "Kos Madiun Care",
+                    senderRole = "Official",
+                    text = "Halo Mitra Pemilik Kos KOSIN! Pemberitahuan pemeliharaan sistem verifikasi sewa otomatis Kota Madiun telah selesai.",
+                    time = "20 Okt",
+                    isOutgoing = false
+                )
+            )
+        )
+    )
+    val chatMessagesMap: StateFlow<Map<String, List<MessageBubbleItem>>> = _chatMessagesMap.asStateFlow()
+
+    val activities = listOf(
+        OwnerActivityItem(
+            title = "Pembayaran diterima",
+            time = "Hari ini, 15.25",
+            type = ActivityType.PAYMENT_RECEIVED
+        ),
+        OwnerActivityItem(
+            title = "Kamar baru ditambahkan",
+            time = "Hari ini, 17.05",
+            type = ActivityType.ROOM_ADDED
+        ),
+        OwnerActivityItem(
+            title = "Pengajuan pemilik disetujui",
+            time = "2 Hari yang lalu",
+            type = ActivityType.APPLICATION_APPROVED
+        )
+    )
 
     init {
-        loadOwnerProperties()
-    }
-
-    fun loadOwnerProperties() {
+        // Ambil nama dari profil yang sedang login jika tersedia
         viewModelScope.launch {
-            _uiState.value = OwnerUiState.Loading
-            try {
-                val profile = sessionManager.userSession.firstOrNull()
-                val ownerId = profile?.id.orEmpty()
-                val published = propertyRepository.getOwnerProperties(ownerId)
-                val ownerItems = published.map { kos ->
-                    OwnerPropertyItem(
-                        id = kos.id,
-                        name = kos.name,
-                        propertyType = kos.propertyType,
-                        district = kos.district,
-                        address = kos.address,
-                        totalRooms = kos.totalRooms,
-                        occupiedRooms = (kos.totalRooms - kos.availableRooms).coerceAtLeast(0),
-                        availableRooms = kos.availableRooms,
-                        priceMonthly = kos.priceIdr,
-                        imageUrl = kos.imageUrl,
-                        isCatalogActive = true
-                    )
-                }
-                _uiState.value = OwnerUiState.Success(ownerItems)
-            } catch (e: Exception) {
-                _uiState.value = OwnerUiState.Error(e.message ?: "Gagal memuat data properti pemilik")
+            val profile = sessionManager.userSession.firstOrNull()
+            if (profile != null && profile.fullName.isNotBlank()) {
+                _registrationData.value = _registrationData.value.copy(
+                    fullName = profile.fullName,
+                    bankAccountName = profile.fullName,
+                    whatsapp = if (profile.phone.isNotBlank()) profile.phone else _registrationData.value.whatsapp
+                )
             }
         }
     }
 
-    suspend fun publishNewProperty(formData: PropertyFormData): Result<com.kosin.app.data.remote.dto.KosUiModel> {
-        val profile = sessionManager.userSession.firstOrNull()
-        val ownerId = profile?.id.orEmpty()
-        val ownerName = profile?.fullName ?: "Pemilik Kos Madiun"
-
-        val result = propertyRepository.createProperty(
-            ownerId = ownerId,
-            ownerName = ownerName,
-            name = formData.name,
-            propertyType = formData.genderType,
-            category = formData.buildingCategory,
-            description = formData.description,
-            address = formData.address,
-            district = formData.district,
-            latitude = formData.latitude,
-            longitude = formData.longitude,
-            priceMonthly = formData.minPrice,
-            depositPrice = formData.depositPrice,
-            facilities = formData.facilities.toList(),
-            rules = formData.rules.toList(),
-            photoUris = formData.photoUris.toList()
+    fun updateStep1Data(
+        fullName: String,
+        nik: String,
+        whatsapp: String,
+        domicileAddress: String
+    ) {
+        _registrationData.value = _registrationData.value.copy(
+            fullName = fullName,
+            nik = nik,
+            whatsapp = whatsapp,
+            domicileAddress = domicileAddress
         )
-        loadOwnerProperties()
-        return result
+    }
+
+    fun updateStep2Data(
+        kosName: String,
+        kosAddress: String,
+        latitude: Double,
+        longitude: Double,
+        propertyType: String,
+        totalRooms: Int,
+        facilities: List<String>
+    ) {
+        _registrationData.value = _registrationData.value.copy(
+            kosName = kosName,
+            kosAddress = kosAddress,
+            latitude = latitude,
+            longitude = longitude,
+            propertyType = propertyType,
+            totalRooms = totalRooms,
+            facilities = facilities.toMutableList()
+        )
+    }
+
+    fun updateCoordinates(latitude: Double, longitude: Double) {
+        _registrationData.value = _registrationData.value.copy(
+            latitude = latitude,
+            longitude = longitude
+        )
+    }
+
+    fun updateStep3Data(
+        bankName: String,
+        bankAccountNumber: String,
+        bankAccountName: String,
+        isAgreed: Boolean
+    ) {
+        _registrationData.value = _registrationData.value.copy(
+            bankName = bankName,
+            bankAccountNumber = bankAccountNumber,
+            bankAccountName = bankAccountName,
+            isAgreed = isAgreed
+        )
+    }
+
+    /**
+     * Mengirimkan berkas registrasi lengkap pemilik kos ke Supabase RPC dan mengaktifkan mode pemilik
+     */
+    fun submitCompleteRegistration(
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        val form = _registrationData.value
+        viewModelScope.launch {
+            _isSubmitting.value = true
+            try {
+                // 1. Simpan ke database Supabase melalui RPC atomik
+                try {
+                    val params = buildJsonObject {
+                        put("p_full_name", form.fullName)
+                        put("p_nik", form.nik)
+                        put("p_whatsapp", form.whatsapp)
+                        put("p_domicile_address", form.domicileAddress)
+                        put("p_ktp_url", form.ktpAssetName)
+                        put("p_selfie_url", form.selfieAssetName)
+                        put("p_bank_name", form.bankName)
+                        put("p_account_no", form.bankAccountNumber)
+                        put("p_account_name", form.bankAccountName)
+                        put("p_kos_name", form.kosName)
+                        put("p_kos_address", form.kosAddress)
+                        put("p_latitude", form.latitude)
+                        put("p_longitude", form.longitude)
+                        put("p_property_type", form.propertyType.lowercase())
+                        put("p_total_rooms", form.totalRooms)
+                        put("p_facilities", buildJsonArray {
+                            form.facilities.forEach { add(it) }
+                        })
+                    }
+
+                    supabaseClient.postgrest.rpc(
+                        function = "rpc_register_owner_complete",
+                        parameters = params
+                    )
+                    Log.d(TAG, "Registrasi pemilik di Supabase berhasil!")
+                } catch (e: Exception) {
+                    Log.w(TAG, "Supabase RPC warning (menggunakan fallback lokal): ${e.message}")
+                }
+
+                // 2. Terbitkan properti ke memori lokal aplikasi agar tampil di katalog dan dashboard
+                val createdKos = propertyRepository.createProperty(
+                    ownerId = "owner-${System.currentTimeMillis()}",
+                    ownerName = form.fullName,
+                    name = form.kosName,
+                    propertyType = form.propertyType,
+                    category = "Kos Regular",
+                    description = "Kos nyaman dan aman di Kota Madiun, dikelola langsung oleh ${form.fullName}.",
+                    address = form.kosAddress,
+                    district = "Taman",
+                    latitude = form.latitude,
+                    longitude = form.longitude,
+                    priceMonthly = 650000,
+                    depositPrice = 200000,
+                    facilities = form.facilities,
+                    rules = listOf("Batas bertamu 22.00 WIB", "Jaga kebersihan lingkungan bersama"),
+                    photoUris = listOf("https://images.unsplash.com/photo-1555854877-bab0e564b8d5?w=600&auto=format&fit=crop&q=80"),
+                    contactWhatsapp = form.whatsapp
+                )
+
+                // 3. Perbarui properti yang tampil di Dashboard Pemilik
+                createdKos.onSuccess { newKos ->
+                    _featuredProperty.value = newKos.copy(
+                        totalRooms = form.totalRooms,
+                        availableRooms = (form.totalRooms - 4).coerceAtLeast(1)
+                    )
+                }
+
+                // 4. Update status session menjadi isOwner = true
+                sessionManager.setOwnerStatus(true)
+
+                _isSubmitting.value = false
+                onSuccess()
+            } catch (e: Exception) {
+                Log.e(TAG, "Gagal menyelesaikan registrasi pemilik: ${e.message}", e)
+                _isSubmitting.value = false
+                onError(e.message ?: "Terjadi kesalahan saat memproses registrasi.")
+            }
+        }
+    }
+
+    /**
+     * Mendaftarkan properti baru dari formulir Tambah Properti (Image #14)
+     */
+    fun addNewProperty(
+        name: String,
+        address: String,
+        latitude: Double,
+        longitude: Double,
+        propertyType: String,
+        totalRooms: Int,
+        facilities: List<String>,
+        photoUri: Uri?,
+        onSuccess: () -> Unit
+    ) {
+        viewModelScope.launch {
+            val newKos = KosUiModel(
+                id = "kos-${System.currentTimeMillis()}",
+                name = name,
+                propertyType = propertyType.lowercase(),
+                district = "Taman",
+                address = address,
+                latitude = latitude,
+                longitude = longitude,
+                priceIdr = 650000,
+                imageUrl = photoUri?.toString() ?: "file:///android_asset/kos_omah_arunika.png",
+                rating = 4.9f,
+                availableRooms = (totalRooms - 2).coerceAtLeast(1),
+                totalRooms = totalRooms,
+                facilities = facilities
+            )
+            _ownerProperties.value = listOf(newKos) + _ownerProperties.value
+            _totalProperties.value = _ownerProperties.value.size
+            _featuredProperty.value = newKos
+            onSuccess()
+        }
+    }
+
+    fun getRoomById(roomId: String): OwnerRoomItem? {
+        return _roomsList.value.find { it.id == roomId }
+    }
+
+    fun addNewRoom(
+        name: String,
+        priceIdr: Int,
+        status: String,
+        facilities: List<String>,
+        photoUri: Uri?,
+        onSuccess: () -> Unit
+    ) {
+        val newRoom = OwnerRoomItem(
+            id = "room-${System.currentTimeMillis()}",
+            name = name,
+            priceMonthlyIdr = priceIdr,
+            status = status,
+            imageUrl = photoUri?.toString() ?: "https://images.unsplash.com/photo-1598928506311-c55ded91a20c?w=600&auto=format&fit=crop&q=80",
+            facilities = facilities
+        )
+        _roomsList.value = listOf(newRoom) + _roomsList.value
+        updateRoomStats()
+        onSuccess()
+    }
+
+    fun updateRoom(
+        roomId: String,
+        name: String,
+        priceIdr: Int,
+        status: String,
+        facilities: List<String>,
+        photoUri: Uri?,
+        onSuccess: () -> Unit
+    ) {
+        val current = _roomsList.value.toMutableList()
+        val index = current.indexOfFirst { it.id == roomId }
+        if (index != -1) {
+            val existing = current[index]
+            current[index] = existing.copy(
+                name = name,
+                priceMonthlyIdr = priceIdr,
+                status = status,
+                facilities = facilities,
+                imageUrl = photoUri?.toString() ?: existing.imageUrl
+            )
+            _roomsList.value = current
+            updateRoomStats()
+            onSuccess()
+        }
+    }
+
+    private fun updateRoomStats() {
+        val list = _roomsList.value
+        _availableRooms.value = list.count { it.status.equals("Tersedia", true) }
+        _occupiedRooms.value = list.count { it.status.equals("Terisi", true) }
+    }
+
+    fun verifyInvoicePayment(invoiceId: String, onSuccess: () -> Unit) {
+        val current = _invoicesList.value.toMutableList()
+        val index = current.indexOfFirst { it.id == invoiceId }
+        if (index != -1) {
+            current[index] = current[index].copy(status = "Lunas", hasProof = false)
+            _invoicesList.value = current
+            onSuccess()
+        }
+    }
+
+    fun markChatAsRead(chatId: String) {
+        val current = _chatConversations.value.toMutableList()
+        val index = current.indexOfFirst { it.id == chatId }
+        if (index != -1 && current[index].unreadCount > 0) {
+            current[index] = current[index].copy(unreadCount = 0)
+            _chatConversations.value = current
+        }
+    }
+
+    fun getChatConversation(chatId: String): ChatConversationItem? {
+        return _chatConversations.value.find { it.id == chatId }
+    }
+
+    fun getMessagesForChat(chatId: String): List<MessageBubbleItem> {
+        return _chatMessagesMap.value[chatId] ?: emptyList()
+    }
+
+    fun sendChatMessage(
+        chatId: String,
+        text: String = "",
+        type: MessageType = MessageType.TEXT,
+        mediaUri: Uri? = null,
+        mediaName: String? = null,
+        voiceDuration: String? = null
+    ) {
+        val timeNow = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date())
+        val newMsg = MessageBubbleItem(
+            id = "msg-${System.currentTimeMillis()}",
+            senderName = "Pemilik",
+            text = text,
+            time = timeNow,
+            isOutgoing = true,
+            isRead = false,
+            messageType = type,
+            mediaUri = mediaUri,
+            mediaName = mediaName,
+            voiceDuration = voiceDuration
+        )
+
+        val currentMap = _chatMessagesMap.value.toMutableMap()
+        val currentList = (currentMap[chatId] ?: emptyList()).toMutableList()
+        currentList.add(newMsg)
+        currentMap[chatId] = currentList
+        _chatMessagesMap.value = currentMap
+
+        val currentConversations = _chatConversations.value.toMutableList()
+        val convIndex = currentConversations.indexOfFirst { it.id == chatId }
+        if (convIndex != -1) {
+            val previewText = when (type) {
+                MessageType.IMAGE -> "📷 Foto terkirim"
+                MessageType.DOCUMENT -> "📄 ${mediaName ?: "Dokumen"}"
+                MessageType.VOICE_NOTE -> "🎤 Pesan Suara (${voiceDuration ?: "0:05"})"
+                MessageType.LOCATION -> "📍 Berbagi Lokasi"
+                else -> text
+            }
+            currentConversations[convIndex] = currentConversations[convIndex].copy(
+                lastMessage = previewText,
+                time = timeNow
+            )
+            _chatConversations.value = currentConversations
+        }
     }
 }

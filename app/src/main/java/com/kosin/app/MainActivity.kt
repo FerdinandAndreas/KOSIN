@@ -24,20 +24,23 @@ import com.kosin.app.presentation.detail.DetailKosScreen
 import com.kosin.app.presentation.favorite.FavoriteScreen
 import com.kosin.app.presentation.home.HomeScreen
 import com.kosin.app.presentation.map.MapScreen
-import com.kosin.app.presentation.owner.AddPropertyStep1Screen
-import com.kosin.app.presentation.owner.AddPropertyStep2Screen
-import com.kosin.app.presentation.owner.OwnerHomeScreen
+import com.kosin.app.presentation.owner.OwnerAddPropertyScreen
+import com.kosin.app.presentation.owner.OwnerAddRoomScreen
+import com.kosin.app.presentation.owner.OwnerChatDetailScreen
+import com.kosin.app.presentation.owner.OwnerChatListScreen
+import com.kosin.app.presentation.owner.OwnerDashboardScreen
+import com.kosin.app.presentation.owner.OwnerEditRoomScreen
+import com.kosin.app.presentation.owner.OwnerInvoicesScreen
+import com.kosin.app.presentation.owner.OwnerOnboardingScreen
+import com.kosin.app.presentation.owner.OwnerProfileScreen
 import com.kosin.app.presentation.owner.OwnerPropertiesScreen
+import com.kosin.app.presentation.owner.OwnerRegisterStep1Screen
+import com.kosin.app.presentation.owner.OwnerRegisterStep2Screen
+import com.kosin.app.presentation.owner.OwnerRegisterStep3Screen
 import com.kosin.app.presentation.owner.OwnerRoomsScreen
-import com.kosin.app.presentation.owner.PropertyFormData
-import com.kosin.app.presentation.owner.PublishSuccessScreen
-import com.kosin.app.presentation.owner.ValidatePublishScreen
-import com.kosin.app.presentation.profile.ProfileScreen
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.hilt.navigation.compose.hiltViewModel
 import com.kosin.app.presentation.owner.OwnerViewModel
-import kotlinx.coroutines.launch
+import com.kosin.app.presentation.profile.ProfileScreen
+import androidx.hilt.navigation.compose.hiltViewModel
 import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint
@@ -58,11 +61,11 @@ fun MainApp() {
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
 
+    // ViewModel Pemilik Kos Shared untuk Alur Registrasi & Dashboard
+    val ownerViewModel: OwnerViewModel = hiltViewModel()
+
     // Tampilkan Bottom Bar hanya pada 5 Tab Utama
     val isBottomBarVisible = currentRoute in Screen.bottomNavItems.map { it.route }
-
-    // Shared form data untuk alur tambah properti hingga publikasi
-    val propertyFormData = remember { PropertyFormData() }
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -150,7 +153,12 @@ fun MainApp() {
                         navController.navigate(Screen.Auth.createRoute(true))
                     },
                     onNavigateToOwnerMode = {
-                        navController.navigate(Screen.OwnerHome.route)
+                        val isAlreadyOwner = ownerViewModel.currentProfile.value?.isOwner == true
+                        if (isAlreadyOwner) {
+                            navController.navigate(Screen.OwnerDashboard.route)
+                        } else {
+                            navController.navigate(Screen.OwnerOnboarding.route)
+                        }
                     }
                 )
             }
@@ -191,138 +199,194 @@ fun MainApp() {
                 )
             }
 
-            // 8. Portal Pemilik Kos: Beranda (Figma Node: 356:562)
-            composable(Screen.OwnerHome.route) {
-                OwnerHomeScreen(
-                    onNavigateToSeekerMode = {
+            // 8. Registrasi Ulang Sebagai Pemilik Kos (Figma Image #4)
+            composable(Screen.OwnerOnboarding.route) {
+                OwnerOnboardingScreen(
+                    onNavigateBack = { navController.popBackStack() },
+                    onNavigateToRegister = {
+                        navController.navigate(Screen.OwnerRegisterStep1.route)
+                    }
+                )
+            }
+
+            // 9. Registrasi Pemilik Kos - Step 1: Data Diri (Figma Image #5)
+            composable(Screen.OwnerRegisterStep1.route) {
+                OwnerRegisterStep1Screen(
+                    viewModel = ownerViewModel,
+                    onNavigateBack = { navController.popBackStack() },
+                    onNavigateToStep2 = {
+                        navController.navigate(Screen.OwnerRegisterStep2.route)
+                    }
+                )
+            }
+
+            // 10. Registrasi Pemilik Kos - Step 2: Informasi Kos & Peta (Figma Image #6)
+            composable(Screen.OwnerRegisterStep2.route) {
+                OwnerRegisterStep2Screen(
+                    viewModel = ownerViewModel,
+                    onNavigateBack = { navController.popBackStack() },
+                    onNavigateToStep3 = {
+                        navController.navigate(Screen.OwnerRegisterStep3.route)
+                    }
+                )
+            }
+
+            // 11. Registrasi Pemilik Kos - Step 3: Dokumen & Rekening
+            composable(Screen.OwnerRegisterStep3.route) {
+                OwnerRegisterStep3Screen(
+                    viewModel = ownerViewModel,
+                    onNavigateBack = { navController.popBackStack() },
+                    onRegistrationSuccess = {
+                        navController.navigate(Screen.OwnerDashboard.route) {
+                            popUpTo(Screen.OwnerOnboarding.route) {
+                                inclusive = true
+                            }
+                        }
+                    }
+                )
+            }
+
+            // 12. Dashboard Pemilik Kos (Figma Image #7)
+            composable(Screen.OwnerDashboard.route) {
+                OwnerDashboardScreen(
+                    viewModel = ownerViewModel,
+                    onSwitchToSeekerMode = {
                         navController.navigate(Screen.Home.route) {
                             popUpTo(Screen.Home.route) { inclusive = false }
                         }
                     },
-                    onNavigateToAddProperty = {
-                        navController.navigate(Screen.OwnerAddStep1.route)
-                    },
-                    onNavigateToManageRooms = { _ ->
-                        navController.navigate(Screen.OwnerRooms.route)
-                    },
-                    onNavigateToProperties = {
-                        navController.navigate(Screen.OwnerProperties.route)
+                    onNavigateToProfile = {
+                        navController.navigate(Screen.OwnerProfile.route)
                     },
                     onNavigateToChat = {
-                        // Dapat diarahkan ke WhatsApp atau chat
-                    },
-                    onNavigateToNotifications = {
-                        // Dapat diarahkan ke halaman pemberitahuan
-                    }
-                )
-            }
-
-            // 9. Portal Pemilik Kos: Portofolio Properti (Figma Image #7: Properti.png)
-            composable(Screen.OwnerProperties.route) {
-                OwnerPropertiesScreen(
-                    onNavigateToHome = {
-                        navController.navigate(Screen.OwnerHome.route) {
-                            popUpTo(Screen.OwnerHome.route) { inclusive = true }
-                        }
-                    },
-                    onNavigateToChat = { /* Chat penghuni */ },
-                    onNavigateToRooms = { _ ->
-                        navController.navigate(Screen.OwnerRooms.route)
-                    },
-                    onNavigateToProfile = {
-                        navController.navigate(Screen.Profile.route)
-                    },
-                    onNavigateToAddProperty = {
-                        navController.navigate(Screen.OwnerAddStep1.route)
-                    },
-                    onEditProperty = { _ ->
-                        navController.navigate(Screen.OwnerAddStep1.route)
-                    }
-                )
-            }
-
-            // 10. Portal Pemilik Kos: Kelola Kamar (Figma Image #6: Kamar.png)
-            composable(Screen.OwnerRooms.route) {
-                OwnerRoomsScreen(
-                    onNavigateBack = { navController.popBackStack() },
-                    onNavigateToHome = {
-                        navController.navigate(Screen.OwnerHome.route) {
-                            popUpTo(Screen.OwnerHome.route) { inclusive = true }
-                        }
+                        navController.navigate(Screen.OwnerChatList.route)
                     },
                     onNavigateToProperties = {
                         navController.navigate(Screen.OwnerProperties.route)
                     },
-                    onNavigateToChat = { /* Chat */ },
-                    onNavigateToProfile = {
-                        navController.navigate(Screen.Profile.route)
+                    onNavigateToRooms = {
+                        navController.navigate(Screen.OwnerRooms.route)
                     },
                     onNavigateToAddRoom = {
-                        // Dialog atau aksi tambah kamar
+                        navController.navigate(Screen.OwnerAddRoom.route)
                     },
-                    onEditRoom = { _ ->
-                        // Edit kamar
-                    },
-                    onViewTenantDetail = { _ ->
-                        // Detail penyewa
+                    onNavigateToInvoices = {
+                        navController.navigate(Screen.OwnerInvoices.route)
                     }
                 )
             }
 
-            // 11. Form Tambah Properti Langkah 1 dari 2 (Figma Image #8: Tambah Properti.png)
-            composable(Screen.OwnerAddStep1.route) {
-                AddPropertyStep1Screen(
-                    formData = propertyFormData,
+            // 13. Profil Pemilik Kos (Figma Image #10)
+            composable(Screen.OwnerProfile.route) {
+                OwnerProfileScreen(
+                    viewModel = ownerViewModel,
                     onNavigateBack = { navController.popBackStack() },
-                    onNavigateToStep2 = { navController.navigate(Screen.OwnerAddStep2.route) },
-                    onSaveDraft = { navController.popBackStack() }
-                )
-            }
-
-            // 12. Form Tambah Properti Langkah 2 dari 2 (Figma Image #9: Isi Informasi Properti.png)
-            composable(Screen.OwnerAddStep2.route) {
-                AddPropertyStep2Screen(
-                    formData = propertyFormData,
-                    onNavigateBack = { navController.popBackStack() },
-                    onSaveAndValidate = { navController.navigate(Screen.OwnerValidatePublish.route) },
-                    onBackToStep1 = { navController.popBackStack() }
-                )
-            }
-
-            // 13. Validasi Lokasi & Dokumen Publikasi (Figma Image #10: Validasi Data Lengkap.png)
-            composable(Screen.OwnerValidatePublish.route) {
-                val coroutineScope = rememberCoroutineScope()
-                val ownerViewModel: OwnerViewModel = hiltViewModel()
-                ValidatePublishScreen(
-                    formData = propertyFormData,
-                    onNavigateBack = { navController.popBackStack() },
-                    onProceedPublish = {
-                        coroutineScope.launch {
-                            ownerViewModel.publishNewProperty(propertyFormData)
-                            navController.navigate(Screen.OwnerPublishSuccess.route)
-                        }
-                    },
-                    onEditBack = { navController.popBackStack() }
-                )
-            }
-
-            // 14. Sukses Publikasi & Pratinjau Tampil di Katalog (Figma Image #11: Kos Tampil di Katalog.png)
-            composable(Screen.OwnerPublishSuccess.route) {
-                PublishSuccessScreen(
-                    formData = propertyFormData,
-                    onNavigateToRooms = {
-                        navController.navigate(Screen.OwnerRooms.route) {
-                            popUpTo(Screen.OwnerHome.route) { inclusive = false }
-                        }
-                    },
-                    onNavigateToCatalogPreview = {
-                        navController.navigate(Screen.Catalog.route)
-                    },
-                    onNavigateToProperties = {
-                        navController.navigate(Screen.OwnerProperties.route) {
-                            popUpTo(Screen.OwnerHome.route) { inclusive = false }
+                    onLogoutSuccess = {
+                        navController.navigate(Screen.Home.route) {
+                            popUpTo(Screen.Home.route) { inclusive = true }
                         }
                     }
+                )
+            }
+
+            // 14. Pesan / Obrolan Pemilik Kos (Figma Image #11)
+            composable(Screen.OwnerChatList.route) {
+                OwnerChatListScreen(
+                    viewModel = ownerViewModel,
+                    onNavigateBack = { navController.popBackStack() },
+                    onNavigateToChatDetail = { chatId ->
+                        navController.navigate(Screen.OwnerChatDetail.createRoute(chatId))
+                    }
+                )
+            }
+
+            // 15. Detail Percakapan dengan Penghuni (Figma Image #12)
+            composable(
+                route = Screen.OwnerChatDetail.route,
+                arguments = listOf(navArgument("chatId") { type = NavType.StringType })
+            ) { backStackEntry ->
+                val chatId = backStackEntry.arguments?.getString("chatId") ?: "iqbal"
+                OwnerChatDetailScreen(
+                    chatId = chatId,
+                    viewModel = ownerViewModel,
+                    onNavigateBack = { navController.popBackStack() }
+                )
+            }
+
+            // 16. Kelola Properti Pemilik Kos (Figma Image #13)
+            composable(Screen.OwnerProperties.route) {
+                OwnerPropertiesScreen(
+                    viewModel = ownerViewModel,
+                    onNavigateBack = { navController.popBackStack() },
+                    onNavigateToAddProperty = {
+                        navController.navigate(Screen.OwnerAddProperty.route)
+                    },
+                    onNavigateToDetail = { kosId ->
+                        navController.navigate(Screen.Detail.createRoute(kosId))
+                    },
+                    onNavigateToRooms = { kosId ->
+                        navController.navigate(Screen.OwnerRooms.route)
+                    }
+                )
+            }
+
+            // 17. Tambah Properti Baru (Figma Image #14)
+            composable(Screen.OwnerAddProperty.route) {
+                OwnerAddPropertyScreen(
+                    viewModel = ownerViewModel,
+                    onNavigateBack = { navController.popBackStack() },
+                    onSaveSuccess = {
+                        navController.popBackStack()
+                    }
+                )
+            }
+
+            // 18. Kelola Kamar (Figma Image #15)
+            composable(Screen.OwnerRooms.route) {
+                OwnerRoomsScreen(
+                    viewModel = ownerViewModel,
+                    onNavigateBack = { navController.popBackStack() },
+                    onNavigateToAddRoom = {
+                        navController.navigate(Screen.OwnerAddRoom.route)
+                    },
+                    onNavigateToEditRoom = { roomId ->
+                        navController.navigate(Screen.OwnerEditRoom.createRoute(roomId))
+                    }
+                )
+            }
+
+            // 19. Tambah Kamar Baru (Figma Image #16)
+            composable(Screen.OwnerAddRoom.route) {
+                OwnerAddRoomScreen(
+                    viewModel = ownerViewModel,
+                    onNavigateBack = { navController.popBackStack() },
+                    onSaveSuccess = {
+                        navController.popBackStack()
+                    }
+                )
+            }
+
+            // 20. Edit Kamar (Figma Image #18)
+            composable(
+                route = Screen.OwnerEditRoom.route,
+                arguments = listOf(navArgument("roomId") { type = NavType.StringType })
+            ) { backStackEntry ->
+                val roomId = backStackEntry.arguments?.getString("roomId") ?: "room-01"
+                OwnerEditRoomScreen(
+                    roomId = roomId,
+                    viewModel = ownerViewModel,
+                    onNavigateBack = { navController.popBackStack() },
+                    onSaveSuccess = {
+                        navController.popBackStack()
+                    }
+                )
+            }
+
+            // 21. Kelola Tagihan Sewa (Figma Image #19)
+            composable(Screen.OwnerInvoices.route) {
+                OwnerInvoicesScreen(
+                    viewModel = ownerViewModel,
+                    onNavigateBack = { navController.popBackStack() }
                 )
             }
         }

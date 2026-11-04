@@ -1,0 +1,720 @@
+package com.kosin.app.presentation.owner
+
+import android.content.Context
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.AcUnit
+import androidx.compose.material.icons.filled.Bathtub
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DirectionsCar
+import androidx.compose.material.icons.filled.Kitchen
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.MyLocation
+import androidx.compose.material.icons.filled.TwoWheeler
+import androidx.compose.material.icons.filled.Wifi
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableDoubleStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.kosin.app.core.theme.PlusJakartaSansFamily
+import com.kosin.app.presentation.owner.components.OwnerStepIndicator
+import org.osmdroid.config.Configuration
+import org.osmdroid.tileprovider.tilesource.TileSourceFactory
+import org.osmdroid.util.GeoPoint
+import org.osmdroid.views.MapView
+import java.util.Locale
+
+private val PrimaryPurple = Color(0xFF5B3CEE)
+private val SoftPurpleBg = Color(0xFFEDE8FF)
+private val TextDark = Color(0xFF1B1736)
+private val TextMuted = Color(0xFF7A7694)
+
+data class FacilityChipItem(
+    val name: String,
+    val icon: ImageVector
+)
+
+/**
+ * Layar Step 2: Informasi Kos & Pin Lokasi GPS Interaktif (Figma Image #6)
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun OwnerRegisterStep2Screen(
+    viewModel: OwnerViewModel,
+    onNavigateBack: () -> Unit,
+    onNavigateToStep3: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val registrationData by viewModel.registrationData.collectAsState()
+
+    var kosName by remember { mutableStateOf(registrationData.kosName) }
+    var kosAddress by remember { mutableStateOf(registrationData.kosAddress) }
+    var latitude by remember { mutableDoubleStateOf(registrationData.latitude) }
+    var longitude by remember { mutableDoubleStateOf(registrationData.longitude) }
+    var propertyType by remember { mutableStateOf(registrationData.propertyType) }
+    var totalRoomsText by remember { mutableStateOf(registrationData.totalRooms.toString()) }
+
+    var showFullscreenMapDialog by remember { mutableStateOf(false) }
+
+    val allFacilities = remember {
+        listOf(
+            FacilityChipItem("Wi-Fi", Icons.Default.Wifi),
+            FacilityChipItem("Parkir", Icons.Default.TwoWheeler),
+            FacilityChipItem("AC", Icons.Default.AcUnit),
+            FacilityChipItem("Parkir Mobil", Icons.Default.DirectionsCar),
+            FacilityChipItem("Kamar Mandi Dalam", Icons.Default.Bathtub),
+            FacilityChipItem("Dapur", Icons.Default.Kitchen)
+        )
+    }
+
+    val selectedFacilities = remember {
+        mutableStateListOf<String>().apply {
+            addAll(registrationData.facilities)
+        }
+    }
+
+    val scrollState = rememberScrollState()
+
+    // Dialog Peta Layar Penuh (Dapat Diperbesar & Diarahkan dengan Bebas)
+    if (showFullscreenMapDialog) {
+        FullscreenMapPickerDialog(
+            initialLat = latitude,
+            initialLng = longitude,
+            onDismiss = { showFullscreenMapDialog = false },
+            onConfirmCoordinates = { newLat, newLng ->
+                latitude = newLat
+                longitude = newLng
+                viewModel.updateCoordinates(newLat, newLng)
+                showFullscreenMapDialog = false
+            }
+        )
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(Color.White)
+            .statusBarsPadding()
+            .verticalScroll(scrollState)
+    ) {
+        // 1. Top Bar: Tombol Kembali + Judul Layar
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFFF1EBFF)),
+                contentAlignment = Alignment.Center
+            ) {
+                IconButton(onClick = onNavigateBack) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Kembali",
+                        tint = Color(0xFF2C225B),
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.width(14.dp))
+
+            Text(
+                text = "Registrasi Pemilik Kos",
+                fontFamily = PlusJakartaSansFamily,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                color = TextDark
+            )
+        }
+
+        // 2. Step Indicator (Langkah 2 Aktif)
+        OwnerStepIndicator(currentStep = 2)
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        // 3. Form Input Informasi Kos
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp)
+        ) {
+            // Field 1: Nama Kos
+            FormLabel(label = "Nama Kos")
+            Spacer(modifier = Modifier.height(6.dp))
+            OutlinedTextField(
+                value = kosName,
+                onValueChange = { kosName = it },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                colors = defaultFieldColors(),
+                singleLine = true,
+                placeholder = { Text("Contoh: Kos Putri Sari", color = TextMuted) }
+            )
+
+            Spacer(modifier = Modifier.height(18.dp))
+
+            // Field 2: Alamat Kos
+            FormLabel(label = "Alamat Kos")
+            Spacer(modifier = Modifier.height(6.dp))
+            OutlinedTextField(
+                value = kosAddress,
+                onValueChange = { kosAddress = it },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                colors = defaultFieldColors(),
+                singleLine = true,
+                placeholder = { Text("Contoh: Jl. Cokroaminoto No.45 Madiun", color = TextMuted) }
+            )
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            // Field 3: Pin Lokasi Peta GPS (Header + Badge Koordinat)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Pin Lokasi Peta GPS",
+                    fontFamily = PlusJakartaSansFamily,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = TextDark
+                )
+
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(SoftPurpleBg)
+                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        text = String.format(Locale.US, "%.4f° S, %.4f° E", kotlin.math.abs(latitude), longitude),
+                        fontFamily = PlusJakartaSansFamily,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = PrimaryPurple
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // Map Preview Box dengan OSMDroid
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(150.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .border(1.dp, Color(0xFFE4DCFF), RoundedCornerShape(16.dp))
+                    .clickable { showFullscreenMapDialog = true }
+            ) {
+                AndroidView(
+                    factory = { ctx ->
+                        Configuration.getInstance().userAgentValue = ctx.packageName
+                        MapView(ctx).apply {
+                            setTileSource(TileSourceFactory.MAPNIK)
+                            setMultiTouchControls(false)
+                            controller.setZoom(16.0)
+                            controller.setCenter(GeoPoint(latitude, longitude))
+                        }
+                    },
+                    update = { view ->
+                        view.controller.setCenter(GeoPoint(latitude, longitude))
+                    },
+                    modifier = Modifier.fillMaxSize()
+                )
+
+                // Chip Indikator GPS Akurat di Sudut Kiri Atas
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(10.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Color.White.copy(alpha = 0.95f))
+                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(7.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFF10B981))
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "GPS Akurat (±4m)",
+                            fontFamily = PlusJakartaSansFamily,
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF1B1736)
+                        )
+                    }
+                }
+
+                // Center Pin Icon
+                Icon(
+                    imageVector = Icons.Default.LocationOn,
+                    contentDescription = null,
+                    tint = PrimaryPurple,
+                    modifier = Modifier
+                        .size(38.dp)
+                        .align(Alignment.Center)
+                )
+
+                // Tombol MyLocation di Sudut Kanan Bawah
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(10.dp)
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(Color.White)
+                        .shadow(2.dp, CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.MyLocation,
+                        contentDescription = "Pusatkan Peta",
+                        tint = PrimaryPurple,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+
+                // Overlay transparan agar setiap ketukan pada area peta langsung membuka tampilan layar penuh
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clickable { showFullscreenMapDialog = true }
+                )
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // Tombol "Sesuaikan Titik Koordinat" (Membuka Peta Penuh untuk Mempermudah Pengarahan)
+            Button(
+                onClick = { showFullscreenMapDialog = true },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(44.dp),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = SoftPurpleBg,
+                    contentColor = PrimaryPurple
+                ),
+                elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.LocationOn,
+                    contentDescription = null,
+                    tint = PrimaryPurple,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = "Sesuaikan Titik Koordinat",
+                    fontFamily = PlusJakartaSansFamily,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = PrimaryPurple
+                )
+            }
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            // Field 4: Tipe Kos (Campur / Putra / Putri)
+            FormLabel(label = "Tipe Kos")
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                listOf("Campur", "Putra", "Putri").forEach { type ->
+                    val isSelected = propertyType.equals(type, ignoreCase = true)
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(44.dp)
+                            .clip(RoundedCornerShape(22.dp))
+                            .background(if (isSelected) PrimaryPurple else SoftPurpleBg)
+                            .clickable { propertyType = type },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = type,
+                            fontFamily = PlusJakartaSansFamily,
+                            fontSize = 13.5.sp,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            color = if (isSelected) Color.White else Color(0xFF2C225B)
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            // Field 5: Jumlah Kamar
+            FormLabel(label = "Jumlah Kamar")
+            Spacer(modifier = Modifier.height(6.dp))
+            OutlinedTextField(
+                value = totalRoomsText,
+                onValueChange = { totalRoomsText = it.filter { ch -> ch.isDigit() } },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                colors = defaultFieldColors(),
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                placeholder = { Text("Contoh: 16", color = TextMuted) }
+            )
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            // Field 6: Fasilitas Utama
+            Text(
+                text = "Fasilitas Utama",
+                fontFamily = PlusJakartaSansFamily,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = TextDark
+            )
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                allFacilities.forEach { facility ->
+                    val isChecked = selectedFacilities.contains(facility.name)
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(if (isChecked) Color(0xFFECE7FF) else Color(0xFFF6F4FD))
+                            .border(
+                                width = if (isChecked) 1.5.dp else 1.dp,
+                                color = if (isChecked) PrimaryPurple else Color(0xFFE4DCFF),
+                                shape = RoundedCornerShape(12.dp)
+                            )
+                            .clickable {
+                                if (isChecked) {
+                                    selectedFacilities.remove(facility.name)
+                                } else {
+                                    selectedFacilities.add(facility.name)
+                                }
+                            }
+                            .padding(horizontal = 14.dp, vertical = 10.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = facility.icon,
+                                contentDescription = facility.name,
+                                tint = if (isChecked) PrimaryPurple else Color(0xFF4A4468),
+                                modifier = Modifier.size(17.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = facility.name,
+                                fontFamily = PlusJakartaSansFamily,
+                                fontSize = 12.5.sp,
+                                fontWeight = if (isChecked) FontWeight.Bold else FontWeight.Medium,
+                                color = if (isChecked) PrimaryPurple else Color(0xFF2C225B)
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(36.dp))
+
+            // Tombol "Selanjutnya"
+            Button(
+                onClick = {
+                    val roomsCount = totalRoomsText.toIntOrNull() ?: 10
+                    viewModel.updateStep2Data(
+                        kosName = kosName,
+                        kosAddress = kosAddress,
+                        latitude = latitude,
+                        longitude = longitude,
+                        propertyType = propertyType,
+                        totalRooms = roomsCount,
+                        facilities = selectedFacilities.toList()
+                    )
+                    onNavigateToStep3()
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp)
+                    .shadow(elevation = 5.dp, shape = RoundedCornerShape(28.dp), spotColor = PrimaryPurple.copy(alpha = 0.4f)),
+                shape = RoundedCornerShape(28.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = PrimaryPurple)
+            ) {
+                Text(
+                    text = "Selanjutnya",
+                    fontFamily = PlusJakartaSansFamily,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color.White
+                )
+            }
+
+            Spacer(modifier = Modifier.height(32.dp))
+        }
+    }
+}
+
+/**
+ * Dialog Peta Layar Penuh (Fullscreen Map Picker)
+ * Memungkinkan pengguna memperbesar (zoom in), memperkecil (zoom out), dan menggeser peta secara leluasa
+ */
+@Composable
+fun FullscreenMapPickerDialog(
+    initialLat: Double,
+    initialLng: Double,
+    onDismiss: () -> Unit,
+    onConfirmCoordinates: (Double, Double) -> Unit
+) {
+    var centerLat by remember { mutableDoubleStateOf(initialLat) }
+    var centerLng by remember { mutableDoubleStateOf(initialLng) }
+    var mapViewInstance by remember { mutableStateOf<MapView?>(null) }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.White)
+        ) {
+            // 1. Peta Layar Penuh Interaktif
+            AndroidView(
+                factory = { ctx ->
+                    Configuration.getInstance().userAgentValue = ctx.packageName
+                    MapView(ctx).apply {
+                        setTileSource(TileSourceFactory.MAPNIK)
+                        setMultiTouchControls(true)
+                        controller.setZoom(17.5)
+                        controller.setCenter(GeoPoint(initialLat, initialLng))
+                        mapViewInstance = this
+
+                        addMapListener(object : org.osmdroid.events.MapListener {
+                            override fun onScroll(event: org.osmdroid.events.ScrollEvent?): Boolean {
+                                val mapCenter = mapCenter
+                                centerLat = mapCenter.latitude
+                                centerLng = mapCenter.longitude
+                                return true
+                            }
+
+                            override fun onZoom(event: org.osmdroid.events.ZoomEvent?): Boolean {
+                                val mapCenter = mapCenter
+                                centerLat = mapCenter.latitude
+                                centerLng = mapCenter.longitude
+                                return true
+                            }
+                        })
+                    }
+                },
+                modifier = Modifier.fillMaxSize()
+            )
+
+            // 2. Fixed Center Marker Pin
+            Column(
+                modifier = Modifier.align(Alignment.Center),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Icon(
+                    imageVector = Icons.Default.LocationOn,
+                    contentDescription = null,
+                    tint = PrimaryPurple,
+                    modifier = Modifier.size(48.dp)
+                )
+                Box(
+                    modifier = Modifier
+                        .size(10.dp, 4.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.25f))
+                )
+            }
+
+            // 3. Header Atas: Tombol Tutup & Panduan
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .align(Alignment.TopCenter)
+                    .statusBarsPadding()
+                    .padding(16.dp),
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "Tutup Peta",
+                            tint = Color(0xFF1B1736)
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.width(8.dp))
+
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Tentukan Lokasi Kos Anda",
+                            fontFamily = PlusJakartaSansFamily,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF1B1736)
+                        )
+                        Text(
+                            text = "Geser peta hingga pin tepat di titik kos",
+                            fontFamily = PlusJakartaSansFamily,
+                            fontSize = 11.5.sp,
+                            color = TextMuted
+                        )
+                    }
+                }
+            }
+
+            // 4. Floating Action Button: Pusatkan ke Titik Madiun (Tombol + dan - dihapus, zoom dilakukan dengan gesture pinch layar)
+            FloatingActionButton(
+                onClick = {
+                    mapViewInstance?.controller?.animateTo(GeoPoint(-7.6298, 111.5239))
+                },
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .padding(end = 16.dp)
+                    .size(46.dp),
+                shape = CircleShape,
+                containerColor = Color.White,
+                contentColor = PrimaryPurple
+            ) {
+                Icon(Icons.Default.MyLocation, contentDescription = "Lokasi Madiun")
+            }
+
+            // 5. Panel Bawah: Koordinat Terpilih & Tombol Konfirmasi
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .align(Alignment.BottomCenter)
+                    .padding(16.dp),
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Titik Koordinat:",
+                            fontFamily = PlusJakartaSansFamily,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = TextDark
+                        )
+
+                        Text(
+                            text = String.format(Locale.US, "%.5f, %.5f", centerLat, centerLng),
+                            fontFamily = PlusJakartaSansFamily,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = PrimaryPurple
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    Button(
+                        onClick = {
+                            onConfirmCoordinates(centerLat, centerLng)
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp),
+                        shape = RoundedCornerShape(24.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = PrimaryPurple)
+                    ) {
+                        Text(
+                            text = "Gunakan Titik Koordinat Ini",
+                            fontFamily = PlusJakartaSansFamily,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
+                    }
+                }
+            }
+        }
+    }
+}

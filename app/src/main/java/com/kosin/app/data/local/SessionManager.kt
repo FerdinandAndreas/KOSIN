@@ -105,6 +105,12 @@ class SessionManager @Inject constructor(
         }
     }
 
+    suspend fun setOwnerStatus(isOwner: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[KEY_IS_OWNER] = isOwner
+        }
+    }
+
     /**
      * Menyimpan riwayat pendaftaran akun secara lokal agar pengguna yang telah mendaftar
      * tetap dapat masuk kembali dengan email dan kata sandi yang sama bahkan jika koneksi offline

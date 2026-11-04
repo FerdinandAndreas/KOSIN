@@ -117,8 +117,8 @@ ADDED from D:\KULIAH\SMST 3\kotlin kosin\app\src\main\AndroidManifest.xml:7:5-81
 	android:name
 		ADDED from D:\KULIAH\SMST 3\kotlin kosin\app\src\main\AndroidManifest.xml:7:22-78
 application
-ADDED from D:\KULIAH\SMST 3\kotlin kosin\app\src\main\AndroidManifest.xml:9:8-27:19
-INJECTED from D:\KULIAH\SMST 3\kotlin kosin\app\src\main\AndroidManifest.xml:9:8-27:19
+ADDED from D:\KULIAH\SMST 3\kotlin kosin\app\src\main\AndroidManifest.xml:9:5-27:19
+INJECTED from D:\KULIAH\SMST 3\kotlin kosin\app\src\main\AndroidManifest.xml:9:5-27:19
 MERGED from [androidx.compose.ui:ui-tooling-android:1.7.5] C:\Users\user\.gradle\caches\9.3.0\transforms\52a6f102573bdae16c72d94d8c68ef65\workspace\transformed\ui-tooling-release\AndroidManifest.xml:22:5-26:19
 MERGED from [androidx.compose.ui:ui-tooling-android:1.7.5] C:\Users\user\.gradle\caches\9.3.0\transforms\52a6f102573bdae16c72d94d8c68ef65\workspace\transformed\ui-tooling-release\AndroidManifest.xml:22:5-26:19
 MERGED from [io.github.jan-tennert.supabase:storage-kt-android-debug:3.0.3] C:\Users\user\.gradle\caches\9.3.0\transforms\0a6c91462ed5811727ddd935f0687541\workspace\transformed\storage-kt-debug\AndroidManifest.xml:8:5-18:19

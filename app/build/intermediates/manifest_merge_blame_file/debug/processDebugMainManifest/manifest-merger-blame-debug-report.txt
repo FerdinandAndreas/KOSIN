@@ -20,7 +20,7 @@
 14    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
 14-->D:\KULIAH\SMST 3\kotlin kosin\app\src\main\AndroidManifest.xml:7:5-81
 14-->D:\KULIAH\SMST 3\kotlin kosin\app\src\main\AndroidManifest.xml:7:22-78
-15    per
+15
 16    <permission
 16-->[androidx.core:core:1.15.0] C:\Users\user\.gradle\caches\9.3.0\transforms\e99a69273cf236cd770ed561b6740630\workspace\transformed\core-1.15.0\AndroidManifest.xml:22:5-24:47
 17        android:name="com.kosin.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
@@ -67,7 +67,7 @@
 38-->[org.osmdroid:osmdroid-android:6.1.20] C:\Users\user\.gradle\caches\9.3.0\transforms\e0d20be56c5c56d5fd9a4037ba67a53b\workspace\transformed\osmdroid-android-6.1.20\AndroidManifest.xml:25:9-33
 39
 40    <application
-40-->D:\KULIAH\SMST 3\kotlin kosin\app\src\main\AndroidManifest.xml:9:8-27:19
+40-->D:\KULIAH\SMST 3\kotlin kosin\app\src\main\AndroidManifest.xml:9:5-27:19
 41        android:name="com.kosin.app.KosinApplication"
 41-->D:\KULIAH\SMST 3\kotlin kosin\app\src\main\AndroidManifest.xml:10:9-41
 42        android:allowBackup="true"

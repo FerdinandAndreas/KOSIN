@@ -1,5 +1,6 @@
 package com.kosin.app.presentation.owner
 
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -14,36 +15,31 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Apartment
-import androidx.compose.material.icons.filled.AccountBalanceWallet
-import androidx.compose.material.icons.filled.CameraAlt
-import androidx.compose.material.icons.filled.DomainAdd
-import androidx.compose.material.icons.filled.DoorFront
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,560 +47,465 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.runtime.collectAsState
-import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.AsyncImage
-import com.kosin.app.core.theme.KosinBackground
-import com.kosin.app.core.theme.KosinBorder
-import com.kosin.app.core.theme.KosinPrimary
-import com.kosin.app.core.theme.KosinSurface
-import com.kosin.app.core.theme.KosinTextPrimary
-import com.kosin.app.core.theme.KosinTextSecondary
+import coil.request.ImageRequest
 import com.kosin.app.core.theme.PlusJakartaSansFamily
-import com.kosin.app.core.util.CurrencyUtils
-import com.kosin.app.presentation.owner.components.OwnerBottomNavBar
+import com.kosin.app.data.remote.dto.KosUiModel
+
+private val PrimaryPurple = Color(0xFF5B3CEE)
+private val SoftPurpleBg = Color(0xFFF1EBFF)
+private val TextDark = Color(0xFF1B1736)
+private val TextMuted = Color(0xFF7A7694)
+private val BorderCard = Color(0xFFEDE8FF)
 
 /**
- * Model Portofolio Properti Pemilik Kos
- */
-data class PortfolioPropertyItem(
-    val id: String,
-    val name: String,
-    val propertyType: String, // "KHUSUS PUTRA", "CAMPUR (PASUTRI/PUTRI)", dll
-    val address: String,
-    val status: String, // "published", "draft"
-    val photoCount: Int,
-    val imageUrl: String,
-    val priceMonthly: Int,
-    val totalRooms: Int,
-    val occupiedRooms: Int,
-    val completenessPercent: Int = 100
-)
-
-/**
- * Layar Daftar Properti Pemilik Kos (Figma Image #7: Properti.png)
+ * Layar Kelola Properti Pemilik Kos (Figma Image #13)
  */
 @Composable
 fun OwnerPropertiesScreen(
-    onNavigateToHome: () -> Unit = {},
-    onNavigateToChat: () -> Unit = {},
+    viewModel: OwnerViewModel,
+    onNavigateBack: () -> Unit,
+    onNavigateToAddProperty: () -> Unit,
+    onNavigateToDetail: (String) -> Unit,
     onNavigateToRooms: (String) -> Unit = {},
-    onNavigateToProfile: () -> Unit = {},
-    onNavigateToAddProperty: () -> Unit = {},
-    onEditProperty: (String) -> Unit = {},
-    modifier: Modifier = Modifier,
-    viewModel: OwnerViewModel = hiltViewModel()
+    modifier: Modifier = Modifier
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val context = LocalContext.current
+    val properties by viewModel.ownerProperties.collectAsState()
     var searchQuery by remember { mutableStateOf("") }
     var selectedFilterTab by remember { mutableStateOf("Semua") }
 
-    val propertiesList = when (val state = uiState) {
-        is OwnerUiState.Success -> state.properties.map { kos ->
-            PortfolioPropertyItem(
-                id = kos.id,
-                name = kos.name,
-                propertyType = if (kos.propertyType.contains("Putri", true)) "KHUSUS PUTRI" else if (kos.propertyType.contains("Putra", true)) "KHUSUS PUTRA" else "CAMPUR",
-                address = kos.address,
-                status = "published",
-                photoCount = 4,
-                imageUrl = kos.imageUrl,
-                priceMonthly = kos.priceMonthly,
-                totalRooms = kos.totalRooms,
-                occupiedRooms = kos.occupiedRooms,
-                completenessPercent = 100
-            )
-        }
-        else -> emptyList()
+    val filteredProperties = properties.filter {
+        searchQuery.isBlank() || it.name.contains(searchQuery, ignoreCase = true) || it.address.contains(searchQuery, ignoreCase = true)
     }
 
-    val totalProperties = propertiesList.size
-    val totalRooms = propertiesList.sumOf { it.totalRooms }
-    val totalOccupied = propertiesList.sumOf { it.occupiedRooms }
-    val occupancyRate = if (totalRooms > 0) ((totalOccupied.toFloat() / totalRooms) * 100).toInt() else 0
-    val totalOmset = propertiesList.sumOf { it.priceMonthly * it.occupiedRooms }
-
-    val filteredList = propertiesList.filter { prop ->
-        val matchesQuery = prop.name.contains(searchQuery, ignoreCase = true) ||
-                prop.address.contains(searchQuery, ignoreCase = true)
-        val matchesTab = when {
-            selectedFilterTab.startsWith("Aktif") -> prop.status == "published"
-            selectedFilterTab.startsWith("Draft") -> prop.status == "draft"
-            else -> true
-        }
-        matchesQuery && matchesTab
-    }
-
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        containerColor = KosinBackground,
-        bottomBar = {
-            OwnerBottomNavBar(
-                selectedIndex = 2, // Tab Properti aktif
-                onItemSelected = { index ->
-                    when (index) {
-                        0 -> onNavigateToHome()
-                        1 -> onNavigateToChat()
-                        2 -> { /* Properti aktif */ }
-                        3 -> onNavigateToRooms("prop-01")
-                        4 -> onNavigateToProfile()
-                    }
-                }
-            )
-        }
-    ) { innerPadding ->
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(Color(0xFFF9F8FD))
+            .statusBarsPadding()
+    ) {
         LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .background(KosinBackground),
-            contentPadding = PaddingValues(bottom = 24.dp)
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = 100.dp)
         ) {
-            // 1. Header Ringkasan Portofolio (Figma Image #7)
+            // 1. Top Bar: Kembali + Judul Layar
             item {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp)
-                        .padding(top = 18.dp, bottom = 12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                        .padding(horizontal = 20.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = "Ringkasan Portofolio",
-                        fontFamily = PlusJakartaSansFamily,
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = KosinTextPrimary
-                    )
-
-                    Text(
-                        text = "Bulan Ini",
-                        fontFamily = PlusJakartaSansFamily,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color(0xFF5B3CEE)
-                    )
-                }
-            }
-
-            // 2. Stat Cards (Total Kamar & Tingkat Huni)
-            item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    // Total Kamar
-                    Card(
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(18.dp),
-                        colors = CardDefaults.cardColors(containerColor = KosinSurface),
-                        border = CardDefaults.outlinedCardBorder().copy(
-                            brush = androidx.compose.ui.graphics.SolidColor(KosinBorder)
-                        )
-                    ) {
-                        Column(modifier = Modifier.padding(14.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(34.dp)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(Color(0xFFEDE9FE)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Apartment,
-                                        contentDescription = null,
-                                        tint = Color(0xFF6C5CE7),
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(50))
-                                        .background(Color(0xFFEDE9FE))
-                                        .padding(horizontal = 7.dp, vertical = 2.dp)
-                                ) {
-                                    Text(
-                                        text = "$totalProperties Unit",
-                                        fontFamily = PlusJakartaSansFamily,
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color(0xFF6D28D9)
-                                    )
-                                }
-                            }
-                            Spacer(modifier = Modifier.height(10.dp))
-                            Text(
-                                text = "Total Kamar",
-                                fontFamily = PlusJakartaSansFamily,
-                                fontSize = 11.5.sp,
-                                color = KosinTextSecondary
-                            )
-                            Row(verticalAlignment = Alignment.Bottom) {
-                                Text(
-                                    text = "$totalRooms",
-                                    fontFamily = PlusJakartaSansFamily,
-                                    fontSize = 20.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = KosinTextPrimary
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(
-                                    text = "Kamar",
-                                    fontFamily = PlusJakartaSansFamily,
-                                    fontSize = 12.sp,
-                                    color = KosinTextSecondary,
-                                    modifier = Modifier.padding(bottom = 1.dp)
-                                )
-                            }
-                        }
-                    }
-
-                    // Tingkat Huni
-                    Card(
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(18.dp),
-                        colors = CardDefaults.cardColors(containerColor = KosinSurface),
-                        border = CardDefaults.outlinedCardBorder().copy(
-                            brush = androidx.compose.ui.graphics.SolidColor(KosinBorder)
-                        )
-                    ) {
-                        Column(modifier = Modifier.padding(14.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(34.dp)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(Color(0xFFDCFCE7)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Person,
-                                        contentDescription = null,
-                                        tint = Color(0xFF16A34A),
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                                Box(
-                                    modifier = Modifier
-                                        .size(28.dp)
-                                        .clip(CircleShape)
-                                        .border(2.dp, Color(0xFF16A34A), CircleShape),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = "$occupancyRate%",
-                                        fontFamily = PlusJakartaSansFamily,
-                                        fontSize = 8.5.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        color = Color(0xFF16A34A)
-                                    )
-                                }
-                            }
-                            Spacer(modifier = Modifier.height(10.dp))
-                            Text(
-                                text = "Tingkat Huni",
-                                fontFamily = PlusJakartaSansFamily,
-                                fontSize = 11.5.sp,
-                                color = KosinTextSecondary
-                            )
-                            Row(verticalAlignment = Alignment.Bottom) {
-                                Text(
-                                    text = "$occupancyRate%",
-                                    fontFamily = PlusJakartaSansFamily,
-                                    fontSize = 20.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = Color(0xFF16A34A)
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(
-                                    text = "Terisi",
-                                    fontFamily = PlusJakartaSansFamily,
-                                    fontSize = 12.sp,
-                                    color = KosinTextSecondary,
-                                    modifier = Modifier.padding(bottom = 1.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            // 3. Kartu Estimasi Omset Bulanan (Full-width Purple Tinted Card)
-            item {
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 10.dp),
-                    shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFFF3F0FE)),
-                    border = CardDefaults.outlinedCardBorder().copy(
-                        brush = androidx.compose.ui.graphics.SolidColor(Color(0xFFE9E4FC))
-                    )
-                ) {
-                    Row(
+                    Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFFF1EBFF)),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(
-                                modifier = Modifier
-                                    .size(42.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(Color(0xFF5B3CEE)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.AccountBalanceWallet,
-                                    contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column {
-                                Text(
-                                    text = "ESTIMASI OMSET BULANAN",
-                                    fontFamily = PlusJakartaSansFamily,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = KosinTextSecondary,
-                                    letterSpacing = 0.5.sp
-                                )
-                                Text(
-                                    text = CurrencyUtils.formatRupiah(totalOmset),
-                                    fontFamily = PlusJakartaSansFamily,
-                                    fontSize = 18.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = Color(0xFF5B3CEE)
-                                )
-                            }
-                        }
-
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(50))
-                                .background(Color(0xFFDCFCE7))
-                                .padding(horizontal = 8.dp, vertical = 3.dp)
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    imageVector = Icons.Default.TrendingUp,
-                                    contentDescription = null,
-                                    tint = Color(0xFF16A34A),
-                                    modifier = Modifier.size(13.dp)
-                                )
-                                Spacer(modifier = Modifier.width(2.dp))
-                                Text(
-                                    text = if (totalOmset > 0) "+12%" else "0%",
-                                    fontFamily = PlusJakartaSansFamily,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color(0xFF16A34A)
-                                )
-                            }
+                        IconButton(onClick = onNavigateBack) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Kembali",
+                                tint = Color(0xFF2C225B),
+                                modifier = Modifier.size(20.dp)
+                            )
                         }
                     }
+
+                    Spacer(modifier = Modifier.width(14.dp))
+
+                    Text(
+                        text = "Kelola Properti",
+                        fontFamily = PlusJakartaSansFamily,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = TextDark
+                    )
                 }
             }
 
-            // 4. Search Bar & Filter Button
+            // 2. Search Bar + Tombol Filter
             item {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 20.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    OutlinedTextField(
-                        value = searchQuery,
-                        onValueChange = { searchQuery = it },
-                        placeholder = {
-                            Text(
-                                text = "Cari nama kos atau lokasi di Madiun...",
-                                fontFamily = PlusJakartaSansFamily,
-                                fontSize = 12.5.sp,
-                                color = KosinTextSecondary
-                            )
-                        },
-                        leadingIcon = {
+                    Card(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                            .border(1.dp, Color(0xFFF0EBFD), RoundedCornerShape(24.dp)),
+                        shape = RoundedCornerShape(24.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
                             Icon(
                                 imageVector = Icons.Default.Search,
                                 contentDescription = null,
-                                tint = Color(0xFF9CA3AF),
-                                modifier = Modifier.size(18.dp)
+                                tint = PrimaryPurple,
+                                modifier = Modifier.size(20.dp)
                             )
-                        },
-                        trailingIcon = {
-                            Icon(
-                                imageVector = Icons.Default.Tune,
-                                contentDescription = "Filter",
-                                tint = Color(0xFF6B7280),
-                                modifier = Modifier.size(18.dp)
-                            )
-                        },
-                        singleLine = true,
-                        shape = RoundedCornerShape(16.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = Color.White,
-                            unfocusedContainerColor = Color.White,
-                            focusedBorderColor = Color(0xFF6C5CE7),
-                            unfocusedBorderColor = KosinBorder
-                        ),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-            }
-
-            // 5. Filter Tabs (Semua, Aktif Terbit, Draft)
-            item {
-                LazyRow(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 8.dp),
-                    contentPadding = PaddingValues(horizontal = 20.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    val tabs = listOf("Semua ($totalProperties)", "Aktif Terbit ($totalProperties)", "Draft (0)")
-                    items(tabs) { tab ->
-                        val isSelected = selectedFilterTab == tab || (selectedFilterTab == "Semua" && tab.startsWith("Semua"))
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(50))
-                                .background(if (isSelected) Color(0xFF5B3CEE) else Color.White)
-                                .border(1.dp, if (isSelected) Color(0xFF5B3CEE) else KosinBorder, RoundedCornerShape(50))
-                                .clickable { selectedFilterTab = tab }
-                                .padding(horizontal = 16.dp, vertical = 7.dp)
-                        ) {
-                            Text(
-                                text = tab,
-                                fontFamily = PlusJakartaSansFamily,
-                                fontSize = 12.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isSelected) Color.White else KosinTextPrimary
-                            )
-                        }
-                    }
-                }
-            }
-
-            // 6. List Properti Portofolio (Figma Image #7)
-            if (filteredList.isEmpty()) {
-                item {
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 20.dp, vertical = 10.dp),
-                        shape = RoundedCornerShape(20.dp),
-                        colors = CardDefaults.cardColors(containerColor = KosinSurface),
-                        border = CardDefaults.outlinedCardBorder().copy(
-                            brush = androidx.compose.ui.graphics.SolidColor(KosinBorder)
-                        )
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(24.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(54.dp)
-                                    .clip(CircleShape)
-                                    .background(Color(0xFFEDE9FE)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Apartment,
-                                    contentDescription = null,
-                                    tint = Color(0xFF6C5CE7),
-                                    modifier = Modifier.size(28.dp)
+                            Box(modifier = Modifier.weight(1f)) {
+                                if (searchQuery.isEmpty()) {
+                                    Text(
+                                        text = "Cari nama kos",
+                                        fontFamily = PlusJakartaSansFamily,
+                                        fontSize = 13.sp,
+                                        color = TextMuted
+                                    )
+                                }
+                                androidx.compose.foundation.text.BasicTextField(
+                                    value = searchQuery,
+                                    onValueChange = { searchQuery = it },
+                                    singleLine = true,
+                                    textStyle = androidx.compose.ui.text.TextStyle(
+                                        fontFamily = PlusJakartaSansFamily,
+                                        fontSize = 13.sp,
+                                        color = TextDark
+                                    )
                                 )
                             }
-                            Spacer(modifier = Modifier.height(12.dp))
-                            Text(
-                                text = "Belum Ada Portofolio Kos",
-                                fontFamily = PlusJakartaSansFamily,
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = KosinTextPrimary
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = "Daftarkan kos perdana Anda untuk mulai memantau kamar dan omset bulanan di Madiun.",
-                                fontFamily = PlusJakartaSansFamily,
-                                fontSize = 12.sp,
-                                color = KosinTextSecondary,
-                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                            )
-                            Spacer(modifier = Modifier.height(14.dp))
-                            Button(
-                                onClick = onNavigateToAddProperty,
-                                shape = RoundedCornerShape(50),
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF5B3CEE))
-                            ) {
-                                Text("+ Tambah Properti Baru", fontFamily = PlusJakartaSansFamily, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
-                            }
                         }
                     }
-                }
-            } else {
-                items(filteredList) { property ->
-                    PortfolioPropertyCard(
-                        property = property,
-                        onManageRooms = { onNavigateToRooms(property.id) },
-                        onEditProperty = { onEditProperty(property.id) }
-                    )
+
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(Color.White)
+                            .border(1.dp, Color(0xFFF0EBFD), RoundedCornerShape(16.dp))
+                            .clickable {
+                                Toast.makeText(context, "Filter properti", Toast.LENGTH_SHORT).show()
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Tune,
+                            contentDescription = "Filter",
+                            tint = PrimaryPurple,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                 }
             }
 
-            // 7. Tombol Tambah Properti Baru
+            // 3. Filter Chips (Semua (2), Aktif (1), Draft (1))
             item {
-                Button(
-                    onClick = onNavigateToAddProperty,
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 12.dp)
-                        .height(48.dp),
-                    shape = RoundedCornerShape(50),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFF5B3CEE),
-                        contentColor = Color.White
-                    ),
-                    elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp)
+                        .padding(horizontal = 20.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.DomainAdd,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
+                    PropertyFilterChip(
+                        label = "Semua (${properties.size})",
+                        isSelected = selectedFilterTab == "Semua",
+                        onClick = { selectedFilterTab = "Semua" }
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Tambah Properti Baru",
-                        fontFamily = PlusJakartaSansFamily,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold
+                    PropertyFilterChip(
+                        label = "Aktif (1)",
+                        isSelected = selectedFilterTab == "Aktif",
+                        onClick = { selectedFilterTab = "Aktif" }
                     )
+                    PropertyFilterChip(
+                        label = "Draft (1)",
+                        isSelected = selectedFilterTab == "Draft",
+                        onClick = { selectedFilterTab = "Draft" }
+                    )
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+            }
+
+            // 4. Daftar Kartu Properti (Figma Image #13)
+            items(filteredProperties) { kos ->
+                OwnerPropertyCardItem(
+                    kos = kos,
+                    onManageClick = {
+                        onNavigateToRooms(kos.id)
+                    },
+                    onEditClick = {
+                        Toast.makeText(context, "Edit properti ${kos.name}", Toast.LENGTH_SHORT).show()
+                    },
+                    onDetailClick = {
+                        onNavigateToDetail(kos.id)
+                    }
+                )
+                Spacer(modifier = Modifier.height(14.dp))
+            }
+        }
+
+        // 5. Tombol Melayang Bawah: "Tambah Properti Baru"
+        Button(
+            onClick = onNavigateToAddProperty,
+            modifier = Modifier
+                .fillMaxWidth()
+                .align(Alignment.BottomCenter)
+                .padding(horizontal = 24.dp, vertical = 20.dp)
+                .height(52.dp)
+                .shadow(elevation = 6.dp, shape = RoundedCornerShape(26.dp), spotColor = PrimaryPurple.copy(alpha = 0.4f)),
+            shape = RoundedCornerShape(26.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = PrimaryPurple)
+        ) {
+            Text(
+                text = "Tambah Properti Baru",
+                fontFamily = PlusJakartaSansFamily,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = Color.White
+            )
+        }
+    }
+}
+
+@Composable
+private fun PropertyFilterChip(
+    label: String,
+    isSelected: Boolean,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(20.dp))
+            .background(if (isSelected) PrimaryPurple else Color.White)
+            .border(
+                width = 1.dp,
+                color = if (isSelected) PrimaryPurple else Color(0xFFE4DCFF),
+                shape = RoundedCornerShape(20.dp)
+            )
+            .clickable { onClick() }
+            .padding(horizontal = 14.dp, vertical = 7.dp)
+    ) {
+        Text(
+            text = label,
+            fontFamily = PlusJakartaSansFamily,
+            fontSize = 12.sp,
+            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+            color = if (isSelected) Color.White else PrimaryPurple
+        )
+    }
+}
+
+@Composable
+private fun OwnerPropertyCardItem(
+    kos: KosUiModel,
+    onManageClick: () -> Unit,
+    onEditClick: () -> Unit,
+    onDetailClick: () -> Unit
+) {
+    val context = LocalContext.current
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp)
+            .border(1.dp, BorderCard, RoundedCornerShape(20.dp)),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.5.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp)
+        ) {
+            // Bagian Atas: Foto + Info Kos + Tombol Kelola
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                // Foto dengan Chip Putra/Putri
+                Box(
+                    modifier = Modifier
+                        .size(width = 115.dp, height = 110.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                ) {
+                    AsyncImage(
+                        model = ImageRequest.Builder(context)
+                            .data(kos.imageUrl)
+                            .crossfade(true)
+                            .build(),
+                        contentDescription = kos.name,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+
+                    // Badge Chip
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .padding(8.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(Color.White.copy(alpha = 0.95f))
+                            .padding(horizontal = 7.dp, vertical = 2.dp)
+                    ) {
+                        Text(
+                            text = kos.propertyType.replaceFirstChar { it.uppercase() },
+                            fontFamily = PlusJakartaSansFamily,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = PrimaryPurple
+                        )
+                    }
+                }
+
+                // Info Teks Kos
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(110.dp),
+                    verticalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column {
+                        Text(
+                            text = kos.name,
+                            fontFamily = PlusJakartaSansFamily,
+                            fontSize = 15.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = TextDark,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+
+                        Spacer(modifier = Modifier.height(4.dp))
+
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Default.LocationOn,
+                                contentDescription = null,
+                                tint = PrimaryPurple,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = kos.address,
+                                fontFamily = PlusJakartaSansFamily,
+                                fontSize = 11.5.sp,
+                                color = TextMuted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+
+                    // 3 Statistik Kamar
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceAround
+                    ) {
+                        StatCounter(value = kos.totalRooms.toString(), label = "Total Kamar")
+                        VerticalDivider(modifier = Modifier.height(20.dp), color = Color(0xFFE4DCFF))
+                        StatCounter(value = kos.availableRooms.toString(), label = "Tersedia")
+                        VerticalDivider(modifier = Modifier.height(20.dp), color = Color(0xFFE4DCFF))
+                        StatCounter(value = (kos.totalRooms - kos.availableRooms).coerceAtLeast(0).toString(), label = "Terisi")
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // Tombol "Kelola"
+            Button(
+                onClick = onManageClick,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(38.dp),
+                shape = RoundedCornerShape(19.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = PrimaryPurple)
+            ) {
+                Text(
+                    text = "Kelola",
+                    fontFamily = PlusJakartaSansFamily,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White
+                )
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // Baris 2 Tombol Aksi Bawah: "✎ Edit" & "Detail >" (Figma Image #13)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                // Tombol Edit
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(38.dp)
+                        .clip(RoundedCornerShape(19.dp))
+                        .background(SoftPurpleBg)
+                        .clickable { onEditClick() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Edit,
+                            contentDescription = null,
+                            tint = PrimaryPurple,
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Text(
+                            text = "Edit",
+                            fontFamily = PlusJakartaSansFamily,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = PrimaryPurple
+                        )
+                    }
+                }
+
+                // Tombol Detail
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(38.dp)
+                        .clip(RoundedCornerShape(19.dp))
+                        .background(SoftPurpleBg)
+                        .clickable { onDetailClick() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = "Detail",
+                            fontFamily = PlusJakartaSansFamily,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = PrimaryPurple
+                        )
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = PrimaryPurple,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
                 }
             }
         }
@@ -612,441 +513,20 @@ fun OwnerPropertiesScreen(
 }
 
 @Composable
-private fun PortfolioPropertyCard(
-    property: PortfolioPropertyItem,
-    onManageRooms: () -> Unit,
-    onEditProperty: () -> Unit
-) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 8.dp),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = KosinSurface),
-        border = CardDefaults.outlinedCardBorder().copy(
-            brush = androidx.compose.ui.graphics.SolidColor(KosinBorder)
+private fun StatCounter(value: String, label: String) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            text = value,
+            fontFamily = PlusJakartaSansFamily,
+            fontSize = 13.5.sp,
+            fontWeight = FontWeight.Bold,
+            color = TextDark
         )
-    ) {
-        Column {
-            // Gambar Hero dengan Overlay Informasi
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(170.dp)
-            ) {
-                AsyncImage(
-                    model = property.imageUrl,
-                    contentDescription = property.name,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
-
-                // Gradient gelap di bawah gambar agar teks kontras
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.verticalGradient(
-                                colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.75f)),
-                                startY = 60f
-                            )
-                        )
-                )
-
-                // Top-Left Badge (Aktif Terbit / Draft Belum Terbit)
-                if (property.status == "published") {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.TopStart)
-                            .padding(10.dp)
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(Color(0xFF10B981))
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
-                    ) {
-                        Text(
-                            text = "Aktif Terbit",
-                            fontFamily = PlusJakartaSansFamily,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White
-                        )
-                    }
-                } else {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.TopStart)
-                            .padding(10.dp)
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(Color.White.copy(alpha = 0.9f))
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Default.Edit,
-                                contentDescription = null,
-                                tint = Color(0xFF374151),
-                                modifier = Modifier.size(10.dp)
-                            )
-                            Spacer(modifier = Modifier.width(3.dp))
-                            Text(
-                                text = "Draft Belum Terbit",
-                                fontFamily = PlusJakartaSansFamily,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFF374151)
-                            )
-                        }
-                    }
-                }
-
-                // Top-Right Badge (12 Foto / Data 60%)
-                if (property.status == "published") {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(10.dp)
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(Color.Black.copy(alpha = 0.6f))
-                            .padding(horizontal = 7.dp, vertical = 3.dp)
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Default.CameraAlt,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(11.dp)
-                            )
-                            Spacer(modifier = Modifier.width(3.dp))
-                            Text(
-                                text = "${property.photoCount} Foto",
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White
-                            )
-                        }
-                    }
-                } else {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(10.dp)
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(Color(0xFFEF4444))
-                            .padding(horizontal = 7.dp, vertical = 3.dp)
-                    ) {
-                        Text(
-                            text = "Data ${property.completenessPercent}%",
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White
-                        )
-                    }
-                }
-
-                // Bottom Content Inside Image (Tipe, Nama, Harga / Kapasitas)
-                Row(
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .fillMaxWidth()
-                        .padding(12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.Bottom
-                ) {
-                    Column {
-                        Text(
-                            text = property.propertyType,
-                            fontFamily = PlusJakartaSansFamily,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White.copy(alpha = 0.85f),
-                            letterSpacing = 0.5.sp
-                        )
-                        Text(
-                            text = property.name,
-                            fontFamily = PlusJakartaSansFamily,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White
-                        )
-                    }
-
-                    if (property.status == "published") {
-                        Column(horizontalAlignment = Alignment.End) {
-                            Text(
-                                text = "Mulai",
-                                fontSize = 10.sp,
-                                color = Color.White.copy(alpha = 0.85f)
-                            )
-                            Text(
-                                text = "Rp 800rb /bln",
-                                fontFamily = PlusJakartaSansFamily,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White
-                            )
-                        }
-                    } else {
-                        Column(horizontalAlignment = Alignment.End) {
-                            Text(
-                                text = "Kapasitas",
-                                fontSize = 10.sp,
-                                color = Color.White.copy(alpha = 0.85f)
-                            )
-                            Text(
-                                text = "${property.totalRooms} Kamar",
-                                fontFamily = PlusJakartaSansFamily,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Info Alamat
-            Column(modifier = Modifier.padding(14.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Default.LocationOn,
-                        contentDescription = null,
-                        tint = Color(0xFF6C5CE7),
-                        modifier = Modifier.size(13.dp)
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = property.address,
-                        fontFamily = PlusJakartaSansFamily,
-                        fontSize = 12.sp,
-                        color = KosinTextSecondary
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                if (property.status == "published") {
-                    // Box Kapasitas & Hunian
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFFF9FAFB)),
-                        border = CardDefaults.outlinedCardBorder().copy(
-                            brush = androidx.compose.ui.graphics.SolidColor(Color(0xFFE5E7EB))
-                        )
-                    ) {
-                        Column(modifier = Modifier.padding(10.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "Kapasitas & Hunian",
-                                    fontFamily = PlusJakartaSansFamily,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = KosinTextPrimary
-                                )
-                                Text(
-                                    text = "${property.totalRooms} Kamar Total",
-                                    fontFamily = PlusJakartaSansFamily,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color(0xFF5B3CEE)
-                                )
-                            }
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(6.dp)
-                                    .clip(RoundedCornerShape(50))
-                                    .background(Color(0xFFE5E7EB))
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth(0.75f)
-                                        .fillMaxSize()
-                                        .background(Color(0xFF6C5CE7))
-                                )
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth(0.25f)
-                                        .fillMaxSize()
-                                        .background(Color(0xFF34D399))
-                                )
-                            }
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text(
-                                    text = "• ${property.occupiedRooms} Terisi (75%)",
-                                    fontSize = 10.sp,
-                                    color = Color(0xFF6C5CE7),
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                                Text(
-                                    text = "• ${property.totalRooms - property.occupiedRooms} Kamar Kosong",
-                                    fontSize = 10.sp,
-                                    color = Color(0xFF16A34A),
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    // Action buttons
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Button(
-                            onClick = onManageRooms,
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(38.dp),
-                            shape = RoundedCornerShape(10.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFFF3E8FF),
-                                contentColor = Color(0xFF6C5CE7)
-                            ),
-                            elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.DoorFront,
-                                contentDescription = null,
-                                modifier = Modifier.size(15.dp)
-                            )
-                            Spacer(modifier = Modifier.width(5.dp))
-                            Text(
-                                text = "Kelola Kamar",
-                                fontFamily = PlusJakartaSansFamily,
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-
-                        OutlinedButton(
-                            onClick = onEditProperty,
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(38.dp),
-                            shape = RoundedCornerShape(10.dp),
-                            colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, KosinBorder)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Edit,
-                                contentDescription = null,
-                                tint = Color(0xFF374151),
-                                modifier = Modifier.size(15.dp)
-                            )
-                            Spacer(modifier = Modifier.width(5.dp))
-                            Text(
-                                text = "Edit Properti",
-                                fontFamily = PlusJakartaSansFamily,
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFF374151)
-                            )
-                        }
-                    }
-                } else {
-                    // Draft Box Notification
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFFF3E8FF).copy(alpha = 0.6f)),
-                        border = CardDefaults.outlinedCardBorder().copy(
-                            brush = androidx.compose.ui.graphics.SolidColor(Color(0xFFE9D5FF))
-                        )
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(10.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(28.dp)
-                                    .clip(CircleShape)
-                                    .background(Color(0xFFEDE9FE)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Info,
-                                    contentDescription = null,
-                                    tint = Color(0xFF6C5CE7),
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Column {
-                                Text(
-                                    text = "Selesaikan Foto & Harga",
-                                    fontFamily = PlusJakartaSansFamily,
-                                    fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = KosinTextPrimary
-                                )
-                                Text(
-                                    text = "Tinggal 2 langkah lagi sebelum tayang",
-                                    fontFamily = PlusJakartaSansFamily,
-                                    fontSize = 10.5.sp,
-                                    color = KosinTextSecondary
-                                )
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    // Buttons Lanjutkan & Opsi
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Button(
-                            onClick = onEditProperty,
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(38.dp),
-                            shape = RoundedCornerShape(10.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF5B3CEE)),
-                            elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp)
-                        ) {
-                            Text(
-                                text = "Lanjutkan",
-                                fontFamily = PlusJakartaSansFamily,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White
-                            )
-                        }
-
-                        OutlinedButton(
-                            onClick = { /* Opsi */ },
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(38.dp),
-                            shape = RoundedCornerShape(10.dp),
-                            colors = ButtonDefaults.outlinedButtonColors(containerColor = Color(0xFFF3F4F6)),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE5E7EB))
-                        ) {
-                            Text(
-                                text = "Opsi",
-                                fontFamily = PlusJakartaSansFamily,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFF374151)
-                            )
-                        }
-                    }
-                }
-            }
-        }
+        Text(
+            text = label,
+            fontFamily = PlusJakartaSansFamily,
+            fontSize = 9.5.sp,
+            color = TextMuted
+        )
     }
 }

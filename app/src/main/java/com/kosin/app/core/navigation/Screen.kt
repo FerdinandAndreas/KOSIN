@@ -24,14 +24,25 @@ sealed class Screen(
         fun createRoute(isRegister: Boolean = false) = "auth?isRegister=$isRegister"
     }
 
-    // Portal Pemilik Kos (Figma High Fidelity)
-    object OwnerHome : Screen("owner_home", "Portal Pemilik", KosinIcons.PropertyApartment, KosinIcons.PropertyApartmentOutlined)
-    object OwnerProperties : Screen("owner_properties", "Daftar Properti", KosinIcons.PropertyApartment, KosinIcons.PropertyApartmentOutlined)
+    // Alur Baru Registrasi Pemilik Kos & Dashboard (Figma High Fidelity)
+    object OwnerOnboarding : Screen("owner_onboarding", "Registrasi Ulang", KosinIcons.NavProfile, KosinIcons.NavProfileOutlined)
+    object OwnerRegisterStep1 : Screen("owner_register_step1", "Data Diri", KosinIcons.NavProfile, KosinIcons.NavProfileOutlined)
+    object OwnerRegisterStep2 : Screen("owner_register_step2", "Informasi Kos", KosinIcons.NavMap, KosinIcons.NavMapOutlined)
+    object OwnerRegisterStep3 : Screen("owner_register_step3", "Dokumen", KosinIcons.NavProfile, KosinIcons.NavProfileOutlined)
+    object OwnerDashboard : Screen("owner_dashboard", "Dashboard Pemilik", KosinIcons.NavHome, KosinIcons.NavHomeOutlined)
+    object OwnerProfile : Screen("owner_profile", "Profil Pemilik", KosinIcons.NavProfile, KosinIcons.NavProfileOutlined)
+    object OwnerChatList : Screen("owner_chat_list", "Pesan", KosinIcons.Search, KosinIcons.SearchOutlined)
+    object OwnerChatDetail : Screen("owner_chat_detail/{chatId}", "Percakapan", KosinIcons.Search, KosinIcons.SearchOutlined) {
+        fun createRoute(chatId: String) = "owner_chat_detail/$chatId"
+    }
+    object OwnerProperties : Screen("owner_properties", "Kelola Properti", KosinIcons.PropertyApartment, KosinIcons.PropertyApartmentOutlined)
+    object OwnerAddProperty : Screen("owner_add_property", "Tambah Properti", KosinIcons.PropertyApartment, KosinIcons.PropertyApartmentOutlined)
     object OwnerRooms : Screen("owner_rooms", "Kelola Kamar", KosinIcons.RoomDoor, KosinIcons.RoomDoorOutlined)
-    object OwnerAddStep1 : Screen("owner_add_step1", "Tambah Properti 1", KosinIcons.PropertyApartment, KosinIcons.PropertyApartmentOutlined)
-    object OwnerAddStep2 : Screen("owner_add_step2", "Tambah Properti 2", KosinIcons.PropertyApartment, KosinIcons.PropertyApartmentOutlined)
-    object OwnerValidatePublish : Screen("owner_validate_publish", "Validasi Publikasi", KosinIcons.PropertyApartment, KosinIcons.PropertyApartmentOutlined)
-    object OwnerPublishSuccess : Screen("owner_publish_success", "Publikasi Berhasil", KosinIcons.PropertyApartment, KosinIcons.PropertyApartmentOutlined)
+    object OwnerAddRoom : Screen("owner_add_room", "Tambah Kamar", KosinIcons.RoomDoor, KosinIcons.RoomDoorOutlined)
+    object OwnerEditRoom : Screen("owner_edit_room/{roomId}", "Edit Kamar", KosinIcons.RoomDoor, KosinIcons.RoomDoorOutlined) {
+        fun createRoute(roomId: String) = "owner_edit_room/$roomId"
+    }
+    object OwnerInvoices : Screen("owner_invoices", "Kelola Tagihan", KosinIcons.PropertyApartment, KosinIcons.PropertyApartmentOutlined)
 
     companion object {
         val bottomNavItems = listOf(Home, Catalog, Map, Favorites, Profile)
