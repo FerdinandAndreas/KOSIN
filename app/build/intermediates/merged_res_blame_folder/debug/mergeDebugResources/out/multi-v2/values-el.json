@@ -4,7 +4,24 @@
             "outputFile": "com.kosin.app-mergeDebugResources-64:/values-el/values-el.xml",
             "map": [
                 {
-                    "source": "C:\\Users\\user\\.gradle\\caches\\9.3.0\\transforms\\4a3e92b01a109c52139ce6786365761b\\workspace\\transformed\\foundation-release\\res\\values-el\\values-el.xml",
+                    "source": "C:\\Users\\Mayra\\.gradle\\caches\\9.3.0\\transforms\\8d8cb6ba0f3625470bd5c1bea3401b8a\\workspace\\transformed\\ui-release\\res\\values-el\\values-el.xml",
+                    "from": {
+                        "startLines": "2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19",
+                        "startColumns": "4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4",
+                        "startOffsets": "105,204,290,391,496,588,669,763,852,942,1023,1105,1180,1255,1333,1408,1487,1557",
+                        "endColumns": "98,85,100,104,91,80,93,88,89,80,81,74,74,77,74,78,69,122",
+                        "endOffsets": "199,285,386,491,583,664,758,847,937,1018,1100,1175,1250,1328,1403,1482,1552,1675"
+                    },
+                    "to": {
+                        "startLines": "9,10,12,13,14,18,19,77,78,79,80,81,82,83,84,86,87,88",
+                        "startColumns": "4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4",
+                        "startOffsets": "840,939,1135,1236,1341,1775,1856,8417,8506,8596,8677,8759,8834,8909,8987,9163,9242,9312",
+                        "endColumns": "98,85,100,104,91,80,93,88,89,80,81,74,74,77,74,78,69,122",
+                        "endOffsets": "934,1020,1231,1336,1428,1851,1945,8501,8591,8672,8754,8829,8904,8982,9057,9237,9307,9430"
+                    }
+                },
+                {
+                    "source": "C:\\Users\\Mayra\\.gradle\\caches\\9.3.0\\transforms\\4a3e92b01a109c52139ce6786365761b\\workspace\\transformed\\foundation-release\\res\\values-el\\values-el.xml",
                     "from": {
                         "startLines": "2,3",
                         "startColumns": "4,4",
@@ -21,7 +38,7 @@
                     }
                 },
                 {
-                    "source": "C:\\Users\\user\\.gradle\\caches\\9.3.0\\transforms\\0b2bcdc5b1030ca483b07f466fe26d3d\\workspace\\transformed\\material3-release\\res\\values-el\\values-el.xml",
+                    "source": "C:\\Users\\Mayra\\.gradle\\caches\\9.3.0\\transforms\\0b2bcdc5b1030ca483b07f466fe26d3d\\workspace\\transformed\\material3-release\\res\\values-el\\values-el.xml",
                     "from": {
                         "startLines": "2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58",
                         "startColumns": "4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4",
@@ -38,7 +55,7 @@
                     }
                 },
                 {
-                    "source": "C:\\Users\\user\\.gradle\\caches\\9.3.0\\transforms\\5231fb6b0325b6be708dfd439da38347\\workspace\\transformed\\browser-1.8.0\\res\\values-el\\values-el.xml",
+                    "source": "C:\\Users\\Mayra\\.gradle\\caches\\9.3.0\\transforms\\5231fb6b0325b6be708dfd439da38347\\workspace\\transformed\\browser-1.8.0\\res\\values-el\\values-el.xml",
                     "from": {
                         "startLines": "2,3,4,5",
                         "startColumns": "4,4,4,4",
@@ -55,7 +72,7 @@
                     }
                 },
                 {
-                    "source": "C:\\Users\\user\\.gradle\\caches\\9.3.0\\transforms\\e99a69273cf236cd770ed561b6740630\\workspace\\transformed\\core-1.15.0\\res\\values-el\\values-el.xml",
+                    "source": "C:\\Users\\Mayra\\.gradle\\caches\\9.3.0\\transforms\\e99a69273cf236cd770ed561b6740630\\workspace\\transformed\\core-1.15.0\\res\\values-el\\values-el.xml",
                     "from": {
                         "startLines": "2,3,4,5,6,7,8,9",
                         "startColumns": "4,4,4,4,4,4,4,4",
@@ -69,23 +86,6 @@
                         "startOffsets": "105,203,306,406,509,617,723,9062",
                         "endColumns": "97,102,99,102,107,105,116,100",
                         "endOffsets": "198,301,401,504,612,718,835,9158"
-                    }
-                },
-                {
-                    "source": "C:\\Users\\user\\.gradle\\caches\\9.3.0\\transforms\\8d8cb6ba0f3625470bd5c1bea3401b8a\\workspace\\transformed\\ui-release\\res\\values-el\\values-el.xml",
-                    "from": {
-                        "startLines": "2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19",
-                        "startColumns": "4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4",
-                        "startOffsets": "105,204,290,391,496,588,669,763,852,942,1023,1105,1180,1255,1333,1408,1487,1557",
-                        "endColumns": "98,85,100,104,91,80,93,88,89,80,81,74,74,77,74,78,69,122",
-                        "endOffsets": "199,285,386,491,583,664,758,847,937,1018,1100,1175,1250,1328,1403,1482,1552,1675"
-                    },
-                    "to": {
-                        "startLines": "9,10,12,13,14,18,19,77,78,79,80,81,82,83,84,86,87,88",
-                        "startColumns": "4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4",
-                        "startOffsets": "840,939,1135,1236,1341,1775,1856,8417,8506,8596,8677,8759,8834,8909,8987,9163,9242,9312",
-                        "endColumns": "98,85,100,104,91,80,93,88,89,80,81,74,74,77,74,78,69,122",
-                        "endOffsets": "934,1020,1231,1336,1428,1851,1945,8501,8591,8672,8754,8829,8904,8982,9057,9237,9307,9430"
                     }
                 }
             ]
