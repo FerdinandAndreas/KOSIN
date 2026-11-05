@@ -1,4 +1,4 @@
-#Wed Nov 04 22:51:48 WIB 2026
+#Thu Nov 05 08:37:38 WIB 2026
 base.0=D\:\\KULIAH\\SMST 3\\kotlin kosin\\app\\build\\intermediates\\dex\\debug\\mergeExtDexDebug\\classes.dex
 base.1=D\:\\KULIAH\\SMST 3\\kotlin kosin\\app\\build\\intermediates\\dex\\debug\\mergeProjectDexDebug\\0\\classes.dex
 base.10=D\:\\KULIAH\\SMST 3\\kotlin kosin\\app\\build\\intermediates\\dex\\debug\\mergeProjectDexDebug\\4\\classes.dex
