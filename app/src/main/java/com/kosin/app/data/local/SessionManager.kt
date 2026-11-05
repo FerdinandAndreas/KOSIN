@@ -108,6 +108,10 @@ class SessionManager @Inject constructor(
     suspend fun setOwnerStatus(isOwner: Boolean) {
         context.dataStore.edit { prefs ->
             prefs[KEY_IS_OWNER] = isOwner
+            val email = prefs[KEY_EMAIL]?.trim()?.lowercase()
+            if (!email.isNullOrBlank()) {
+                prefs[booleanPreferencesKey("reg_is_owner_$email")] = isOwner
+            }
         }
     }
 

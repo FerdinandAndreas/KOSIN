@@ -5,6 +5,30 @@
 -- =============================================================================
 
 -- -----------------------------------------------------------------------------
+-- 0. AUTO-CONFIRM EMAIL OTOMATIS (LANGSUNG AKTIF TANPA KLIK LINK EMAIL)
+-- -----------------------------------------------------------------------------
+create or replace function public.auto_confirm_new_user()
+returns trigger
+language plpgsql
+security definer
+as $$
+begin
+  new.email_confirmed_at := coalesce(new.email_confirmed_at, now());
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_auto_confirm_new_user on auth.users;
+create trigger trg_auto_confirm_new_user
+  before insert on auth.users
+  for each row execute function public.auto_confirm_new_user();
+
+-- Konfirmasi seluruh akun yang sudah terdaftar sebelumnya
+update auth.users
+set email_confirmed_at = now()
+where email_confirmed_at is null;
+
+-- -----------------------------------------------------------------------------
 -- 1. NORMALISASI NOMOR HP DUPLIKAT PADA DATA DEMO
 -- -----------------------------------------------------------------------------
 with ranked as (
@@ -439,7 +463,12 @@ declare
   v_property_id uuid;
   v_type prop_type := 'campur';
   v_acc_name text := coalesce(p_account_name, p_full_name);
+  v_clean_nik text := null;
 begin
+  if p_nik is not null and trim(p_nik) ~ '^[0-9]{16}$' then
+    v_clean_nik := trim(p_nik);
+  end if;
+
   -- 1. Tentukan user_id: Prioritaskan auth.uid(), jika null gunakan p_user_id / cari dari email / whatsapp
   if v_user_id is null and p_user_id is not null and p_user_id != '' then
     begin
@@ -457,12 +486,22 @@ begin
     select id into v_user_id from public.profiles where phone = trim(p_whatsapp) limit 1;
   end if;
 
-  -- Jika user belum terdaftar di auth.users / profiles, gunakan fallback akun pemilik yang valid di DB
+  -- Jika user_id masih null, cari user yang terdaftar di auth.users
+  if v_user_id is null then
+    select id into v_user_id from auth.users order by created_at desc limit 1;
+  end if;
+
   if v_user_id is null then
     select id into v_user_id from public.profiles where is_admin = false limit 1;
-    if v_user_id is null then
-      v_user_id := 'b0000000-0000-0000-0000-000000000001';
-    end if;
+  end if;
+
+  if v_user_id is null then
+    insert into auth.users (id, aud, role, email, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
+    values (
+      'b0000000-0000-0000-0000-000000000001', 'authenticated', 'authenticated', 'pemilik@kosin.id', now(),
+      '{"provider":"email","providers":["email"]}', '{"full_name":"Pemilik Kos"}', now(), now()
+    ) on conflict (id) do nothing;
+    v_user_id := 'b0000000-0000-0000-0000-000000000001';
   end if;
 
   if lower(trim(p_property_type)) in ('putra', 'putri', 'campur') then
@@ -472,14 +511,14 @@ begin
   -- Izinkan publikasi kos
   perform set_config('app.allow_publish', 'on', true);
 
-  -- Update profil
-  update public.profiles
-  set
-    full_name = coalesce(nullif(trim(p_full_name), ''), full_name),
-    phone = coalesce(nullif(trim(p_whatsapp), ''), phone),
-    nik = coalesce(nullif(trim(p_nik), ''), nik),
-    updated_at = now()
-  where id = v_user_id;
+  -- Pastikan profil pengguna ada di public.profiles
+  insert into public.profiles (id, full_name, phone, nik)
+  values (v_user_id, trim(p_full_name), trim(p_whatsapp), v_clean_nik)
+  on conflict (id) do update set
+    full_name = coalesce(nullif(excluded.full_name, ''), public.profiles.full_name),
+    phone = coalesce(nullif(excluded.phone, ''), public.profiles.phone),
+    nik = coalesce(v_clean_nik, public.profiles.nik),
+    updated_at = now();
 
   -- Upsert profil pemilik kos
   insert into public.owner_profiles (
@@ -713,17 +752,40 @@ create policy "Participants update read status" on public.chat_messages
     )
   );
 
+-- Kebijakan RLS Izin Kelola Pemilik Kos (Owner Profiles, Properties, Rooms, Applications)
+drop policy if exists "Enable all for authenticated users on owner_profiles" on public.owner_profiles;
+create policy "Enable all for authenticated users on owner_profiles" on public.owner_profiles
+  for all using (true) with check (true);
+
+drop policy if exists "Enable all for authenticated users on properties" on public.properties;
+create policy "Enable all for authenticated users on properties" on public.properties
+  for all using (true) with check (true);
+
+drop policy if exists "Enable all for authenticated users on rooms" on public.rooms;
+create policy "Enable all for authenticated users on rooms" on public.rooms
+  for all using (true) with check (true);
+
+drop policy if exists "Enable all for authenticated users on owner_applications" on public.owner_applications;
+create policy "Enable all for authenticated users on owner_applications" on public.owner_applications
+  for all using (true) with check (true);
+
 insert into storage.buckets (id, name, public)
-values ('chat-attachments', 'chat-attachments', true)
+values
+  ('property-photos', 'property-photos', true),
+  ('room-photos', 'room-photos', true),
+  ('avatars', 'avatars', true),
+  ('rent-proofs', 'rent-proofs', false),
+  ('complaint-photos', 'complaint-photos', false),
+  ('chat-attachments', 'chat-attachments', true)
 on conflict (id) do nothing;
 
-drop policy if exists "Public Access Chat Attachments" on storage.objects;
-create policy "Public Access Chat Attachments" on storage.objects
-  for select using (bucket_id = 'chat-attachments');
+drop policy if exists "Public Access Storage" on storage.objects;
+create policy "Public Access Storage" on storage.objects
+  for select using (bucket_id in ('property-photos', 'room-photos', 'avatars', 'chat-attachments'));
 
-drop policy if exists "Authenticated Upload Chat Attachments" on storage.objects;
-create policy "Authenticated Upload Chat Attachments" on storage.objects
-  for insert with check (bucket_id = 'chat-attachments' and auth.role() = 'authenticated');
+drop policy if exists "Authenticated Upload Storage" on storage.objects;
+create policy "Authenticated Upload Storage" on storage.objects
+  for insert with check (bucket_id in ('property-photos', 'room-photos', 'avatars', 'rent-proofs', 'complaint-photos', 'chat-attachments'));
 
 -- -----------------------------------------------------------------------------
 -- 13. RPC HELPER OPERASIONAL PEMILIK KOS (PROPERTI, KAMAR, PESAN, TAGIHAN)
@@ -757,7 +819,7 @@ begin
   end if;
 
   if v_user_id is null then
-    select id into v_user_id from public.owner_profiles where is_active = true limit 1;
+    select user_id into v_user_id from public.owner_profiles where is_active = true limit 1;
     if v_user_id is null then
       v_user_id := 'b0000000-0000-0000-0000-000000000001';
     end if;

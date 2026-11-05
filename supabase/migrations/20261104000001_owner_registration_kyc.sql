@@ -54,7 +54,12 @@ declare
   v_property_id uuid;
   v_type prop_type := 'campur';
   v_acc_name text := coalesce(p_account_name, p_full_name);
+  v_clean_nik text := null;
 begin
+  if p_nik is not null and trim(p_nik) ~ '^[0-9]{16}$' then
+    v_clean_nik := trim(p_nik);
+  end if;
+
   -- 1. Tentukan user_id: Prioritaskan auth.uid(), jika null gunakan p_user_id / cari dari email / whatsapp
   if v_user_id is null and p_user_id is not null and p_user_id != '' then
     begin
@@ -72,12 +77,22 @@ begin
     select id into v_user_id from public.profiles where phone = trim(p_whatsapp) limit 1;
   end if;
 
-  -- Jika user belum terdaftar di auth.users / profiles, gunakan fallback akun pemilik yang valid di DB
+  -- Jika user_id masih null, cari user yang terdaftar di auth.users
+  if v_user_id is null then
+    select id into v_user_id from auth.users order by created_at desc limit 1;
+  end if;
+
   if v_user_id is null then
     select id into v_user_id from public.profiles where is_admin = false limit 1;
-    if v_user_id is null then
-      v_user_id := 'b0000000-0000-0000-0000-000000000001';
-    end if;
+  end if;
+
+  if v_user_id is null then
+    insert into auth.users (id, aud, role, email, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
+    values (
+      'b0000000-0000-0000-0000-000000000001', 'authenticated', 'authenticated', 'pemilik@kosin.id', now(),
+      '{"provider":"email","providers":["email"]}', '{"full_name":"Pemilik Kos"}', now(), now()
+    ) on conflict (id) do nothing;
+    v_user_id := 'b0000000-0000-0000-0000-000000000001';
   end if;
 
   if lower(trim(p_property_type)) in ('putra', 'putri', 'campur') then
@@ -87,14 +102,14 @@ begin
   -- Izinkan publikasi kos
   perform set_config('app.allow_publish', 'on', true);
 
-  -- Update profil
-  update public.profiles
-  set
-    full_name = coalesce(nullif(trim(p_full_name), ''), full_name),
-    phone = coalesce(nullif(trim(p_whatsapp), ''), phone),
-    nik = coalesce(nullif(trim(p_nik), ''), nik),
-    updated_at = now()
-  where id = v_user_id;
+  -- Pastikan profil pengguna ada di public.profiles
+  insert into public.profiles (id, full_name, phone, nik)
+  values (v_user_id, trim(p_full_name), trim(p_whatsapp), v_clean_nik)
+  on conflict (id) do update set
+    full_name = coalesce(nullif(excluded.full_name, ''), public.profiles.full_name),
+    phone = coalesce(nullif(excluded.phone, ''), public.profiles.phone),
+    nik = coalesce(v_clean_nik, public.profiles.nik),
+    updated_at = now();
 
   -- Upsert profil pemilik kos
   insert into public.owner_profiles (
@@ -267,7 +282,7 @@ begin
   end if;
 
   if v_user_id is null then
-    select id into v_user_id from public.owner_profiles where is_active = true limit 1;
+    select user_id into v_user_id from public.owner_profiles where is_active = true limit 1;
     if v_user_id is null then
       v_user_id := 'b0000000-0000-0000-0000-000000000001';
     end if;

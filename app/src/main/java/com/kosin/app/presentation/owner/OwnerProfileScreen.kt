@@ -87,7 +87,7 @@ fun OwnerProfileScreen(
     var showFaqDialog by remember { mutableStateOf(false) }
 
     val ownerName = currentProfile?.fullName?.ifBlank { registrationData.fullName } ?: registrationData.fullName
-    val ownerNik = registrationData.nik.ifBlank { "351912345678" }
+    val ownerNik = registrationData.nik.ifBlank { "3519012345678001" }
     val ownerPhone = if (currentProfile?.phone?.isNotBlank() == true) currentProfile!!.phone else registrationData.whatsapp
     val ownerAddress = registrationData.kosAddress.ifBlank { "Jl. Cokroaminoto No. 45 Madiun" }
 

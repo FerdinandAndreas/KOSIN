@@ -97,6 +97,7 @@ fun AuthScreen(
     var phone by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
+    var selectedRole by remember { mutableStateOf("tenant") } // "tenant" atau "owner" (Pengelola Kos)
 
     var showForgotPasswordDialog by remember { mutableStateOf(false) }
     var forgotPasswordEmail by remember { mutableStateOf("") }
@@ -254,6 +255,62 @@ fun AuthScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             if (isRegister) {
+                // Selector Peran: Pencari Kos vs Pengelola Kos
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = "Daftar Sebagai",
+                        fontFamily = PlusJakartaSansFamily,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = AuthTextDark
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(44.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(AuthPurpleSoftBg)
+                            .padding(3.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (selectedRole == "tenant") AuthPurplePrimary else Color.Transparent)
+                                .clickable { selectedRole = "tenant" },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "Pencari Kos",
+                                fontFamily = PlusJakartaSansFamily,
+                                fontSize = 13.sp,
+                                fontWeight = if (selectedRole == "tenant") FontWeight.Bold else FontWeight.Medium,
+                                color = if (selectedRole == "tenant") Color.White else AuthTextDark
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (selectedRole == "owner") AuthPurplePrimary else Color.Transparent)
+                                .clickable { selectedRole = "owner" },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "Pengelola Kos",
+                                fontFamily = PlusJakartaSansFamily,
+                                fontSize = 13.sp,
+                                fontWeight = if (selectedRole == "owner") FontWeight.Bold else FontWeight.Medium,
+                                color = if (selectedRole == "owner") Color.White else AuthTextDark
+                            )
+                        }
+                    }
+                }
+
                 // Field 1: Nama Lengkap
                 AuthFormField(
                     label = "Nama Lengkap",
@@ -546,7 +603,7 @@ fun AuthScreen(
                             email = email,
                             phone = fullPhoneNumber,
                             password = password,
-                            role = "tenant",
+                            role = selectedRole,
                             onSuccess = onAuthSuccess
                         )
                     } else {

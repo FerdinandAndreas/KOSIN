@@ -275,6 +275,10 @@ class AuthRepository @Inject constructor(
                     Exception("Kata sandi belum memenuhi standar keamanan server.")
                 )
             }
+
+            return@withContext Result.failure(
+                Exception("Pendaftaran ke database Supabase gagal: ${e.localizedMessage ?: "Periksa koneksi internet Anda."}")
+            )
         }
 
         val userId = remoteUserId ?: "usr-${System.currentTimeMillis()}"

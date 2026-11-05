@@ -462,10 +462,11 @@ class OwnerViewModel @Inject constructor(
         // Ambil nama dari profil yang sedang login jika tersedia dan muat properti dari Supabase
         viewModelScope.launch {
             val profile = sessionManager.userSession.firstOrNull()
-            if (profile != null && profile.fullName.isNotBlank()) {
+            if (profile != null) {
                 _registrationData.value = _registrationData.value.copy(
-                    fullName = profile.fullName,
-                    bankAccountName = profile.fullName,
+                    fullName = profile.fullName.ifBlank { _registrationData.value.fullName },
+                    email = profile.email,
+                    bankAccountName = profile.fullName.ifBlank { _registrationData.value.bankAccountName },
                     whatsapp = if (profile.phone.isNotBlank()) profile.phone else _registrationData.value.whatsapp
                 )
 
@@ -549,10 +550,13 @@ class OwnerViewModel @Inject constructor(
         viewModelScope.launch {
             _isSubmitting.value = true
             try {
-                val currentUid = currentProfile.value?.id ?: supabaseClient.auth.currentUserOrNull()?.id
-                val currentEmail = currentProfile.value?.email ?: supabaseClient.auth.currentUserOrNull()?.email
+                val profile = sessionManager.userSession.firstOrNull()
+                val currentUid = profile?.id ?: currentProfile.value?.id ?: supabaseClient.auth.currentUserOrNull()?.id
+                val cleanUid = if (!currentUid.isNullOrBlank() && !currentUid.startsWith("usr-") && currentUid.length > 20) currentUid else null
+                val currentEmail = form.email.ifBlank { profile?.email ?: currentProfile.value?.email ?: supabaseClient.auth.currentUserOrNull()?.email ?: "" }
 
                 // 1. Simpan ke database Supabase melalui RPC atomik
+                var rpcSuccess = false
                 try {
                     val params = buildJsonObject {
                         put("p_full_name", form.fullName)
@@ -573,21 +577,59 @@ class OwnerViewModel @Inject constructor(
                         put("p_facilities", buildJsonArray {
                             form.facilities.forEach { add(it) }
                         })
-                        if (!currentUid.isNullOrBlank()) put("p_user_id", currentUid)
-                        if (!currentEmail.isNullOrBlank()) put("p_email", currentEmail)
+                        if (cleanUid != null) put("p_user_id", cleanUid)
+                        if (currentEmail.isNotBlank()) put("p_email", currentEmail)
                     }
 
                     supabaseClient.postgrest.rpc(
                         function = "rpc_register_owner_complete",
                         parameters = params
                     )
-                    Log.i(TAG, "Registrasi pemilik di Supabase berhasil!")
+                    rpcSuccess = true
+                    Log.i(TAG, "Registrasi pemilik di Supabase via RPC berhasil!")
                 } catch (e: Exception) {
-                    Log.e(TAG, "Supabase RPC warning: ${e.message}", e)
+                    Log.w(TAG, "Supabase RPC register notice: ${e.message}")
+                }
+
+                // Fallback Sinkronisasi Langsung ke Tabel owner_profiles Supabase
+                if (!rpcSuccess) {
+                    try {
+                        val authUser = supabaseClient.auth.currentUserOrNull()
+                        val targetUid = authUser?.id ?: cleanUid ?: "b0000000-0000-0000-0000-000000000001"
+
+                        // Pastikan profiles terisi
+                        supabaseClient.from("profiles").upsert(
+                            buildJsonObject {
+                                put("id", targetUid)
+                                put("full_name", form.fullName)
+                                put("phone", form.whatsapp)
+                                put("nik", form.nik)
+                                put("is_active", true)
+                            }
+                        )
+
+                        // Simpan ke owner_profiles
+                        supabaseClient.from("owner_profiles").upsert(
+                            buildJsonObject {
+                                put("user_id", targetUid)
+                                put("business_name", form.kosName)
+                                put("whatsapp_number", form.whatsapp)
+                                put("bank_name", form.bankName)
+                                put("bank_account_number", form.bankAccountNumber)
+                                put("bank_account_name", form.bankAccountName)
+                                put("nik", form.nik)
+                                put("domicile_address", form.domicileAddress)
+                                put("is_active", true)
+                            }
+                        )
+                        Log.i(TAG, "Direct upsert ke tabel owner_profiles Supabase berhasil!")
+                    } catch (directErr: Exception) {
+                        Log.w(TAG, "Direct upsert owner_profiles notice: ${directErr.message}")
+                    }
                 }
 
                 // 2. Terbitkan properti ke memori lokal & sinkronisasi langsung ke tabel properties Supabase
-                val effectiveOwnerId = currentUid ?: "b0000000-0000-0000-0000-000000000001"
+                val effectiveOwnerId = cleanUid ?: supabaseClient.auth.currentUserOrNull()?.id ?: "b0000000-0000-0000-0000-000000000001"
                 val createdKos = propertyRepository.createProperty(
                     ownerId = effectiveOwnerId,
                     ownerName = form.fullName,

@@ -8,7 +8,8 @@ import android.net.Uri
 data class OwnerRegistrationData(
     // Step 1: Data Diri
     var fullName: String = "Kuswanto Hadi Wijaya",
-    var nik: String = "351912345678",
+    var email: String = "",
+    var nik: String = "3519012345678001",
     var whatsapp: String = "0800 1263 1284",
     var domicileAddress: String = "Jl. Anggrek No. 04 Madiun",
     var ktpPhotoUri: Uri? = null,
