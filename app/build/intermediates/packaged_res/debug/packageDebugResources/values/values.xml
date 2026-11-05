@@ -28,4 +28,8 @@
             DQEBAQUAA4IBDwAwggEKAoIBAQCp48Q90hT2LdJ6q2mF6Gz+d43w1Bv/0/Wj2wK3/Z2w6u8J2
         </item>
     </string-array>
+    <style name="Theme.Kosin" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@android:color/white</item>
+        <item name="android:windowDisablePreview">true</item>
+    </style>
 </resources>

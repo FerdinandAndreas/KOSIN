@@ -147,6 +147,7 @@ int drawable previous 0x7f07002b
 int drawable round_navigation_white_48 0x7f07002c
 int drawable sharp_add_black_36 0x7f07002d
 int drawable sharp_remove_black_36 0x7f07002e
+int drawable transparent_icon 0x7f070051
 int drawable twotone_navigation_black_48 0x7f07002f
 int drawable zoom_in 0x7f070030
 int drawable zoom_out 0x7f070031
@@ -416,6 +417,7 @@ int style TextAppearance_Compat_Notification_Info 0x7f0c0006
 int style TextAppearance_Compat_Notification_Line2 0x7f0c0007
 int style TextAppearance_Compat_Notification_Time 0x7f0c0008
 int style TextAppearance_Compat_Notification_Title 0x7f0c0009
+int style Theme_Kosin 0x7f0c000c
 int style Widget_Compat_NotificationActionContainer 0x7f0c000a
 int style Widget_Compat_NotificationActionText 0x7f0c000b
 int[] styleable ActivityNavigator { 0x01010003, 0x7f040000, 0x7f040003, 0x7f040004, 0x7f040025 }

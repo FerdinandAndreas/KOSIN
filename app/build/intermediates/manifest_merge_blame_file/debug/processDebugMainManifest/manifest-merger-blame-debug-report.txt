@@ -85,8 +85,8 @@
 49        android:supportsRtl="true"
 49-->D:\KULIAH\SMST 3\kotlin kosin\app\src\main\AndroidManifest.xml:15:9-35
 50        android:testOnly="true"
-51        android:theme="@android:style/Theme.Material.Light.NoActionBar" >
-51-->D:\KULIAH\SMST 3\kotlin kosin\app\src\main\AndroidManifest.xml:16:9-72
+51        android:theme="@style/Theme.Kosin" >
+51-->D:\KULIAH\SMST 3\kotlin kosin\app\src\main\AndroidManifest.xml:16:9-43
 52        <activity
 52-->D:\KULIAH\SMST 3\kotlin kosin\app\src\main\AndroidManifest.xml:18:9-26:20
 53            android:name="com.kosin.app.MainActivity"

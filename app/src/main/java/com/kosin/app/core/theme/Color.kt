@@ -65,3 +65,20 @@ val KosinAccentAmber = Color(0xFFF59E0B)
 val KosinAmberLight = Color(0xFFFEF3C7)
 val KosinWhatsApp = Color(0xFF25D366)
 val KosinWhatsAppDark = Color(0xFF1EBE5D)
+
+// ============================================================================
+// GRADASI WARNA TEKS BRAND KOSIN (FIGMA ONBOARDING HIGH FIDELITY)
+// Tipe: Linear (Horizontal Left to Right)
+// 0%: #C2A9F7 | 35%: #8156FA | 70%: #5423E6 | 100%: #4826AB
+// ============================================================================
+val KosinBrandGrad0 = Color(0xFFC2A9F7)
+val KosinBrandGrad35 = Color(0xFF8156FA)
+val KosinBrandGrad70 = Color(0xFF5423E6)
+val KosinBrandGrad100 = Color(0xFF4826AB)
+
+val KosinBrandGradient = Brush.horizontalGradient(
+    0.00f to KosinBrandGrad0,
+    0.35f to KosinBrandGrad35,
+    0.70f to KosinBrandGrad70,
+    1.00f to KosinBrandGrad100
+)

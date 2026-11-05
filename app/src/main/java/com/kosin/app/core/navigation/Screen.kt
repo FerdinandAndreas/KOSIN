@@ -9,6 +9,9 @@ sealed class Screen(
     val selectedIcon: ImageVector,
     val unselectedIcon: ImageVector
 ) {
+    // Layar Pembuka / Onboarding Utama (Figma Onboarding High Fidelity)
+    object Onboarding : Screen("onboarding", "Onboarding", KosinIcons.NavHome, KosinIcons.NavHomeOutlined)
+
     object Home : Screen("home", "Beranda", KosinIcons.NavHome, KosinIcons.NavHomeOutlined)
     object Catalog : Screen("catalog", "Katalog", KosinIcons.Search, KosinIcons.SearchOutlined)
     object Map : Screen("map", "Peta", KosinIcons.NavMap, KosinIcons.NavMapOutlined)

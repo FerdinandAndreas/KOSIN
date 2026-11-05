@@ -13,7 +13,7 @@
         android:label="KOSIN"
         android:roundIcon="@drawable/ic_launcher_kosin"
         android:supportsRtl="true"
-        android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        android:theme="@style/Theme.Kosin">
 
         <activity
             android:name=".MainActivity"

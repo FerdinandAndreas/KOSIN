@@ -24,3 +24,5 @@ drawable ic_nav_profil
 drawable ic_pin_location
 drawable ic_star_rating
 drawable logo_kosin
+drawable transparent_icon
+style Theme.Kosin

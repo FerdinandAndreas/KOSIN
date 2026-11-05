@@ -148,6 +148,7 @@ drawable previous
 drawable round_navigation_white_48
 drawable sharp_add_black_36
 drawable sharp_remove_black_36
+drawable transparent_icon
 drawable twotone_navigation_black_48
 drawable zoom_in
 drawable zoom_out
@@ -417,6 +418,7 @@ style TextAppearance_Compat_Notification_Info
 style TextAppearance_Compat_Notification_Line2
 style TextAppearance_Compat_Notification_Time
 style TextAppearance_Compat_Notification_Title
+style Theme_Kosin
 style Widget_Compat_NotificationActionContainer
 style Widget_Compat_NotificationActionText
 styleable ActivityNavigator android_name action data dataPattern targetPackage

@@ -154,7 +154,7 @@ MERGED from [androidx.versionedparcelable:versionedparcelable:1.1.1] C:\Users\us
 	android:allowBackup
 		ADDED from D:\KULIAH\SMST 3\kotlin kosin\app\src\main\AndroidManifest.xml:11:9-35
 	android:theme
-		ADDED from D:\KULIAH\SMST 3\kotlin kosin\app\src\main\AndroidManifest.xml:16:9-72
+		ADDED from D:\KULIAH\SMST 3\kotlin kosin\app\src\main\AndroidManifest.xml:16:9-43
 	android:name
 		ADDED from D:\KULIAH\SMST 3\kotlin kosin\app\src\main\AndroidManifest.xml:10:9-41
 activity#com.kosin.app.MainActivity

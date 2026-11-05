@@ -7,9 +7,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import kotlinx.coroutines.launch
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -26,6 +27,7 @@ import com.kosin.app.presentation.detail.DetailKosScreen
 import com.kosin.app.presentation.favorite.FavoriteScreen
 import com.kosin.app.presentation.home.HomeScreen
 import com.kosin.app.presentation.map.MapScreen
+import com.kosin.app.presentation.onboarding.OnboardingScreen
 import com.kosin.app.presentation.owner.OwnerAddPropertyScreen
 import com.kosin.app.presentation.owner.OwnerAddRoomScreen
 import com.kosin.app.presentation.owner.OwnerChatDetailScreen
@@ -66,34 +68,10 @@ fun MainApp() {
 
     // ViewModel Pemilik Kos Shared untuk Alur Registrasi & Dashboard
     val ownerViewModel: OwnerViewModel = hiltViewModel()
+    val coroutineScope = rememberCoroutineScope()
 
-    // Tampilkan Bottom Bar hanya pada 5 Tab Utama Pencari Kos
+    // Tampilkan Bottom Bar hanya pada 5 Tab Utama Pencari Kos (Onboarding tidak menampilkan bottom bar)
     val isBottomBarVisible = currentRoute in Screen.bottomNavItems.map { it.route }
-
-    // Pulihkan mode/halaman terakhir secara aman saat aplikasi dibuka (tepat 1 kali)
-    LaunchedEffect(Unit) {
-        val lastMode = ownerViewModel.getLastAppModeOnce()
-        when (lastMode) {
-            AppMode.OWNER -> {
-                val isOwner = ownerViewModel.isOwner()
-                if (isOwner) {
-                    navController.navigate(Screen.OwnerDashboard.route) {
-                        popUpTo(Screen.Home.route) { inclusive = true }
-                        launchSingleTop = true
-                    }
-                }
-            }
-            AppMode.TENANT -> {
-                navController.navigate(Screen.TenantDashboard.route) {
-                    popUpTo(Screen.Home.route) { inclusive = true }
-                    launchSingleTop = true
-                }
-            }
-            else -> {
-                // Mode Pencari Kos: tetap di Screen.Home.route
-            }
-        }
-    }
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -105,9 +83,48 @@ fun MainApp() {
     ) { innerPadding ->
         NavHost(
             navController = navController,
-            startDestination = Screen.Home.route,
+            startDestination = Screen.Onboarding.route,
             modifier = Modifier.padding(if (isBottomBarVisible) innerPadding else androidx.compose.foundation.layout.PaddingValues())
         ) {
+            // 0. Layar Pembuka / Onboarding KOSIN (Figma High Fidelity Image #2)
+            composable(Screen.Onboarding.route) {
+                OnboardingScreen(
+                    onOnboardingFinished = {
+                        coroutineScope.launch {
+                            val lastMode = ownerViewModel.getLastAppModeOnce()
+                            when (lastMode) {
+                                AppMode.OWNER -> {
+                                    val isOwner = ownerViewModel.isOwner()
+                                    if (isOwner) {
+                                        navController.navigate(Screen.OwnerDashboard.route) {
+                                            popUpTo(Screen.Onboarding.route) { inclusive = true }
+                                            launchSingleTop = true
+                                        }
+                                    } else {
+                                        navController.navigate(Screen.Home.route) {
+                                            popUpTo(Screen.Onboarding.route) { inclusive = true }
+                                            launchSingleTop = true
+                                        }
+                                    }
+                                }
+                                AppMode.TENANT -> {
+                                    navController.navigate(Screen.TenantDashboard.route) {
+                                        popUpTo(Screen.Onboarding.route) { inclusive = true }
+                                        launchSingleTop = true
+                                    }
+                                }
+                                else -> {
+                                    navController.navigate(Screen.Home.route) {
+                                        popUpTo(Screen.Onboarding.route) { inclusive = true }
+                                        launchSingleTop = true
+                                    }
+                                }
+                            }
+                        }
+                    }
+                )
+            }
+
             // 1. Frame Inti: Homepage / Beranda (Figma High Fidelity)
             composable(Screen.Home.route) {
                 HomeScreen(
