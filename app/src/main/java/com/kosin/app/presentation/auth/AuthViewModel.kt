@@ -64,8 +64,16 @@ class AuthViewModel @Inject constructor(
 
     fun login(email: String, password: String, onSuccess: () -> Unit) {
         val trimmedEmail = email.trim()
-        if (trimmedEmail.isBlank() || password.isBlank()) {
-            _uiState.value = AuthUiState.Error("Email atau kata sandi yang Anda masukkan salah")
+        if (trimmedEmail.isBlank()) {
+            _uiState.value = AuthUiState.Error("Alamat email wajib diisi.")
+            return
+        }
+        if (!android.util.Patterns.EMAIL_ADDRESS.matcher(trimmedEmail).matches()) {
+            _uiState.value = AuthUiState.Error("Format alamat email tidak valid.")
+            return
+        }
+        if (password.isBlank()) {
+            _uiState.value = AuthUiState.Error("Kata sandi wajib diisi.")
             return
         }
 
@@ -91,7 +99,12 @@ class AuthViewModel @Inject constructor(
                         )
                         startLockoutCountdown(remaining)
                     } else {
-                        _uiState.value = AuthUiState.Error("Email atau kata sandi yang Anda masukkan salah")
+                        val errMsg = error.message.orEmpty()
+                        if (errMsg.contains("confirm", ignoreCase = true) || errMsg.contains("verification", ignoreCase = true)) {
+                            _uiState.value = AuthUiState.Error(errMsg)
+                        } else {
+                            _uiState.value = AuthUiState.Error("Email atau kata sandi yang Anda masukkan salah")
+                        }
                     }
                 }
             )
@@ -154,16 +167,33 @@ class AuthViewModel @Inject constructor(
         role: String,
         onSuccess: () -> Unit
     ) {
-        if (fullName.isBlank()) {
+        val trimmedFullName = fullName.trim()
+        if (trimmedFullName.isBlank()) {
             _uiState.value = AuthUiState.Error("Nama lengkap wajib diisi.")
             return
         }
-        if (email.isBlank()) {
+        if (trimmedFullName.length < 3) {
+            _uiState.value = AuthUiState.Error("Nama lengkap minimal 3 karakter.")
+            return
+        }
+
+        val trimmedEmail = email.trim()
+        if (trimmedEmail.isBlank()) {
             _uiState.value = AuthUiState.Error("Alamat email wajib diisi.")
             return
         }
-        if (phone.isBlank()) {
+        if (!android.util.Patterns.EMAIL_ADDRESS.matcher(trimmedEmail).matches()) {
+            _uiState.value = AuthUiState.Error("Format alamat email tidak valid (contoh: nama@email.com).")
+            return
+        }
+
+        val cleanPhone = phone.trim().replace("+", "").replace("-", "").replace(" ", "")
+        if (cleanPhone.isBlank()) {
             _uiState.value = AuthUiState.Error("Nomor WhatsApp / HP wajib diisi.")
+            return
+        }
+        if (cleanPhone.length < 10) {
+            _uiState.value = AuthUiState.Error("Nomor WhatsApp / HP minimal 10 digit angka.")
             return
         }
 
@@ -184,8 +214,8 @@ class AuthViewModel @Inject constructor(
             _uiState.value = AuthUiState.Loading
             val isOwnerRole = role == "owner"
             val result = authRepository.signUp(
-                fullName = fullName.trim(),
-                email = email.trim(),
+                fullName = trimmedFullName,
+                email = trimmedEmail,
                 phone = phone.trim(),
                 password = password.trim(),
                 isOwnerRole = isOwnerRole

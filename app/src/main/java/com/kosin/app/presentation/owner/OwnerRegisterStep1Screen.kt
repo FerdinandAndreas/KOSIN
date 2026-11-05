@@ -1,6 +1,7 @@
 package com.kosin.app.presentation.owner
 
 import android.net.Uri
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -306,11 +307,51 @@ fun OwnerRegisterStep1Screen(
             // Tombol "Selanjutnya"
             Button(
                 onClick = {
+                    val cleanName = fullName.trim()
+                    if (cleanName.isBlank()) {
+                        Toast.makeText(context, "Nama lengkap wajib diisi.", Toast.LENGTH_SHORT).show()
+                        return@Button
+                    }
+                    if (cleanName.length < 3) {
+                        Toast.makeText(context, "Nama lengkap minimal 3 karakter.", Toast.LENGTH_SHORT).show()
+                        return@Button
+                    }
+
+                    val cleanNik = nik.trim()
+                    if (cleanNik.isBlank()) {
+                        Toast.makeText(context, "NIK wajib diisi.", Toast.LENGTH_SHORT).show()
+                        return@Button
+                    }
+                    if (cleanNik.length != 16 || !cleanNik.all { it.isDigit() }) {
+                        Toast.makeText(context, "NIK harus 16 digit angka sesuai KTP.", Toast.LENGTH_SHORT).show()
+                        return@Button
+                    }
+
+                    val cleanWa = whatsapp.trim().replace(" ", "").replace("-", "")
+                    if (cleanWa.isBlank()) {
+                        Toast.makeText(context, "Nomor WhatsApp wajib diisi.", Toast.LENGTH_SHORT).show()
+                        return@Button
+                    }
+                    if (cleanWa.length < 10 || !cleanWa.all { it.isDigit() || it == '+' }) {
+                        Toast.makeText(context, "Nomor WhatsApp minimal 10 digit angka valid.", Toast.LENGTH_SHORT).show()
+                        return@Button
+                    }
+
+                    val cleanAddress = domicileAddress.trim()
+                    if (cleanAddress.isBlank()) {
+                        Toast.makeText(context, "Alamat domisili wajib diisi.", Toast.LENGTH_SHORT).show()
+                        return@Button
+                    }
+                    if (cleanAddress.length < 5) {
+                        Toast.makeText(context, "Alamat domisili minimal 5 karakter.", Toast.LENGTH_SHORT).show()
+                        return@Button
+                    }
+
                     viewModel.updateStep1Data(
-                        fullName = fullName,
-                        nik = nik,
-                        whatsapp = whatsapp,
-                        domicileAddress = domicileAddress
+                        fullName = cleanName,
+                        nik = cleanNik,
+                        whatsapp = cleanWa,
+                        domicileAddress = cleanAddress
                     )
                     onNavigateToStep2()
                 },

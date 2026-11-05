@@ -115,20 +115,33 @@ fun OwnerEditRoomScreen(
     val scrollState = rememberScrollState()
 
     fun performSave() {
-        if (roomName.isBlank()) {
-            Toast.makeText(context, "Nomor kamar tidak boleh kosong.", Toast.LENGTH_SHORT).show()
+        val cleanName = roomName.trim()
+        if (cleanName.isBlank()) {
+            Toast.makeText(context, "Nama / nomor kamar tidak boleh kosong.", Toast.LENGTH_SHORT).show()
             return
         }
-        val price = priceText.toIntOrNull() ?: 750000
+        val price = priceText.toIntOrNull() ?: 0
+        if (price <= 0) {
+            Toast.makeText(context, "Harga sewa kamar harus lebih dari Rp 0.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (price < 100000) {
+            Toast.makeText(context, "Harga sewa kamar minimal Rp 100.000.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (selectedFacilities.isEmpty()) {
+            Toast.makeText(context, "Pilih minimal 1 fasilitas kamar.", Toast.LENGTH_SHORT).show()
+            return
+        }
         viewModel.updateRoom(
             roomId = roomId,
-            name = roomName,
+            name = cleanName,
             priceIdr = price,
             status = selectedStatus,
             facilities = selectedFacilities.toList(),
             photoUri = selectedPhotoUri,
             onSuccess = {
-                Toast.makeText(context, "Perubahan $roomName berhasil disimpan!", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, "Perubahan $cleanName berhasil disimpan!", Toast.LENGTH_SHORT).show()
                 onSaveSuccess()
             }
         )

@@ -333,14 +333,34 @@ fun OwnerRegisterStep3Screen(
             // Tombol Kirim & Masuk Dashboard
             Button(
                 onClick = {
+                    val cleanAccNo = bankAccountNo.trim()
+                    if (cleanAccNo.isBlank()) {
+                        Toast.makeText(context, "Nomor rekening bank wajib diisi.", Toast.LENGTH_SHORT).show()
+                        return@Button
+                    }
+                    if (cleanAccNo.length < 5 || !cleanAccNo.all { it.isDigit() || it == '-' }) {
+                        Toast.makeText(context, "Nomor rekening bank minimal 5 digit angka.", Toast.LENGTH_SHORT).show()
+                        return@Button
+                    }
+
+                    val cleanAccName = bankAccountName.trim()
+                    if (cleanAccName.isBlank()) {
+                        Toast.makeText(context, "Nama pemilik rekening wajib diisi sesuai buku tabungan.", Toast.LENGTH_SHORT).show()
+                        return@Button
+                    }
+                    if (cleanAccName.length < 3) {
+                        Toast.makeText(context, "Nama pemilik rekening minimal 3 karakter.", Toast.LENGTH_SHORT).show()
+                        return@Button
+                    }
+
                     if (!isAgreed) {
                         Toast.makeText(context, "Silakan setujui pernyataan untuk melanjutkan.", Toast.LENGTH_SHORT).show()
                         return@Button
                     }
                     viewModel.updateStep3Data(
                         bankName = selectedBank,
-                        bankAccountNumber = bankAccountNo,
-                        bankAccountName = bankAccountName,
+                        bankAccountNumber = cleanAccNo,
+                        bankAccountName = cleanAccName,
                         isAgreed = isAgreed
                     )
                     viewModel.submitCompleteRegistration(

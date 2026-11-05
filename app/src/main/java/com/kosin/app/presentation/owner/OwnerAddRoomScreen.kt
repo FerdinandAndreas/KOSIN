@@ -561,19 +561,37 @@ fun OwnerAddRoomScreen(
             // Tombol "Simpan Kamar" (Figma Image #16)
             Button(
                 onClick = {
-                    if (roomName.isBlank()) {
-                        Toast.makeText(context, "Nomor kamar tidak boleh kosong.", Toast.LENGTH_SHORT).show()
+                    val cleanName = roomName.trim()
+                    if (cleanName.isBlank()) {
+                        Toast.makeText(context, "Nama / nomor kamar tidak boleh kosong.", Toast.LENGTH_SHORT).show()
                         return@Button
                     }
-                    val price = priceText.toIntOrNull() ?: 750000
+                    val price = priceText.toIntOrNull() ?: 0
+                    if (price <= 0) {
+                        Toast.makeText(context, "Harga sewa kamar harus lebih dari Rp 0.", Toast.LENGTH_SHORT).show()
+                        return@Button
+                    }
+                    if (price < 100000) {
+                        Toast.makeText(context, "Harga sewa kamar minimal Rp 100.000.", Toast.LENGTH_SHORT).show()
+                        return@Button
+                    }
+                    if (selectedFacilities.isEmpty()) {
+                        Toast.makeText(context, "Pilih minimal 1 fasilitas kamar.", Toast.LENGTH_SHORT).show()
+                        return@Button
+                    }
+                    if (selectedPhotoUri == null) {
+                        Toast.makeText(context, "Harap pilih atau unggah foto kamar.", Toast.LENGTH_SHORT).show()
+                        return@Button
+                    }
+
                     viewModel.addNewRoom(
-                        name = roomName,
+                        name = cleanName,
                         priceIdr = price,
                         status = selectedStatus,
                         facilities = selectedFacilities.toList(),
                         photoUri = selectedPhotoUri,
                         onSuccess = {
-                            Toast.makeText(context, "$roomName berhasil disimpan!", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, "$cleanName berhasil disimpan!", Toast.LENGTH_SHORT).show()
                             onSaveSuccess()
                         }
                     )

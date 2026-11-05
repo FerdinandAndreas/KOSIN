@@ -94,12 +94,18 @@ class PropertyRepository @Inject constructor(
      */
     suspend fun getOwnerProperties(ownerId: String): List<KosUiModel> = withContext(Dispatchers.IO) {
         val created = _createdProperties.value
-        if (ownerId.isNotBlank()) {
+        val validOwnerUuid = try {
+            if (ownerId.isNotBlank()) UUID.fromString(ownerId).toString() else null
+        } catch (_: Exception) {
+            null
+        }
+
+        if (validOwnerUuid != null) {
             try {
                 val properties = supabaseClient.from("properties")
                     .select {
                         filter {
-                            eq("owner_id", ownerId)
+                            eq("owner_id", validOwnerUuid)
                         }
                     }
                     .decodeList<PropertyEntity>()
@@ -120,7 +126,7 @@ class PropertyRepository @Inject constructor(
                 return@withContext created
             }
         } else {
-            // Pemilik belum login / baru mendaftar: kembalikan kos yang baru dibuat di sesi ini (kosong diawal)
+            // Pemilik belum login dengan UUID valid / baru mendaftar: kembalikan kos yang baru dibuat di sesi ini
             return@withContext created
         }
     }
@@ -147,7 +153,11 @@ class PropertyRepository @Inject constructor(
         contactWhatsapp: String = "6287757771142"
     ): Result<KosUiModel> = withContext(Dispatchers.IO) {
         val newId = UUID.randomUUID().toString()
-        val effectiveOwnerId = if (ownerId.isNotBlank()) ownerId else "b0000000-0000-0000-0000-000000000001"
+        val effectiveOwnerId = try {
+            if (ownerId.isNotBlank()) UUID.fromString(ownerId).toString() else "b0000000-0000-0000-0000-000000000001"
+        } catch (_: Exception) {
+            "b0000000-0000-0000-0000-000000000001"
+        }
         val primaryPhoto = photoUris.firstOrNull() ?: "https://images.unsplash.com/photo-1555854877-bab0e564b8d5?w=600&auto=format&fit=crop&q=80"
         val normalizedType = if (propertyType.contains("Putri", true)) "putri" else if (propertyType.contains("Putra", true)) "putra" else "campur"
 

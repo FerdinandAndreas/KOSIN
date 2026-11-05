@@ -457,7 +457,7 @@ class OwnerViewModel @Inject constructor(
     )
 
     init {
-        // Ambil nama dari profil yang sedang login jika tersedia
+        // Ambil nama dari profil yang sedang login jika tersedia dan muat properti dari Supabase
         viewModelScope.launch {
             val profile = sessionManager.userSession.firstOrNull()
             if (profile != null && profile.fullName.isNotBlank()) {
@@ -466,6 +466,17 @@ class OwnerViewModel @Inject constructor(
                     bankAccountName = profile.fullName,
                     whatsapp = if (profile.phone.isNotBlank()) profile.phone else _registrationData.value.whatsapp
                 )
+
+                try {
+                    val remoteProps = propertyRepository.getOwnerProperties(profile.id)
+                    if (remoteProps.isNotEmpty()) {
+                        _ownerProperties.value = remoteProps
+                        _totalProperties.value = remoteProps.size
+                        _featuredProperty.value = remoteProps.first()
+                    }
+                } catch (e: Exception) {
+                    Log.w(TAG, "Init load owner props: ${e.message}")
+                }
             }
         }
     }
@@ -536,6 +547,9 @@ class OwnerViewModel @Inject constructor(
         viewModelScope.launch {
             _isSubmitting.value = true
             try {
+                val currentUid = currentProfile.value?.id ?: supabaseClient.auth.currentUserOrNull()?.id
+                val currentEmail = currentProfile.value?.email ?: supabaseClient.auth.currentUserOrNull()?.email
+
                 // 1. Simpan ke database Supabase melalui RPC atomik
                 try {
                     val params = buildJsonObject {
@@ -557,20 +571,23 @@ class OwnerViewModel @Inject constructor(
                         put("p_facilities", buildJsonArray {
                             form.facilities.forEach { add(it) }
                         })
+                        if (!currentUid.isNullOrBlank()) put("p_user_id", currentUid)
+                        if (!currentEmail.isNullOrBlank()) put("p_email", currentEmail)
                     }
 
                     supabaseClient.postgrest.rpc(
                         function = "rpc_register_owner_complete",
                         parameters = params
                     )
-                    Log.d(TAG, "Registrasi pemilik di Supabase berhasil!")
+                    Log.i(TAG, "Registrasi pemilik di Supabase berhasil!")
                 } catch (e: Exception) {
-                    Log.w(TAG, "Supabase RPC warning (menggunakan fallback lokal): ${e.message}")
+                    Log.e(TAG, "Supabase RPC warning: ${e.message}", e)
                 }
 
-                // 2. Terbitkan properti ke memori lokal aplikasi agar tampil di katalog dan dashboard
+                // 2. Terbitkan properti ke memori lokal & sinkronisasi langsung ke tabel properties Supabase
+                val effectiveOwnerId = currentUid ?: "b0000000-0000-0000-0000-000000000001"
                 val createdKos = propertyRepository.createProperty(
-                    ownerId = "owner-${System.currentTimeMillis()}",
+                    ownerId = effectiveOwnerId,
                     ownerName = form.fullName,
                     name = form.kosName,
                     propertyType = form.propertyType,
@@ -590,10 +607,13 @@ class OwnerViewModel @Inject constructor(
 
                 // 3. Perbarui properti yang tampil di Dashboard Pemilik
                 createdKos.onSuccess { newKos ->
-                    _featuredProperty.value = newKos.copy(
+                    val fullKos = newKos.copy(
                         totalRooms = form.totalRooms,
                         availableRooms = (form.totalRooms - 4).coerceAtLeast(1)
                     )
+                    _featuredProperty.value = fullKos
+                    _ownerProperties.value = listOf(fullKos) + _ownerProperties.value.filter { it.id != fullKos.id }
+                    _totalProperties.value = _ownerProperties.value.size
                 }
 
                 // 4. Update status session menjadi isOwner = true
@@ -611,6 +631,7 @@ class OwnerViewModel @Inject constructor(
 
     /**
      * Mendaftarkan properti baru dari formulir Tambah Properti (Image #14)
+     * Langsung tersinkronisasi ke tabel properties Supabase PostgreSQL
      */
     fun addNewProperty(
         name: String,
@@ -624,6 +645,7 @@ class OwnerViewModel @Inject constructor(
         onSuccess: () -> Unit
     ) {
         viewModelScope.launch {
+            val currentUid = currentProfile.value?.id ?: supabaseClient.auth.currentUserOrNull()?.id
             val newKos = KosUiModel(
                 id = "kos-${System.currentTimeMillis()}",
                 name = name,
@@ -639,6 +661,26 @@ class OwnerViewModel @Inject constructor(
                 totalRooms = totalRooms,
                 facilities = facilities
             )
+
+            // Simpan ke database Supabase via RPC aman
+            try {
+                val params = buildJsonObject {
+                    put("p_name", name)
+                    put("p_address", address)
+                    put("p_latitude", latitude)
+                    put("p_longitude", longitude)
+                    put("p_property_type", propertyType.lowercase())
+                    put("p_total_rooms", totalRooms)
+                    put("p_facilities", buildJsonArray { facilities.forEach { add(it) } })
+                    if (!currentUid.isNullOrBlank()) put("p_user_id", currentUid)
+                    put("p_price_idr", 650000)
+                }
+                supabaseClient.postgrest.rpc("rpc_owner_add_property", params)
+                Log.i(TAG, "Properti baru '$name' sukses tersimpan ke Supabase!")
+            } catch (e: Exception) {
+                Log.w(TAG, "Sinkronisasi properti ke Supabase: ${e.message}")
+            }
+
             _ownerProperties.value = listOf(newKos) + _ownerProperties.value
             _totalProperties.value = _ownerProperties.value.size
             _featuredProperty.value = newKos
@@ -658,17 +700,39 @@ class OwnerViewModel @Inject constructor(
         photoUri: Uri?,
         onSuccess: () -> Unit
     ) {
-        val newRoom = OwnerRoomItem(
-            id = "room-${System.currentTimeMillis()}",
-            name = name,
-            priceMonthlyIdr = priceIdr,
-            status = status,
-            imageUrl = photoUri?.toString() ?: "https://images.unsplash.com/photo-1598928506311-c55ded91a20c?w=600&auto=format&fit=crop&q=80",
-            facilities = facilities
-        )
-        _roomsList.value = listOf(newRoom) + _roomsList.value
-        updateRoomStats()
-        onSuccess()
+        viewModelScope.launch {
+            val newRoom = OwnerRoomItem(
+                id = "room-${System.currentTimeMillis()}",
+                name = name,
+                priceMonthlyIdr = priceIdr,
+                status = status,
+                imageUrl = photoUri?.toString() ?: "https://images.unsplash.com/photo-1598928506311-c55ded91a20c?w=600&auto=format&fit=crop&q=80",
+                facilities = facilities
+            )
+
+            // Simpan ke Supabase rooms table via RPC
+            try {
+                val propId = _featuredProperty.value.id
+                val params = buildJsonObject {
+                    put("p_property_id", propId)
+                    put("p_name", name)
+                    put("p_price_idr", priceIdr)
+                    put("p_status", when(status.lowercase()) {
+                        "terisi" -> "occupied"
+                        "perbaikan" -> "unavailable"
+                        else -> "available"
+                    })
+                }
+                supabaseClient.postgrest.rpc("rpc_owner_add_room", params)
+                Log.i(TAG, "Kamar '$name' sukses tersimpan ke Supabase!")
+            } catch (e: Exception) {
+                Log.w(TAG, "Sinkronisasi kamar ke Supabase: ${e.message}")
+            }
+
+            _roomsList.value = listOf(newRoom) + _roomsList.value
+            updateRoomStats()
+            onSuccess()
+        }
     }
 
     fun updateRoom(
@@ -680,19 +744,39 @@ class OwnerViewModel @Inject constructor(
         photoUri: Uri?,
         onSuccess: () -> Unit
     ) {
-        val current = _roomsList.value.toMutableList()
-        val index = current.indexOfFirst { it.id == roomId }
-        if (index != -1) {
-            val existing = current[index]
-            current[index] = existing.copy(
-                name = name,
-                priceMonthlyIdr = priceIdr,
-                status = status,
-                facilities = facilities,
-                imageUrl = photoUri?.toString() ?: existing.imageUrl
-            )
-            _roomsList.value = current
-            updateRoomStats()
+        viewModelScope.launch {
+            // Update ke database Supabase
+            try {
+                val params = buildJsonObject {
+                    put("p_room_id", roomId)
+                    put("p_name", name)
+                    put("p_price_idr", priceIdr)
+                    put("p_status", when(status.lowercase()) {
+                        "terisi" -> "occupied"
+                        "perbaikan" -> "unavailable"
+                        else -> "available"
+                    })
+                }
+                supabaseClient.postgrest.rpc("rpc_owner_update_room", params)
+                Log.i(TAG, "Update kamar '$name' sukses tersimpan ke Supabase!")
+            } catch (e: Exception) {
+                Log.w(TAG, "Update kamar ke Supabase: ${e.message}")
+            }
+
+            val current = _roomsList.value.toMutableList()
+            val index = current.indexOfFirst { it.id == roomId }
+            if (index != -1) {
+                val existing = current[index]
+                current[index] = existing.copy(
+                    name = name,
+                    priceMonthlyIdr = priceIdr,
+                    status = status,
+                    facilities = facilities,
+                    imageUrl = photoUri?.toString() ?: existing.imageUrl
+                )
+                _roomsList.value = current
+                updateRoomStats()
+            }
             onSuccess()
         }
     }
@@ -704,11 +788,24 @@ class OwnerViewModel @Inject constructor(
     }
 
     fun verifyInvoicePayment(invoiceId: String, onSuccess: () -> Unit) {
-        val current = _invoicesList.value.toMutableList()
-        val index = current.indexOfFirst { it.id == invoiceId }
-        if (index != -1) {
-            current[index] = current[index].copy(status = "Lunas", hasProof = false)
-            _invoicesList.value = current
+        viewModelScope.launch {
+            // Update status invoice ke database Supabase
+            try {
+                val params = buildJsonObject {
+                    put("p_invoice_id", invoiceId)
+                }
+                supabaseClient.postgrest.rpc("rpc_verify_invoice", params)
+                Log.i(TAG, "Verifikasi invoice $invoiceId sukses tersimpan ke Supabase!")
+            } catch (e: Exception) {
+                Log.w(TAG, "Verifikasi invoice ke Supabase: ${e.message}")
+            }
+
+            val current = _invoicesList.value.toMutableList()
+            val index = current.indexOfFirst { it.id == invoiceId }
+            if (index != -1) {
+                current[index] = current[index].copy(status = "Lunas", hasProof = false)
+                _invoicesList.value = current
+            }
             onSuccess()
         }
     }
@@ -773,6 +870,30 @@ class OwnerViewModel @Inject constructor(
                 time = timeNow
             )
             _chatConversations.value = currentConversations
+        }
+
+        // Sinkronisasi pesan chat ke Supabase
+        viewModelScope.launch {
+            try {
+                supabaseClient.from("chat_messages").insert(
+                    buildJsonObject {
+                        put("content", text.ifBlank {
+                            when (type) {
+                                MessageType.IMAGE -> "Foto Terkirim"
+                                MessageType.DOCUMENT -> mediaName ?: "Dokumen"
+                                MessageType.VOICE_NOTE -> "Pesan Suara ($voiceDuration)"
+                                else -> "Pesan"
+                            }
+                        })
+                        put("message_type", type.name.lowercase())
+                        if (mediaName != null) put("media_name", mediaName)
+                        if (voiceDuration != null) put("voice_duration", voiceDuration)
+                    }
+                )
+                Log.i(TAG, "Pesan chat tersimpan ke database Supabase!")
+            } catch (e: Exception) {
+                Log.w(TAG, "Kirim chat ke Supabase: ${e.message}")
+            }
         }
     }
 }

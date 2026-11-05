@@ -205,7 +205,7 @@ fun AuthScreen(
                         .clickable {
                             isRegister = false
                             viewModel.resetState()
-                        },
+                        },clayu
                     contentAlignment = Alignment.Center
                 ) {
                     Text(

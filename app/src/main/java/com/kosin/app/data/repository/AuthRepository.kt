@@ -211,25 +211,70 @@ class AuthRepository @Inject constructor(
                 }
             }
 
-            val user = supabaseClient.auth.currentUserOrNull()
+            var user = supabaseClient.auth.currentUserOrNull()
+            if (user == null) {
+                try {
+                    supabaseClient.auth.signInWith(Email) {
+                        this.email = trimmedEmail
+                        this.password = password
+                    }
+                    user = supabaseClient.auth.currentUserOrNull()
+                } catch (_: Exception) {}
+            }
             remoteUserId = user?.id
 
-            // Usahakan perbarui data profil nama & hp jika user id tersedia
-            try {
-                if (user != null) {
+            // Pastikan baris profiles dibuat/diperbarui di tabel Supabase profiles
+            if (user != null) {
+                try {
                     supabaseClient.from("profiles").upsert(
-                        mapOf(
-                            "id" to user.id,
-                            "full_name" to trimmedFullName,
-                            "phone" to trimmedPhone
-                        )
+                        buildJsonObject {
+                            put("id", user.id)
+                            put("full_name", trimmedFullName)
+                            put("phone", trimmedPhone)
+                            put("is_active", true)
+                        }
                     )
+                    Log.i(TAG, "Profil Supabase berhasil dibuat/diperbarui untuk ${user.id}")
+                } catch (pe: Exception) {
+                    Log.w(TAG, "Upsert profiles notice: ${pe.message}")
                 }
-            } catch (ignored: Exception) {
-                Log.w(TAG, "Could not upsert profile row: ${ignored.message}")
+
+                if (isOwnerRole) {
+                    try {
+                        supabaseClient.from("owner_profiles").upsert(
+                            buildJsonObject {
+                                put("user_id", user.id)
+                                put("business_name", "Kos $trimmedFullName")
+                                put("whatsapp_number", trimmedPhone)
+                                put("bank_name", "BCA")
+                                put("bank_account_number", "1234567890")
+                                put("bank_account_name", trimmedFullName)
+                                put("is_active", true)
+                            }
+                        )
+                    } catch (oe: Exception) {
+                        Log.w(TAG, "Upsert owner_profiles notice: ${oe.message}")
+                    }
+                }
             }
         } catch (e: Exception) {
-            Log.w(TAG, "Supabase sign up notice: ${e.message}")
+            val errMsg = e.message.orEmpty()
+            Log.e(TAG, "Supabase sign up error: $errMsg", e)
+
+            if (errMsg.contains("already registered", ignoreCase = true) ||
+                errMsg.contains("already exists", ignoreCase = true) ||
+                errMsg.contains("user_already_exists", ignoreCase = true)
+            ) {
+                return@withContext Result.failure(
+                    Exception("Alamat email ini sudah terdaftar. Silakan langsung masuk ke akun Anda.")
+                )
+            }
+
+            if (errMsg.contains("password", ignoreCase = true) && errMsg.contains("short", ignoreCase = true)) {
+                return@withContext Result.failure(
+                    Exception("Kata sandi belum memenuhi standar keamanan server.")
+                )
+            }
         }
 
         val userId = remoteUserId ?: "usr-${System.currentTimeMillis()}"
@@ -294,12 +339,13 @@ class AuthRepository @Inject constructor(
             )
         } catch (e: Exception) {
             Log.e(TAG, "Error fetching profile: ${e.message}")
+            val defaultName = email.substringBefore('@').replaceFirstChar { it.uppercase() }
             UserProfile(
                 id = userId,
-                fullName = "Kuswanto Hadi",
+                fullName = defaultName,
                 email = email,
-                phone = "0812-9876-5432",
-                isOwner = true,
+                phone = "-",
+                isOwner = false,
                 currentKosName = "Kos Putra Mandiri",
                 currentRoomName = "Kamar A2"
             )

@@ -572,14 +572,50 @@ fun OwnerAddPropertyScreen(
             // Tombol "Simpan Kamar" / "Simpan Properti" (Figma Image #14)
             Button(
                 onClick = {
-                    if (kosName.isBlank() || kosAddress.isBlank()) {
-                        Toast.makeText(context, "Nama dan alamat kos wajib diisi.", Toast.LENGTH_SHORT).show()
+                    val cleanName = kosName.trim()
+                    if (cleanName.isBlank()) {
+                        Toast.makeText(context, "Nama kos wajib diisi.", Toast.LENGTH_SHORT).show()
                         return@Button
                     }
-                    val rooms = totalRoomsText.toIntOrNull() ?: 10
+                    if (cleanName.length < 3) {
+                        Toast.makeText(context, "Nama kos minimal 3 karakter.", Toast.LENGTH_SHORT).show()
+                        return@Button
+                    }
+
+                    val cleanAddress = kosAddress.trim()
+                    if (cleanAddress.isBlank()) {
+                        Toast.makeText(context, "Alamat kos lengkap wajib diisi.", Toast.LENGTH_SHORT).show()
+                        return@Button
+                    }
+                    if (cleanAddress.length < 5) {
+                        Toast.makeText(context, "Alamat kos minimal 5 karakter.", Toast.LENGTH_SHORT).show()
+                        return@Button
+                    }
+
+                    if (latitude == 0.0 || longitude == 0.0) {
+                        Toast.makeText(context, "Harap tentukan pin lokasi kos pada peta.", Toast.LENGTH_SHORT).show()
+                        return@Button
+                    }
+
+                    val rooms = totalRoomsText.toIntOrNull() ?: 0
+                    if (rooms <= 0) {
+                        Toast.makeText(context, "Jumlah kamar minimal 1 kamar.", Toast.LENGTH_SHORT).show()
+                        return@Button
+                    }
+
+                    if (selectedFacilities.isEmpty()) {
+                        Toast.makeText(context, "Pilih minimal 1 fasilitas utama kos.", Toast.LENGTH_SHORT).show()
+                        return@Button
+                    }
+
+                    if (selectedPhotoUri == null) {
+                        Toast.makeText(context, "Harap pilih atau unggah foto properti kos.", Toast.LENGTH_SHORT).show()
+                        return@Button
+                    }
+
                     viewModel.addNewProperty(
-                        name = kosName,
-                        address = kosAddress,
+                        name = cleanName,
+                        address = cleanAddress,
                         latitude = latitude,
                         longitude = longitude,
                         propertyType = propertyType,
@@ -587,7 +623,7 @@ fun OwnerAddPropertyScreen(
                         facilities = selectedFacilities.toList(),
                         photoUri = selectedPhotoUri,
                         onSuccess = {
-                            Toast.makeText(context, "Properti '$kosName' berhasil ditambahkan!", Toast.LENGTH_LONG).show()
+                            Toast.makeText(context, "Properti '$cleanName' berhasil ditambahkan!", Toast.LENGTH_LONG).show()
                             onSaveSuccess()
                         }
                     )

@@ -1,6 +1,7 @@
 package com.kosin.app.presentation.owner
 
 import android.content.Context
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -485,10 +486,45 @@ fun OwnerRegisterStep2Screen(
             // Tombol "Selanjutnya"
             Button(
                 onClick = {
-                    val roomsCount = totalRoomsText.toIntOrNull() ?: 10
+                    val cleanKosName = kosName.trim()
+                    if (cleanKosName.isBlank()) {
+                        Toast.makeText(context, "Nama kos wajib diisi.", Toast.LENGTH_SHORT).show()
+                        return@Button
+                    }
+                    if (cleanKosName.length < 3) {
+                        Toast.makeText(context, "Nama kos minimal 3 karakter.", Toast.LENGTH_SHORT).show()
+                        return@Button
+                    }
+
+                    val cleanKosAddress = kosAddress.trim()
+                    if (cleanKosAddress.isBlank()) {
+                        Toast.makeText(context, "Alamat kos lengkap wajib diisi.", Toast.LENGTH_SHORT).show()
+                        return@Button
+                    }
+                    if (cleanKosAddress.length < 5) {
+                        Toast.makeText(context, "Alamat kos minimal 5 karakter.", Toast.LENGTH_SHORT).show()
+                        return@Button
+                    }
+
+                    if (latitude == 0.0 || longitude == 0.0) {
+                        Toast.makeText(context, "Harap tentukan pin lokasi kos pada peta.", Toast.LENGTH_SHORT).show()
+                        return@Button
+                    }
+
+                    val roomsCount = totalRoomsText.toIntOrNull() ?: 0
+                    if (roomsCount <= 0) {
+                        Toast.makeText(context, "Jumlah kamar minimal 1 kamar.", Toast.LENGTH_SHORT).show()
+                        return@Button
+                    }
+
+                    if (selectedFacilities.isEmpty()) {
+                        Toast.makeText(context, "Pilih minimal 1 fasilitas utama kos.", Toast.LENGTH_SHORT).show()
+                        return@Button
+                    }
+
                     viewModel.updateStep2Data(
-                        kosName = kosName,
-                        kosAddress = kosAddress,
+                        kosName = cleanKosName,
+                        kosAddress = cleanKosAddress,
                         latitude = latitude,
                         longitude = longitude,
                         propertyType = propertyType,
