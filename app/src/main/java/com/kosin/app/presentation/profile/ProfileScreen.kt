@@ -20,6 +20,7 @@ fun ProfileScreen(
     onNavigateToLogin: () -> Unit,
     onNavigateToRegister: () -> Unit,
     onNavigateToOwnerMode: () -> Unit,
+    onNavigateToOccupiedKos: () -> Unit = {},
     viewModel: ProfileViewModel = hiltViewModel(),
     modifier: Modifier = Modifier
 ) {
@@ -55,6 +56,7 @@ fun ProfileScreen(
                 profile = state.profile,
                 onLogout = { viewModel.logout() },
                 onNavigateToOwnerMode = onNavigateToOwnerMode,
+                onNavigateToOccupiedKos = onNavigateToOccupiedKos,
                 modifier = modifier
             )
         }

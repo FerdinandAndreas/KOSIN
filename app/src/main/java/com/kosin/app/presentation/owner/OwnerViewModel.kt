@@ -4,6 +4,7 @@ import android.net.Uri
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.kosin.app.data.local.AppMode
 import com.kosin.app.data.local.SessionManager
 import com.kosin.app.data.model.UserProfile
 import com.kosin.app.data.remote.dto.KosUiModel
@@ -458,14 +459,21 @@ class OwnerViewModel @Inject constructor(
         )
     )
 
+    val lastAppMode = sessionManager.lastAppMode
+
     init {
-        // Ambil nama dari profil yang sedang login jika tersedia dan muat properti dari Supabase
+        // Pulihkan data formulir pemilik kos dari penyimpanan lokal persisten dan muat properti dari Supabase
         viewModelScope.launch {
+            val savedOwnerData = sessionManager.getOwnerRegistration()
+            if (savedOwnerData != null) {
+                _registrationData.value = savedOwnerData
+            }
+
             val profile = sessionManager.userSession.firstOrNull()
             if (profile != null) {
                 _registrationData.value = _registrationData.value.copy(
                     fullName = profile.fullName.ifBlank { _registrationData.value.fullName },
-                    email = profile.email,
+                    email = profile.email.ifBlank { _registrationData.value.email },
                     bankAccountName = profile.fullName.ifBlank { _registrationData.value.bankAccountName },
                     whatsapp = if (profile.phone.isNotBlank()) profile.phone else _registrationData.value.whatsapp
                 )
@@ -476,11 +484,127 @@ class OwnerViewModel @Inject constructor(
                         _ownerProperties.value = remoteProps
                         _totalProperties.value = remoteProps.size
                         _featuredProperty.value = remoteProps.first()
+                    } else if (savedOwnerData != null && savedOwnerData.kosName.isNotBlank()) {
+                        val localKos = KosUiModel(
+                            id = "kos-${savedOwnerData.kosName.lowercase().replace(" ", "-")}",
+                            name = savedOwnerData.kosName,
+                            propertyType = savedOwnerData.propertyType.lowercase(),
+                            district = "Taman",
+                            address = savedOwnerData.kosAddress,
+                            latitude = savedOwnerData.latitude,
+                            longitude = savedOwnerData.longitude,
+                            priceIdr = 650000,
+                            imageUrl = "file:///android_asset/kos_putra_madiun_jaya.png",
+                            rating = 4.9f,
+                            availableRooms = (savedOwnerData.totalRooms - 4).coerceAtLeast(1),
+                            totalRooms = savedOwnerData.totalRooms,
+                            facilities = savedOwnerData.facilities
+                        )
+                        _featuredProperty.value = localKos
+                        _ownerProperties.value = listOf(localKos)
+                        _totalProperties.value = 1
                     }
                 } catch (e: Exception) {
                     Log.w(TAG, "Init load owner props: ${e.message}")
                 }
+            } else if (savedOwnerData != null && savedOwnerData.kosName.isNotBlank()) {
+                val localKos = KosUiModel(
+                    id = "kos-${savedOwnerData.kosName.lowercase().replace(" ", "-")}",
+                    name = savedOwnerData.kosName,
+                    propertyType = savedOwnerData.propertyType.lowercase(),
+                    district = "Taman",
+                    address = savedOwnerData.kosAddress,
+                    latitude = savedOwnerData.latitude,
+                    longitude = savedOwnerData.longitude,
+                    priceIdr = 650000,
+                    imageUrl = "file:///android_asset/kos_putra_madiun_jaya.png",
+                    rating = 4.9f,
+                    availableRooms = (savedOwnerData.totalRooms - 4).coerceAtLeast(1),
+                    totalRooms = savedOwnerData.totalRooms,
+                    facilities = savedOwnerData.facilities
+                )
+                _featuredProperty.value = localKos
+                _ownerProperties.value = listOf(localKos)
+                _totalProperties.value = 1
             }
+        }
+    }
+
+    suspend fun getLastAppModeOnce(): AppMode {
+        return sessionManager.getLastAppMode()
+    }
+
+    suspend fun isOwner(): Boolean {
+        return sessionManager.getIsOwner()
+    }
+
+    /**
+     * Beralih ke Mode Pemilik Kos:
+     * Jika pengguna sudah pernah terdaftar sebagai pemilik, langsung buka dashboard tanpa registrasi ulang
+     */
+    fun switchToOwnerMode(
+        onAlreadyOwner: () -> Unit,
+        onNeedsRegistration: () -> Unit
+    ) {
+        viewModelScope.launch {
+            val isOwner = sessionManager.getIsOwner()
+            if (isOwner) {
+                sessionManager.setLastAppMode(AppMode.OWNER)
+                onAlreadyOwner()
+            } else {
+                onNeedsRegistration()
+            }
+        }
+    }
+
+    /**
+     * Beralih ke Mode Pencari Kos (Dashboard Umum)
+     */
+    fun switchToSeekerMode(onDone: () -> Unit) {
+        viewModelScope.launch {
+            sessionManager.setLastAppMode(AppMode.SEEKER)
+            onDone()
+        }
+    }
+
+    /**
+     * Beralih ke Mode Penghuni Kos (Kos yang Dihuni)
+     */
+    fun switchToTenantMode(onDone: () -> Unit) {
+        viewModelScope.launch {
+            sessionManager.setLastAppMode(AppMode.TENANT)
+            onDone()
+        }
+    }
+
+    fun recordSeekerMode() {
+        viewModelScope.launch {
+            sessionManager.setLastAppMode(AppMode.SEEKER)
+        }
+    }
+
+    fun recordOwnerMode() {
+        viewModelScope.launch {
+            sessionManager.setLastAppMode(AppMode.OWNER)
+        }
+    }
+
+    fun recordTenantMode() {
+        viewModelScope.launch {
+            sessionManager.setLastAppMode(AppMode.TENANT)
+        }
+    }
+
+    fun logout(onSuccess: () -> Unit) {
+        viewModelScope.launch {
+            try {
+                supabaseClient.auth.signOut()
+            } catch (e: Exception) {
+                Log.w(TAG, "Logout notice: ${e.message}")
+            }
+            sessionManager.clearSession()
+            sessionManager.setLastAppMode(AppMode.SEEKER)
+            onSuccess()
         }
     }
 
@@ -660,8 +784,10 @@ class OwnerViewModel @Inject constructor(
                     _totalProperties.value = _ownerProperties.value.size
                 }
 
-                // 4. Update status session menjadi isOwner = true
+                // 4. Update status session menjadi isOwner = true, simpan formulir registrasi lokal, dan aktifkan mode pemilik
+                sessionManager.saveOwnerRegistration(form)
                 sessionManager.setOwnerStatus(true)
+                sessionManager.setLastAppMode(AppMode.OWNER)
 
                 _isSubmitting.value = false
                 onSuccess()

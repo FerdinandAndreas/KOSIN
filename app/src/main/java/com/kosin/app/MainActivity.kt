@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavType
@@ -18,6 +19,7 @@ import androidx.navigation.navArgument
 import com.kosin.app.core.navigation.BottomNavBar
 import com.kosin.app.core.navigation.Screen
 import com.kosin.app.core.theme.KosinTheme
+import com.kosin.app.data.local.AppMode
 import com.kosin.app.presentation.auth.AuthScreen
 import com.kosin.app.presentation.catalog.CatalogScreen
 import com.kosin.app.presentation.detail.DetailKosScreen
@@ -40,6 +42,7 @@ import com.kosin.app.presentation.owner.OwnerRegisterStep3Screen
 import com.kosin.app.presentation.owner.OwnerRoomsScreen
 import com.kosin.app.presentation.owner.OwnerViewModel
 import com.kosin.app.presentation.profile.ProfileScreen
+import com.kosin.app.presentation.tenant.TenantDashboardScreen
 import androidx.hilt.navigation.compose.hiltViewModel
 import dagger.hilt.android.AndroidEntryPoint
 
@@ -64,8 +67,33 @@ fun MainApp() {
     // ViewModel Pemilik Kos Shared untuk Alur Registrasi & Dashboard
     val ownerViewModel: OwnerViewModel = hiltViewModel()
 
-    // Tampilkan Bottom Bar hanya pada 5 Tab Utama
+    // Tampilkan Bottom Bar hanya pada 5 Tab Utama Pencari Kos
     val isBottomBarVisible = currentRoute in Screen.bottomNavItems.map { it.route }
+
+    // Pulihkan mode/halaman terakhir secara aman saat aplikasi dibuka (tepat 1 kali)
+    LaunchedEffect(Unit) {
+        val lastMode = ownerViewModel.getLastAppModeOnce()
+        when (lastMode) {
+            AppMode.OWNER -> {
+                val isOwner = ownerViewModel.isOwner()
+                if (isOwner) {
+                    navController.navigate(Screen.OwnerDashboard.route) {
+                        popUpTo(Screen.Home.route) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                }
+            }
+            AppMode.TENANT -> {
+                navController.navigate(Screen.TenantDashboard.route) {
+                    popUpTo(Screen.Home.route) { inclusive = true }
+                    launchSingleTop = true
+                }
+            }
+            else -> {
+                // Mode Pencari Kos: tetap di Screen.Home.route
+            }
+        }
+    }
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -153,11 +181,22 @@ fun MainApp() {
                         navController.navigate(Screen.Auth.createRoute(true))
                     },
                     onNavigateToOwnerMode = {
-                        val isAlreadyOwner = ownerViewModel.currentProfile.value?.isOwner == true
-                        if (isAlreadyOwner) {
-                            navController.navigate(Screen.OwnerDashboard.route)
-                        } else {
-                            navController.navigate(Screen.OwnerOnboarding.route)
+                        ownerViewModel.switchToOwnerMode(
+                            onAlreadyOwner = {
+                                navController.navigate(Screen.OwnerDashboard.route) {
+                                    launchSingleTop = true
+                                }
+                            },
+                            onNeedsRegistration = {
+                                navController.navigate(Screen.OwnerOnboarding.route)
+                            }
+                        )
+                    },
+                    onNavigateToOccupiedKos = {
+                        ownerViewModel.switchToTenantMode {
+                            navController.navigate(Screen.TenantDashboard.route) {
+                                launchSingleTop = true
+                            }
                         }
                     }
                 )
@@ -251,8 +290,11 @@ fun MainApp() {
                 OwnerDashboardScreen(
                     viewModel = ownerViewModel,
                     onSwitchToSeekerMode = {
-                        navController.navigate(Screen.Home.route) {
-                            popUpTo(Screen.Home.route) { inclusive = false }
+                        ownerViewModel.switchToSeekerMode {
+                            navController.navigate(Screen.Home.route) {
+                                popUpTo(Screen.OwnerDashboard.route) { inclusive = true }
+                                launchSingleTop = true
+                            }
                         }
                     },
                     onNavigateToProfile = {
@@ -282,8 +324,10 @@ fun MainApp() {
                     viewModel = ownerViewModel,
                     onNavigateBack = { navController.popBackStack() },
                     onLogoutSuccess = {
-                        navController.navigate(Screen.Home.route) {
-                            popUpTo(Screen.Home.route) { inclusive = true }
+                        ownerViewModel.logout {
+                            navController.navigate(Screen.Home.route) {
+                                popUpTo(0) { inclusive = true }
+                            }
                         }
                     }
                 )
@@ -387,6 +431,31 @@ fun MainApp() {
                 OwnerInvoicesScreen(
                     viewModel = ownerViewModel,
                     onNavigateBack = { navController.popBackStack() }
+                )
+            }
+
+            // 22. Dashboard Penghuni Kos (Kos yang Saya Huni)
+            composable(Screen.TenantDashboard.route) {
+                TenantDashboardScreen(
+                    viewModel = ownerViewModel,
+                    onSwitchToSeekerMode = {
+                        ownerViewModel.switchToSeekerMode {
+                            navController.navigate(Screen.Home.route) {
+                                popUpTo(Screen.TenantDashboard.route) { inclusive = true }
+                                launchSingleTop = true
+                            }
+                        }
+                    },
+                    onNavigateBack = {
+                        ownerViewModel.switchToSeekerMode {
+                            val popped = navController.popBackStack()
+                            if (!popped) {
+                                navController.navigate(Screen.Home.route) {
+                                    popUpTo(0) { inclusive = true }
+                                }
+                            }
+                        }
+                    }
                 )
             }
         }
