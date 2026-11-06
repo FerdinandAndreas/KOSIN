@@ -28,7 +28,7 @@ val PlusJakartaSansFamily = FontFamily(
     Font(googleFont = plusJakartaSansFont, fontProvider = fontProvider, weight = FontWeight.ExtraBold)
 )
 
-// Tipografi Resmi Brand KOSIN & Layar Onboarding: Outfit (Figma Onboarding High Fidelity)
+// Tipografi Resmi Brand KOSIN: Outfit
 val outfitFont = GoogleFont("Outfit")
 
 val OutfitFamily = FontFamily(
@@ -38,6 +38,19 @@ val OutfitFamily = FontFamily(
     Font(googleFont = outfitFont, fontProvider = fontProvider, weight = FontWeight.SemiBold),
     Font(googleFont = outfitFont, fontProvider = fontProvider, weight = FontWeight.Bold),
     Font(googleFont = outfitFont, fontProvider = fontProvider, weight = FontWeight.ExtraBold)
+)
+
+// Tipografi Resmi Brand KOSIN Onboarding: Rubik (Image #19 High Fidelity)
+val rubikFont = GoogleFont("Rubik")
+
+val RubikFamily = FontFamily(
+    Font(googleFont = rubikFont, fontProvider = fontProvider, weight = FontWeight.Light),
+    Font(googleFont = rubikFont, fontProvider = fontProvider, weight = FontWeight.Normal),
+    Font(googleFont = rubikFont, fontProvider = fontProvider, weight = FontWeight.Medium),
+    Font(googleFont = rubikFont, fontProvider = fontProvider, weight = FontWeight.SemiBold),
+    Font(googleFont = rubikFont, fontProvider = fontProvider, weight = FontWeight.Bold),
+    Font(googleFont = rubikFont, fontProvider = fontProvider, weight = FontWeight.ExtraBold),
+    Font(googleFont = rubikFont, fontProvider = fontProvider, weight = FontWeight.Black)
 )
 
 // Tipografi Resmi KOSIN berbasis Plus Jakarta Sans sesuai Figma Mockup
