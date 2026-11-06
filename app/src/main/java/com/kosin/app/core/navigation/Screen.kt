@@ -40,7 +40,11 @@ sealed class Screen(
     }
     object OwnerProperties : Screen("owner_properties", "Kelola Properti", KosinIcons.PropertyApartment, KosinIcons.PropertyApartmentOutlined)
     object OwnerAddProperty : Screen("owner_add_property", "Tambah Properti", KosinIcons.PropertyApartment, KosinIcons.PropertyApartmentOutlined)
+    object OwnerEditProperty : Screen("owner_edit_property/{propertyId}", "Edit Properti", KosinIcons.PropertyApartment, KosinIcons.PropertyApartmentOutlined) {
+        fun createRoute(propertyId: String) = "owner_edit_property/$propertyId"
+    }
     object OwnerRooms : Screen("owner_rooms", "Kelola Kamar", KosinIcons.RoomDoor, KosinIcons.RoomDoorOutlined)
+    object OwnerInviteCodes : Screen("owner_invite_codes", "Kode Undangan", KosinIcons.RoomDoor, KosinIcons.RoomDoorOutlined)
     object OwnerAddRoom : Screen("owner_add_room", "Tambah Kamar", KosinIcons.RoomDoor, KosinIcons.RoomDoorOutlined)
     object OwnerEditRoom : Screen("owner_edit_room/{roomId}", "Edit Kamar", KosinIcons.RoomDoor, KosinIcons.RoomDoorOutlined) {
         fun createRoute(roomId: String) = "owner_edit_room/$roomId"

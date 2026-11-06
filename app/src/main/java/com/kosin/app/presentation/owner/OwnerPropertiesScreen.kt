@@ -21,9 +21,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Search
@@ -49,9 +52,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -76,6 +82,7 @@ fun OwnerPropertiesScreen(
     onNavigateToAddProperty: () -> Unit,
     onNavigateToDetail: (String) -> Unit,
     onNavigateToRooms: (String) -> Unit = {},
+    onNavigateToEditProperty: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -83,8 +90,20 @@ fun OwnerPropertiesScreen(
     var searchQuery by remember { mutableStateOf("") }
     var selectedFilterTab by remember { mutableStateOf("Semua") }
 
-    val filteredProperties = properties.filter {
-        searchQuery.isBlank() || it.name.contains(searchQuery, ignoreCase = true) || it.address.contains(searchQuery, ignoreCase = true)
+    val cleanQuery = searchQuery.trim()
+    val filteredProperties = properties.filter { kos ->
+        val matchesSearch = cleanQuery.isEmpty() ||
+                kos.name.contains(cleanQuery, ignoreCase = true) ||
+                kos.address.contains(cleanQuery, ignoreCase = true) ||
+                kos.propertyType.contains(cleanQuery, ignoreCase = true) ||
+                kos.district.contains(cleanQuery, ignoreCase = true)
+
+        val matchesFilter = when (selectedFilterTab) {
+            "Aktif" -> true
+            "Draft" -> false
+            else -> true
+        }
+        matchesSearch && matchesFilter
     }
 
     Box(
@@ -147,7 +166,7 @@ fun OwnerPropertiesScreen(
                         modifier = Modifier
                             .weight(1f)
                             .height(48.dp)
-                            .border(1.dp, Color(0xFFF0EBFD), RoundedCornerShape(24.dp)),
+                            .border(1.dp, Color(0xFFE4DCFF), RoundedCornerShape(24.dp)),
                         shape = RoundedCornerShape(24.dp),
                         colors = CardDefaults.cardColors(containerColor = Color.White),
                         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
@@ -168,21 +187,38 @@ fun OwnerPropertiesScreen(
                             Box(modifier = Modifier.weight(1f)) {
                                 if (searchQuery.isEmpty()) {
                                     Text(
-                                        text = "Cari nama kos",
+                                        text = "Cari nama kos atau alamat...",
                                         fontFamily = PlusJakartaSansFamily,
                                         fontSize = 13.sp,
-                                        color = TextMuted
+                                        color = TextMuted,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
-                                androidx.compose.foundation.text.BasicTextField(
+                                BasicTextField(
                                     value = searchQuery,
                                     onValueChange = { searchQuery = it },
+                                    modifier = Modifier.fillMaxWidth(),
                                     singleLine = true,
-                                    textStyle = androidx.compose.ui.text.TextStyle(
+                                    textStyle = TextStyle(
                                         fontFamily = PlusJakartaSansFamily,
-                                        fontSize = 13.sp,
+                                        fontSize = 13.5.sp,
+                                        fontWeight = FontWeight.Medium,
                                         color = TextDark
-                                    )
+                                    ),
+                                    cursorBrush = SolidColor(PrimaryPurple),
+                                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search)
+                                )
+                            }
+                            if (searchQuery.isNotEmpty()) {
+                                Icon(
+                                    imageVector = Icons.Default.Close,
+                                    contentDescription = "Hapus",
+                                    tint = TextMuted,
+                                    modifier = Modifier
+                                        .size(18.dp)
+                                        .clip(CircleShape)
+                                        .clickable { searchQuery = "" }
                                 )
                             }
                         }
@@ -223,34 +259,106 @@ fun OwnerPropertiesScreen(
                         onClick = { selectedFilterTab = "Semua" }
                     )
                     PropertyFilterChip(
-                        label = "Aktif (1)",
+                        label = "Aktif (${properties.size})",
                         isSelected = selectedFilterTab == "Aktif",
                         onClick = { selectedFilterTab = "Aktif" }
                     )
                     PropertyFilterChip(
-                        label = "Draft (1)",
+                        label = "Draft (0)",
                         isSelected = selectedFilterTab == "Draft",
                         onClick = { selectedFilterTab = "Draft" }
                     )
                 }
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(6.dp))
             }
 
-            // 4. Daftar Kartu Properti (Figma Image #13)
-            items(filteredProperties) { kos ->
-                OwnerPropertyCardItem(
-                    kos = kos,
-                    onManageClick = {
-                        onNavigateToRooms(kos.id)
-                    },
-                    onEditClick = {
-                        Toast.makeText(context, "Edit properti ${kos.name}", Toast.LENGTH_SHORT).show()
-                    },
-                    onDetailClick = {
-                        onNavigateToDetail(kos.id)
+            // 4. Header Hasil Pencarian / Daftar Kos
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = if (cleanQuery.isEmpty()) "Daftar Kos Dimiliki (${filteredProperties.size})" else "Hasil Pencarian (${filteredProperties.size})",
+                        fontFamily = PlusJakartaSansFamily,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = TextDark
+                    )
+                    if (cleanQuery.isNotEmpty()) {
+                        Text(
+                            text = "Hapus",
+                            fontFamily = PlusJakartaSansFamily,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = PrimaryPurple,
+                            modifier = Modifier.clickable { searchQuery = "" }
+                        )
                     }
-                )
-                Spacer(modifier = Modifier.height(14.dp))
+                }
+                Spacer(modifier = Modifier.height(4.dp))
+            }
+
+            // 5. Daftar Kartu Properti (Figma Image #13)
+            if (filteredProperties.isEmpty()) {
+                item {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 40.dp, horizontal = 24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(64.dp)
+                                .clip(CircleShape)
+                                .background(SoftPurpleBg),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Search,
+                                contentDescription = null,
+                                tint = PrimaryPurple,
+                                modifier = Modifier.size(28.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(14.dp))
+                        Text(
+                            text = "Kos Tidak Ditemukan",
+                            fontFamily = PlusJakartaSansFamily,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = TextDark
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "Tidak ada kos yang sesuai dengan kata kunci '$searchQuery'.",
+                            fontFamily = PlusJakartaSansFamily,
+                            fontSize = 12.5.sp,
+                            color = TextMuted,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                        )
+                    }
+                }
+            } else {
+                items(filteredProperties) { kos ->
+                    OwnerPropertyCardItem(
+                        kos = kos,
+                        onManageClick = {
+                            onNavigateToRooms(kos.id)
+                        },
+                        onEditClick = {
+                            onNavigateToEditProperty(kos.id)
+                        },
+                        onDetailClick = {
+                            onNavigateToDetail(kos.id)
+                        }
+                    )
+                    Spacer(modifier = Modifier.height(14.dp))
+                }
             }
         }
 

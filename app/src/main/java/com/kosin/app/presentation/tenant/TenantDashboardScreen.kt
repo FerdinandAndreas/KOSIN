@@ -84,7 +84,7 @@ fun TenantDashboardScreen(
 
     val tenantName = currentProfile?.fullName?.ifBlank { "Naufal Rizqi" } ?: "Naufal Rizqi"
     val kosName = currentProfile?.currentKosName?.ifBlank { "Kos Putra Mandiri" } ?: "Kos Putra Mandiri"
-    val roomName = currentProfile?.currentRoomName?.ifBlank { "Kamar A2 (Lantai 1)" } ?: "Kamar A2 (Lantai 1)"
+    val roomName = currentProfile?.currentRoomName?.ifBlank { "Kamar 02 (Lantai 1)" } ?: "Kamar 02 (Lantai 1)"
 
     LazyColumn(
         modifier = modifier

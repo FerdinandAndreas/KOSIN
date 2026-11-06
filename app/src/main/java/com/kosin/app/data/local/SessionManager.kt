@@ -109,7 +109,7 @@ class SessionManager @Inject constructor(
                 isOwner = isOwnerStored && isOwnerRegistered,
                 isAdmin = prefs[KEY_IS_ADMIN] ?: false,
                 currentKosName = prefs[KEY_KOS_NAME] ?: "Kos Putra Mandiri",
-                currentRoomName = prefs[KEY_ROOM_NAME] ?: "Kamar A2"
+                currentRoomName = prefs[KEY_ROOM_NAME] ?: "Kamar 02"
             )
         }
     }
@@ -239,7 +239,7 @@ class SessionManager @Inject constructor(
         val effectiveTotalRooms = prefs[KEY_OWNER_TOTAL_ROOMS] ?: 12
 
         return OwnerRegistrationData(
-            fullName = prefs[KEY_OWNER_FULL_NAME] ?: prefs[KEY_FULL_NAME] ?: "Kuswanto Hadi Wijaya",
+            fullName = prefs[KEY_OWNER_FULL_NAME] ?: prefs[KEY_FULL_NAME] ?: "Contoh :Kuswanto Hadi Wijaya",
             email = prefs[KEY_EMAIL] ?: "",
             nik = prefs[KEY_OWNER_NIK] ?: "3519012345678001",
             whatsapp = prefs[KEY_OWNER_WHATSAPP] ?: prefs[KEY_PHONE] ?: "0800 1263 1284",
@@ -372,7 +372,7 @@ class SessionManager @Inject constructor(
                 phone = prefs[stringPreferencesKey("reg_phone_$normalized")] ?: "",
                 isOwner = prefs[booleanPreferencesKey("reg_is_owner_$normalized")] ?: false,
                 currentKosName = "Kos Putra Mandiri",
-                currentRoomName = "Kamar A2"
+                currentRoomName = "Kamar 02"
             )
         }
         return null

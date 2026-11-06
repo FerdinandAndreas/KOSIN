@@ -35,7 +35,9 @@ import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Payments
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.VpnKey
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -89,9 +91,11 @@ fun OwnerEditRoomScreen(
     val context = LocalContext.current
     val room = remember(roomId) { viewModel.getRoomById(roomId) }
 
-    var roomName by remember { mutableStateOf(room?.name ?: "Kamar 13") }
+    var roomName by remember { mutableStateOf(room?.name ?: "Kamar 01") }
     var priceText by remember { mutableStateOf((room?.priceMonthlyIdr ?: 750000).toString()) }
     var selectedStatus by remember { mutableStateOf(room?.status ?: "Tersedia") }
+    var tenantNameText by remember(room) { mutableStateOf(room?.tenantName ?: "") }
+    var tenantPhoneText by remember(room) { mutableStateOf(room?.tenantPhone ?: "") }
     var showStatusDropdown by remember { mutableStateOf(false) }
     var selectedPhotoUri by remember { mutableStateOf<Uri?>(null) }
     val currentImageUrl = room?.imageUrl ?: "https://images.unsplash.com/photo-1598928506311-c55ded91a20c?w=600&auto=format&fit=crop&q=80"
@@ -133,6 +137,10 @@ fun OwnerEditRoomScreen(
             Toast.makeText(context, "Pilih minimal 1 fasilitas kamar.", Toast.LENGTH_SHORT).show()
             return
         }
+
+        val finalTenantName = if (selectedStatus.equals("Terisi", ignoreCase = true)) tenantNameText.trim().ifBlank { null } else null
+        val finalTenantPhone = if (selectedStatus.equals("Terisi", ignoreCase = true)) tenantPhoneText.trim().ifBlank { null } else null
+
         viewModel.updateRoom(
             roomId = roomId,
             name = cleanName,
@@ -140,6 +148,8 @@ fun OwnerEditRoomScreen(
             status = selectedStatus,
             facilities = selectedFacilities.toList(),
             photoUri = selectedPhotoUri,
+            tenantName = finalTenantName,
+            tenantPhone = finalTenantPhone,
             onSuccess = {
                 Toast.makeText(context, "Perubahan $cleanName berhasil disimpan!", Toast.LENGTH_SHORT).show()
                 onSaveSuccess()
@@ -509,6 +519,124 @@ fun OwnerEditRoomScreen(
                                 showStatusDropdown = false
                             }
                         )
+                    }
+                }
+            }
+
+            // Field Tambahan Dinamis: Hanya Muncul Jika Status Kamar "Terisi"
+            if (selectedStatus.equals("Terisi", ignoreCase = true)) {
+                Spacer(modifier = Modifier.height(16.dp))
+
+                FormLabel(label = "Nama Penghuni Kamar")
+                Spacer(modifier = Modifier.height(6.dp))
+                OutlinedTextField(
+                    value = tenantNameText,
+                    onValueChange = { tenantNameText = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = defaultFieldColors(),
+                    singleLine = true,
+                    placeholder = { Text("Contoh: Naufal Rizqi", color = TextMuted) },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Default.Person,
+                            contentDescription = null,
+                            tint = Color(0xFFF97316),
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                )
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                FormLabel(label = "Nomor WhatsApp / HP Penghuni")
+                Spacer(modifier = Modifier.height(6.dp))
+                OutlinedTextField(
+                    value = tenantPhoneText,
+                    onValueChange = { tenantPhoneText = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = defaultFieldColors(),
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                    placeholder = { Text("Contoh: 082133064172", color = TextMuted) }
+                )
+            }
+
+            // Kartu Kode Undangan Kamar (Jika Sudah Ada Kode Unik)
+            if (room?.roomCode?.isNotBlank() == true) {
+                Spacer(modifier = Modifier.height(16.dp))
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFFF7F4FF)),
+                    border = CardDefaults.outlinedCardBorder().copy(
+                        brush = androidx.compose.ui.graphics.SolidColor(Color(0xFFE4DCFF))
+                    )
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(CircleShape)
+                                    .background(SoftPurpleBg),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.VpnKey,
+                                    contentDescription = null,
+                                    tint = PrimaryPurple,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            Column {
+                                Text(
+                                    text = "Kode Undangan Kamar",
+                                    fontFamily = PlusJakartaSansFamily,
+                                    fontSize = 11.5.sp,
+                                    color = TextMuted
+                                )
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = room.roomCode,
+                                    fontFamily = PlusJakartaSansFamily,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = PrimaryPurple
+                                )
+                            }
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(PrimaryPurple)
+                                .clickable {
+                                    val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                    val clip = android.content.ClipData.newPlainText("Kode Kamar", room.roomCode)
+                                    clipboard.setPrimaryClip(clip)
+                                    Toast.makeText(context, "Kode ${room.roomCode} berhasil disalin", Toast.LENGTH_SHORT).show()
+                                }
+                                .padding(horizontal = 12.dp, vertical = 6.dp)
+                        ) {
+                            Text(
+                                text = "Salin",
+                                fontFamily = PlusJakartaSansFamily,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
+                            )
+                        }
                     }
                 }
             }

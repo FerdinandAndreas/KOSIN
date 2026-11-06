@@ -40,7 +40,11 @@ data class OwnerRoomItem(
     val priceMonthlyIdr: Int = 750000,
     val status: String = "Tersedia", // "Tersedia", "Terisi", "Perbaikan"
     val imageUrl: String = "https://images.unsplash.com/photo-1598928506311-c55ded91a20c?w=600&auto=format&fit=crop&q=80",
-    val facilities: List<String> = listOf("Wi-Fi", "Lemari", "AC", "Kamar mandi dalam", "Kasur")
+    val facilities: List<String> = listOf("Wi-Fi", "Lemari", "AC", "Kamar mandi dalam", "Kasur"),
+    val propertyId: String = "kos-putra-mandiri",
+    val roomCode: String = "",
+    val tenantName: String? = null,
+    val tenantPhone: String? = null
 )
 
 data class OwnerInvoiceItem(
@@ -87,6 +91,15 @@ data class ChatConversationItem(
     val unreadCount: Int = 0,
     val isOnline: Boolean = true,
     val phoneNumber: String = "082133064172"
+)
+
+data class OwnerTenantContactItem(
+    val id: String,
+    val name: String,
+    val roomTag: String,
+    val phoneNumber: String,
+    val status: String = "Sewa Aktif",
+    val isOfficial: Boolean = false
 )
 
 enum class ActivityType {
@@ -190,9 +203,12 @@ class OwnerViewModel @Inject constructor(
     // Daftar Kamar Kos (Image #15, #16, #18)
     private val _roomsList = MutableStateFlow(
         listOf(
+            // Kamar Properti 1: Kos Putra Mandiri
             OwnerRoomItem(
                 id = "room-01",
                 name = "Kamar 01",
+                propertyId = "kos-putra-mandiri",
+                roomCode = "KPM-01",
                 priceMonthlyIdr = 750000,
                 status = "Tersedia",
                 facilities = listOf("Wi-Fi", "Lemari", "AC", "Kamar mandi dalam", "Kasur")
@@ -200,6 +216,10 @@ class OwnerViewModel @Inject constructor(
             OwnerRoomItem(
                 id = "room-02",
                 name = "Kamar 02",
+                propertyId = "kos-putra-mandiri",
+                roomCode = "KPM-02",
+                tenantName = "Naufal Rizqi",
+                tenantPhone = "082133064172",
                 priceMonthlyIdr = 750000,
                 status = "Terisi",
                 facilities = listOf("Wi-Fi", "Lemari", "AC", "Kamar mandi dalam", "Kasur")
@@ -207,19 +227,35 @@ class OwnerViewModel @Inject constructor(
             OwnerRoomItem(
                 id = "room-03",
                 name = "Kamar 03",
+                propertyId = "kos-putra-mandiri",
+                roomCode = "KPM-03",
+                tenantName = "Iqbal",
+                tenantPhone = "085732110099",
                 priceMonthlyIdr = 750000,
                 status = "Perbaikan",
                 facilities = listOf("Wi-Fi", "Lemari", "AC", "Kamar mandi dalam", "Kasur")
             ),
-            OwnerRoomItem(id = "room-04", name = "Kamar 04", priceMonthlyIdr = 750000, status = "Terisi"),
-            OwnerRoomItem(id = "room-05", name = "Kamar 05", priceMonthlyIdr = 750000, status = "Terisi"),
-            OwnerRoomItem(id = "room-06", name = "Kamar 06", priceMonthlyIdr = 750000, status = "Terisi"),
-            OwnerRoomItem(id = "room-07", name = "Kamar 07", priceMonthlyIdr = 750000, status = "Terisi"),
-            OwnerRoomItem(id = "room-08", name = "Kamar 08", priceMonthlyIdr = 750000, status = "Terisi"),
-            OwnerRoomItem(id = "room-09", name = "Kamar 09", priceMonthlyIdr = 750000, status = "Terisi"),
-            OwnerRoomItem(id = "room-10", name = "Kamar 10", priceMonthlyIdr = 750000, status = "Terisi"),
-            OwnerRoomItem(id = "room-11", name = "Kamar 11", priceMonthlyIdr = 750000, status = "Tersedia"),
-            OwnerRoomItem(id = "room-12", name = "Kamar 12", priceMonthlyIdr = 750000, status = "Tersedia")
+            OwnerRoomItem(id = "room-04", name = "Kamar 04", propertyId = "kos-putra-mandiri", roomCode = "KPM-04", tenantName = "Seto Rawon Josjiez", tenantPhone = "081234567890", priceMonthlyIdr = 750000, status = "Terisi"),
+            OwnerRoomItem(id = "room-05", name = "Kamar 05", propertyId = "kos-putra-mandiri", roomCode = "KPM-05", tenantName = "Ahmad Fajar", tenantPhone = "081322334455", priceMonthlyIdr = 750000, status = "Terisi"),
+            OwnerRoomItem(id = "room-06", name = "Kamar 06", propertyId = "kos-putra-mandiri", roomCode = "KPM-06", tenantName = "Dedi Prasetyo", tenantPhone = "082244556677", priceMonthlyIdr = 750000, status = "Terisi"),
+            OwnerRoomItem(id = "room-07", name = "Kamar 07", propertyId = "kos-putra-mandiri", roomCode = "KPM-07", tenantName = "Bagas Saputra", tenantPhone = "085266778899", priceMonthlyIdr = 750000, status = "Terisi"),
+            OwnerRoomItem(id = "room-08", name = "Kamar 08", propertyId = "kos-putra-mandiri", roomCode = "KPM-08", tenantName = "Cahyo Utomo", tenantPhone = "087811223344", priceMonthlyIdr = 750000, status = "Terisi"),
+            OwnerRoomItem(id = "room-09", name = "Kamar 09", propertyId = "kos-putra-mandiri", roomCode = "KPM-09", tenantName = "Rian Firmansyah", tenantPhone = "089612345678", priceMonthlyIdr = 750000, status = "Terisi"),
+            OwnerRoomItem(id = "room-10", name = "Kamar 10", propertyId = "kos-putra-mandiri", roomCode = "KPM-10", tenantName = "Bayu Pratama", tenantPhone = "081987654321", priceMonthlyIdr = 750000, status = "Terisi"),
+            OwnerRoomItem(id = "room-11", name = "Kamar 11", propertyId = "kos-putra-mandiri", roomCode = "KPM-11", priceMonthlyIdr = 750000, status = "Tersedia"),
+            OwnerRoomItem(id = "room-12", name = "Kamar 12", propertyId = "kos-putra-mandiri", roomCode = "KPM-12", priceMonthlyIdr = 750000, status = "Tersedia"),
+
+            // Kamar Properti 2: Kos Melati Indah
+            OwnerRoomItem(id = "kmi-01", name = "Kamar 01", propertyId = "kos-melati-indah", roomCode = "KMI-01", priceMonthlyIdr = 700000, status = "Tersedia"),
+            OwnerRoomItem(id = "kmi-02", name = "Kamar 02", propertyId = "kos-melati-indah", roomCode = "KMI-02", tenantName = "Siti Rahma", tenantPhone = "081233445566", priceMonthlyIdr = 700000, status = "Terisi"),
+            OwnerRoomItem(id = "kmi-03", name = "Kamar 03", propertyId = "kos-melati-indah", roomCode = "KMI-03", tenantName = "Rina Putri", tenantPhone = "081399887766", priceMonthlyIdr = 700000, status = "Terisi"),
+            OwnerRoomItem(id = "kmi-04", name = "Kamar 04", propertyId = "kos-melati-indah", roomCode = "KMI-04", priceMonthlyIdr = 700000, status = "Tersedia"),
+            OwnerRoomItem(id = "kmi-05", name = "Kamar 05", propertyId = "kos-melati-indah", roomCode = "KMI-05", tenantName = "Dewi Sartika", tenantPhone = "085611223344", priceMonthlyIdr = 700000, status = "Terisi"),
+            OwnerRoomItem(id = "kmi-06", name = "Kamar 06", propertyId = "kos-melati-indah", roomCode = "KMI-06", priceMonthlyIdr = 700000, status = "Tersedia"),
+            OwnerRoomItem(id = "kmi-07", name = "Kamar 07", propertyId = "kos-melati-indah", roomCode = "KMI-07", tenantName = "Anisa Putri", tenantPhone = "087811223399", priceMonthlyIdr = 700000, status = "Terisi"),
+            OwnerRoomItem(id = "kmi-08", name = "Kamar 08", propertyId = "kos-melati-indah", roomCode = "KMI-08", tenantName = "Fitri Handayani", tenantPhone = "085211223388", priceMonthlyIdr = 700000, status = "Terisi"),
+            OwnerRoomItem(id = "kmi-09", name = "Kamar 09", propertyId = "kos-melati-indah", roomCode = "KMI-09", tenantName = "Larasati", tenantPhone = "081299887711", priceMonthlyIdr = 700000, status = "Terisi"),
+            OwnerRoomItem(id = "kmi-10", name = "Kamar 10", propertyId = "kos-melati-indah", roomCode = "KMI-10", priceMonthlyIdr = 700000, status = "Tersedia")
         )
     )
     val roomsList: StateFlow<List<OwnerRoomItem>> = _roomsList.asStateFlow()
@@ -259,7 +295,7 @@ class OwnerViewModel @Inject constructor(
             OwnerInvoiceItem(
                 id = "inv-04",
                 tenantName = "Iqbal",
-                roomInfo = "Kos Putra Mandiri - Kamar A3",
+                roomInfo = "Kos Putra Mandiri - Kamar 03",
                 amountIdr = 650000,
                 period = "November 2026",
                 status = "Menunggu",
@@ -312,7 +348,7 @@ class OwnerViewModel @Inject constructor(
             ChatConversationItem(
                 id = "naufal",
                 name = "Naufal",
-                roomTag = "Kamar A2",
+                roomTag = "Kamar 02",
                 lastMessage = "Baik pak Hadi terimakasih. Apakah untuk...",
                 time = "09:28",
                 unreadCount = 1,
@@ -322,7 +358,7 @@ class OwnerViewModel @Inject constructor(
             ChatConversationItem(
                 id = "seto",
                 name = "Seto Rawon Josjiez",
-                roomTag = "Kamar A4",
+                roomTag = "Kamar 04",
                 lastMessage = "siap ndannn",
                 time = "14:27",
                 unreadCount = 1,
@@ -332,7 +368,7 @@ class OwnerViewModel @Inject constructor(
             ChatConversationItem(
                 id = "iqbal",
                 name = "Iqbal",
-                roomTag = "Kamar A3",
+                roomTag = "Kamar 03",
                 lastMessage = "Baik Pak, ini saya lagi keluar sebentar, tapi...",
                 time = "14:27",
                 unreadCount = 1,
@@ -342,7 +378,7 @@ class OwnerViewModel @Inject constructor(
             ChatConversationItem(
                 id = "cs",
                 name = "Kos Madiun Care",
-                roomTag = "Resmi",
+                roomTag = "Resmi CS",
                 isOfficial = true,
                 lastMessage = "Pembayaran tagihan sewa bulan Maret te...",
                 time = "20 Okt",
@@ -354,6 +390,60 @@ class OwnerViewModel @Inject constructor(
     )
     val chatConversations: StateFlow<List<ChatConversationItem>> = _chatConversations.asStateFlow()
 
+    // Daftar Lengkap Kontak Penghuni Kos untuk tombol "Chat Penghuni"
+    val allTenantContacts: List<OwnerTenantContactItem> = listOf(
+        OwnerTenantContactItem(
+            id = "naufal",
+            name = "Naufal Rizqi",
+            roomTag = "Kamar 02",
+            phoneNumber = "082133064172"
+        ),
+        OwnerTenantContactItem(
+            id = "iqbal",
+            name = "Iqbal",
+            roomTag = "Kamar 03",
+            phoneNumber = "085732110099"
+        ),
+        OwnerTenantContactItem(
+            id = "seto",
+            name = "Seto Rawon Josjiez",
+            roomTag = "Kamar 04",
+            phoneNumber = "081234567890"
+        ),
+        OwnerTenantContactItem(
+            id = "ahmad",
+            name = "Ahmad Fajar",
+            roomTag = "Kamar 05",
+            phoneNumber = "081322334455"
+        ),
+        OwnerTenantContactItem(
+            id = "dedi",
+            name = "Dedi Prasetyo",
+            roomTag = "Kamar 06",
+            phoneNumber = "082244556677"
+        ),
+        OwnerTenantContactItem(
+            id = "bagas",
+            name = "Bagas Saputra",
+            roomTag = "Kamar 07",
+            phoneNumber = "085266778899"
+        ),
+        OwnerTenantContactItem(
+            id = "cahyo",
+            name = "Cahyo Utomo",
+            roomTag = "Kamar 08",
+            phoneNumber = "087811223344"
+        ),
+        OwnerTenantContactItem(
+            id = "cs",
+            name = "Kos Madiun Care",
+            roomTag = "Resmi CS",
+            phoneNumber = "087757771142",
+            status = "Layanan CS Resmi",
+            isOfficial = true
+        )
+    )
+
     // Map riwayat pesan percakapan untuk tiap kamar (Image #12)
     private val _chatMessagesMap = MutableStateFlow(
         mapOf(
@@ -362,7 +452,7 @@ class OwnerViewModel @Inject constructor(
                     id = "msg-iqbal-1",
                     senderName = "Iqbal",
                     senderRole = "Penghuni",
-                    text = "Permisi Pak, mau menginfokan lampu di kamar A3 mati. Kira-kira kapan bisa dibantu perbaiki atau diganti ya, Pak? Terima kasih.",
+                    text = "Permisi Pak, mau menginfokan lampu di kamar 03 mati. Kira-kira kapan bisa dibantu perbaiki atau diganti ya, Pak? Terima kasih.",
                     time = "14:22",
                     isOutgoing = false
                 ),
@@ -388,7 +478,7 @@ class OwnerViewModel @Inject constructor(
                     id = "msg-naufal-1",
                     senderName = "Naufal",
                     senderRole = "Penghuni",
-                    text = "Selamat pagi Pak Hadi, saya mau konfirmasi untuk perpanjangan sewa Kamar A2 bulan depan.",
+                    text = "Selamat pagi Pak Hadi, saya mau konfirmasi untuk perpanjangan sewa Kamar 02 bulan depan.",
                     time = "09:20",
                     isOutgoing = false
                 ),
@@ -929,33 +1019,147 @@ class OwnerViewModel @Inject constructor(
         }
     }
 
-    fun getRoomById(roomId: String): OwnerRoomItem? {
-        return _roomsList.value.find { it.id == roomId }
+    fun getPropertyById(propertyId: String): KosUiModel? {
+        return _ownerProperties.value.find { it.id == propertyId }
+            ?: if (_featuredProperty.value.id == propertyId) _featuredProperty.value else null
     }
 
-    fun addNewRoom(
+    fun updateProperty(
+        propertyId: String,
         name: String,
-        priceIdr: Int,
-        status: String,
+        address: String,
+        latitude: Double,
+        longitude: Double,
+        propertyType: String,
+        totalRooms: Int,
         facilities: List<String>,
         photoUri: Uri?,
         onSuccess: () -> Unit
     ) {
         viewModelScope.launch {
+            try {
+                val params = buildJsonObject {
+                    put("p_property_id", propertyId)
+                    put("p_name", name)
+                    put("p_address", address)
+                    put("p_latitude", latitude)
+                    put("p_longitude", longitude)
+                    put("p_property_type", propertyType.lowercase())
+                    put("p_total_rooms", totalRooms)
+                    put("p_facilities", buildJsonArray { facilities.forEach { add(it) } })
+                }
+                supabaseClient.postgrest.rpc("rpc_owner_update_property", params)
+                Log.i(TAG, "Update properti '$name' sukses tersimpan ke Supabase!")
+            } catch (e: Exception) {
+                Log.w(TAG, "Update properti notice: ${e.message}")
+            }
+
+            val currentList = _ownerProperties.value.toMutableList()
+            val index = currentList.indexOfFirst { it.id == propertyId }
+            if (index != -1) {
+                val existing = currentList[index]
+                val updated = existing.copy(
+                    name = name,
+                    address = address,
+                    latitude = latitude,
+                    longitude = longitude,
+                    propertyType = propertyType.lowercase(),
+                    totalRooms = totalRooms,
+                    facilities = facilities,
+                    imageUrl = photoUri?.toString() ?: existing.imageUrl
+                )
+                currentList[index] = updated
+                _ownerProperties.value = currentList
+
+                if (_featuredProperty.value.id == propertyId) {
+                    _featuredProperty.value = updated
+                }
+            } else if (_featuredProperty.value.id == propertyId) {
+                val updated = _featuredProperty.value.copy(
+                    name = name,
+                    address = address,
+                    latitude = latitude,
+                    longitude = longitude,
+                    propertyType = propertyType.lowercase(),
+                    totalRooms = totalRooms,
+                    facilities = facilities,
+                    imageUrl = photoUri?.toString() ?: _featuredProperty.value.imageUrl
+                )
+                _featuredProperty.value = updated
+            }
+
+            updateRoomStats()
+            onSuccess()
+        }
+    }
+
+    fun deleteProperty(propertyId: String, onSuccess: () -> Unit) {
+        viewModelScope.launch {
+            try {
+                val params = buildJsonObject {
+                    put("p_property_id", propertyId)
+                }
+                supabaseClient.postgrest.rpc("rpc_owner_delete_property", params)
+                Log.i(TAG, "Hapus properti $propertyId berhasil disinkronkan ke Supabase!")
+            } catch (e: Exception) {
+                Log.w(TAG, "Hapus properti notice: ${e.message}")
+            }
+
+            val remaining = _ownerProperties.value.filter { it.id != propertyId }
+            _ownerProperties.value = remaining
+            _totalProperties.value = remaining.size
+
+            if (_featuredProperty.value.id == propertyId) {
+                if (remaining.isNotEmpty()) {
+                    _featuredProperty.value = remaining.first()
+                }
+            }
+
+            updateRoomStats()
+            onSuccess()
+        }
+    }
+
+    fun getRoomById(roomId: String): OwnerRoomItem? {
+        return _roomsList.value.find { it.id == roomId }
+    }
+
+    fun addNewRoom(
+        propertyId: String = "",
+        name: String,
+        priceIdr: Int,
+        status: String,
+        facilities: List<String>,
+        photoUri: Uri?,
+        tenantName: String? = null,
+        tenantPhone: String? = null,
+        onSuccess: () -> Unit
+    ) {
+        viewModelScope.launch {
+            val targetPropId = propertyId.ifBlank { _featuredProperty.value.id }
+            val roomNumStr = name.filter { it.isDigit() }.padStart(2, '0').ifBlank { "01" }
+            val randomPart = (1..4)
+                .map { "ABCDEFGHJKLMNPQRSTUVWXYZ23456789".random() }
+                .joinToString("")
+            val generatedCode = "KOS-$roomNumStr-$randomPart"
+
             val newRoom = OwnerRoomItem(
                 id = "room-${System.currentTimeMillis()}",
                 name = name,
+                propertyId = targetPropId,
+                roomCode = generatedCode,
                 priceMonthlyIdr = priceIdr,
                 status = status,
+                tenantName = if (status.equals("Terisi", true)) tenantName else null,
+                tenantPhone = if (status.equals("Terisi", true)) tenantPhone else null,
                 imageUrl = photoUri?.toString() ?: "https://images.unsplash.com/photo-1598928506311-c55ded91a20c?w=600&auto=format&fit=crop&q=80",
                 facilities = facilities
             )
 
             // Simpan ke Supabase rooms table via RPC
             try {
-                val propId = _featuredProperty.value.id
                 val params = buildJsonObject {
-                    put("p_property_id", propId)
+                    put("p_property_id", targetPropId)
                     put("p_name", name)
                     put("p_price_idr", priceIdr)
                     put("p_status", when(status.lowercase()) {
@@ -963,6 +1167,9 @@ class OwnerViewModel @Inject constructor(
                         "perbaikan" -> "unavailable"
                         else -> "available"
                     })
+                    put("p_room_code", generatedCode)
+                    if (tenantName != null) put("p_tenant_name", tenantName)
+                    if (tenantPhone != null) put("p_tenant_phone", tenantPhone)
                 }
                 supabaseClient.postgrest.rpc("rpc_owner_add_room", params)
                 Log.i(TAG, "Kamar '$name' sukses tersimpan ke Supabase!")
@@ -983,6 +1190,9 @@ class OwnerViewModel @Inject constructor(
         status: String,
         facilities: List<String>,
         photoUri: Uri?,
+        tenantName: String? = null,
+        tenantPhone: String? = null,
+        roomCode: String? = null,
         onSuccess: () -> Unit
     ) {
         viewModelScope.launch {
@@ -997,6 +1207,9 @@ class OwnerViewModel @Inject constructor(
                         "perbaikan" -> "unavailable"
                         else -> "available"
                     })
+                    if (tenantName != null) put("p_tenant_name", tenantName)
+                    if (tenantPhone != null) put("p_tenant_phone", tenantPhone)
+                    if (roomCode != null) put("p_room_code", roomCode)
                 }
                 supabaseClient.postgrest.rpc("rpc_owner_update_room", params)
                 Log.i(TAG, "Update kamar '$name' sukses tersimpan ke Supabase!")
@@ -1013,7 +1226,10 @@ class OwnerViewModel @Inject constructor(
                     priceMonthlyIdr = priceIdr,
                     status = status,
                     facilities = facilities,
-                    imageUrl = photoUri?.toString() ?: existing.imageUrl
+                    imageUrl = photoUri?.toString() ?: existing.imageUrl,
+                    tenantName = if (status.equals("Terisi", true)) (tenantName ?: existing.tenantName) else null,
+                    tenantPhone = if (status.equals("Terisi", true)) (tenantPhone ?: existing.tenantPhone) else null,
+                    roomCode = roomCode ?: existing.roomCode
                 )
                 _roomsList.value = current
                 updateRoomStats()
@@ -1040,11 +1256,109 @@ class OwnerViewModel @Inject constructor(
         }
     }
 
+    fun getRoomsForProperty(propertyId: String): List<OwnerRoomItem> {
+        val list = _roomsList.value.filter { it.propertyId == propertyId }
+        return if (list.isNotEmpty()) list else _roomsList.value.filter { it.propertyId == "kos-putra-mandiri" || it.propertyId.isBlank() }
+    }
+
+    fun generateRoomInviteCode(roomId: String): String {
+        val current = _roomsList.value.toMutableList()
+        val index = current.indexOfFirst { it.id == roomId }
+        if (index != -1) {
+            val existing = current[index]
+            val roomNumStr = existing.name.filter { it.isDigit() }.padStart(2, '0').ifBlank { "01" }
+            val randomPart = (1..4)
+                .map { "ABCDEFGHJKLMNPQRSTUVWXYZ23456789".random() }
+                .joinToString("")
+            val newCode = "KOS-$roomNumStr-$randomPart"
+            current[index] = existing.copy(roomCode = newCode)
+            _roomsList.value = current
+
+            viewModelScope.launch {
+                try {
+                    val params = buildJsonObject {
+                        put("p_room_id", roomId)
+                        put("p_invite_code", newCode)
+                    }
+                    supabaseClient.postgrest.rpc("rpc_generate_room_invite_code", params)
+                } catch (e: Exception) {
+                    Log.w(TAG, "Sync room invite code notice: ${e.message}")
+                }
+            }
+            return newCode
+        }
+        return ""
+    }
+
+    fun generateAllInviteCodesForProperty(propertyId: String) {
+        val current = _roomsList.value.toMutableList()
+        var updatedAny = false
+        for (i in current.indices) {
+            if ((current[i].propertyId == propertyId || propertyId.isBlank()) && current[i].roomCode.isBlank()) {
+                val roomNumStr = current[i].name.filter { it.isDigit() }.padStart(2, '0').ifBlank { "01" }
+                val randomPart = (1..4)
+                    .map { "ABCDEFGHJKLMNPQRSTUVWXYZ23456789".random() }
+                    .joinToString("")
+                current[i] = current[i].copy(roomCode = "KOS-$roomNumStr-$randomPart")
+                updatedAny = true
+            }
+        }
+        if (updatedAny) {
+            _roomsList.value = current
+        }
+    }
+
+    /**
+     * Memproses klaim kode undangan oleh penyewa kamar
+     */
+    fun claimInviteCode(
+        code: String,
+        tenantName: String,
+        tenantPhone: String = "",
+        onSuccess: (OwnerRoomItem) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        val trimmedCode = code.trim().uppercase()
+        val current = _roomsList.value.toMutableList()
+        val index = current.indexOfFirst { it.roomCode.equals(trimmedCode, ignoreCase = true) }
+        if (index != -1) {
+            val room = current[index]
+            val updatedRoom = room.copy(
+                status = "Terisi",
+                tenantName = tenantName,
+                tenantPhone = tenantPhone
+            )
+            current[index] = updatedRoom
+            _roomsList.value = current
+            updateRoomStats()
+
+            viewModelScope.launch {
+                try {
+                    val params = buildJsonObject {
+                        put("p_room_id", room.id)
+                        put("p_tenant_name", tenantName)
+                        put("p_tenant_phone", tenantPhone)
+                        put("p_status", "occupied")
+                    }
+                    supabaseClient.postgrest.rpc("rpc_claim_room_invite", params)
+                } catch (e: Exception) {
+                    Log.w(TAG, "Claim invite code notice: ${e.message}")
+                }
+            }
+
+            onSuccess(updatedRoom)
+        } else {
+            onError("Kode undangan tidak valid atau belum terdaftar.")
+        }
+    }
+
     private fun updateRoomStats() {
         val list = _roomsList.value
-        val available = list.count { it.status.equals("Tersedia", true) }
-        val occupied = list.count { it.status.equals("Terisi", true) }
-        val total = list.size
+        val featuredId = _featuredProperty.value.id
+        val featuredRooms = list.filter { it.propertyId == featuredId || it.propertyId.isBlank() }
+        val available = featuredRooms.count { it.status.equals("Tersedia", true) }
+        val occupied = featuredRooms.count { it.status.equals("Terisi", true) }
+        val total = featuredRooms.size
         _availableRooms.value = available
         _occupiedRooms.value = occupied
 
@@ -1062,7 +1376,15 @@ class OwnerViewModel @Inject constructor(
         )
 
         _ownerProperties.value = _ownerProperties.value.map { prop ->
-            if (prop.id == currentFeatured.id || prop.name.contains("Putra", ignoreCase = true)) {
+            val propRooms = list.filter { it.propertyId == prop.id }
+            if (propRooms.isNotEmpty()) {
+                val propAvailable = propRooms.count { it.status.equals("Tersedia", true) }
+                val propTotal = propRooms.size
+                prop.copy(
+                    availableRooms = propAvailable,
+                    totalRooms = propTotal
+                )
+            } else if (prop.id == currentFeatured.id || prop.name.contains("Putra", ignoreCase = true)) {
                 prop.copy(
                     propertyType = "putra",
                     availableRooms = available,
@@ -1107,7 +1429,44 @@ class OwnerViewModel @Inject constructor(
     }
 
     fun getChatConversation(chatId: String): ChatConversationItem? {
-        return _chatConversations.value.find { it.id == chatId }
+        val inList = _chatConversations.value.find { it.id == chatId }
+        if (inList != null) return inList
+        val contact = allTenantContacts.find { it.id == chatId } ?: return null
+        return ChatConversationItem(
+            id = contact.id,
+            name = contact.name,
+            roomTag = contact.roomTag,
+            isOfficial = contact.isOfficial,
+            lastMessage = "Mulai percakapan dengan ${contact.name}",
+            time = "Baru saja",
+            unreadCount = 0,
+            isOnline = true,
+            phoneNumber = contact.phoneNumber
+        )
+    }
+
+    fun startOrGetChat(contact: OwnerTenantContactItem): String {
+        val existing = _chatConversations.value.find { it.id == contact.id }
+        if (existing == null) {
+            val newConv = ChatConversationItem(
+                id = contact.id,
+                name = contact.name,
+                roomTag = contact.roomTag,
+                isOfficial = contact.isOfficial,
+                lastMessage = "Mulai percakapan dengan ${contact.name}",
+                time = "Baru saja",
+                unreadCount = 0,
+                isOnline = true,
+                phoneNumber = contact.phoneNumber
+            )
+            _chatConversations.value = listOf(newConv) + _chatConversations.value
+            if (!_chatMessagesMap.value.containsKey(contact.id)) {
+                val currentMap = _chatMessagesMap.value.toMutableMap()
+                currentMap[contact.id] = emptyList()
+                _chatMessagesMap.value = currentMap
+            }
+        }
+        return contact.id
     }
 
     fun getMessagesForChat(chatId: String): List<MessageBubbleItem> {

@@ -1,5 +1,7 @@
 package com.kosin.app.presentation.owner
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -31,11 +33,13 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -62,6 +66,20 @@ fun OwnerOnboardingScreen(
 ) {
     val context = LocalContext.current
     val scrollState = rememberScrollState()
+
+    // Memuat aset gambar ilustrasi registrasi pemilik kos (Image #1) secara instan & tanpa jeda
+    val illustrationBitmap = remember {
+        try {
+            context.assets.open("iconregistrasi.webp").use { stream ->
+                val options = BitmapFactory.Options().apply {
+                    inPreferredConfig = Bitmap.Config.ARGB_8888
+                }
+                BitmapFactory.decodeStream(stream, null, options)?.asImageBitmap()
+            }
+        } catch (e: Exception) {
+            null
+        }
+    }
 
     Column(
         modifier = modifier
@@ -102,24 +120,35 @@ fun OwnerOnboardingScreen(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        // 2. Ilustrasi Registrasi Ulang (iconregistrasiulang.webp)
+        // 2. Ilustrasi Registrasi Ulang (Gambar Rumah & ID Card - iconregistrasi.webp)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(230.dp),
             contentAlignment = Alignment.Center
         ) {
-            AsyncImage(
-                model = ImageRequest.Builder(context)
-                    .data("file:///android_asset/iconregistrasiulang.webp")
-                    .crossfade(true)
-                    .build(),
-                contentDescription = "Ilustrasi Registrasi Ulang Pemilik Kos",
-                contentScale = ContentScale.Fit,
-                modifier = Modifier
-                    .fillMaxWidth(0.9f)
-                    .height(220.dp)
-            )
+            if (illustrationBitmap != null) {
+                Image(
+                    bitmap = illustrationBitmap,
+                    contentDescription = "Ilustrasi Registrasi Ulang Pemilik Kos",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .fillMaxWidth(0.9f)
+                        .height(220.dp)
+                )
+            } else {
+                AsyncImage(
+                    model = ImageRequest.Builder(context)
+                        .data("file:///android_asset/iconregistrasi.webp")
+                        .crossfade(true)
+                        .build(),
+                    contentDescription = "Ilustrasi Registrasi Ulang Pemilik Kos",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .fillMaxWidth(0.9f)
+                        .height(220.dp)
+                )
+            }
         }
 
         Spacer(modifier = Modifier.height(24.dp))

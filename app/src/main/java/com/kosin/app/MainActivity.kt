@@ -33,7 +33,9 @@ import com.kosin.app.presentation.owner.OwnerAddRoomScreen
 import com.kosin.app.presentation.owner.OwnerChatDetailScreen
 import com.kosin.app.presentation.owner.OwnerChatListScreen
 import com.kosin.app.presentation.owner.OwnerDashboardScreen
+import com.kosin.app.presentation.owner.OwnerEditPropertyScreen
 import com.kosin.app.presentation.owner.OwnerEditRoomScreen
+import com.kosin.app.presentation.owner.OwnerInviteCodeScreen
 import com.kosin.app.presentation.owner.OwnerInvoicesScreen
 import com.kosin.app.presentation.owner.OwnerOnboardingScreen
 import com.kosin.app.presentation.owner.OwnerProfileScreen
@@ -389,6 +391,9 @@ fun MainApp() {
                     },
                     onNavigateToRooms = { kosId ->
                         navController.navigate(Screen.OwnerRooms.route)
+                    },
+                    onNavigateToEditProperty = { propertyId ->
+                        navController.navigate(Screen.OwnerEditProperty.createRoute(propertyId))
                     }
                 )
             }
@@ -404,6 +409,25 @@ fun MainApp() {
                 )
             }
 
+            // 17b. Edit Properti Kos
+            composable(
+                route = Screen.OwnerEditProperty.route,
+                arguments = listOf(navArgument("propertyId") { type = NavType.StringType })
+            ) { backStackEntry ->
+                val propertyId = backStackEntry.arguments?.getString("propertyId") ?: ""
+                OwnerEditPropertyScreen(
+                    propertyId = propertyId,
+                    viewModel = ownerViewModel,
+                    onNavigateBack = { navController.popBackStack() },
+                    onSaveSuccess = {
+                        navController.popBackStack()
+                    },
+                    onDeleteSuccess = {
+                        navController.popBackStack()
+                    }
+                )
+            }
+
             // 18. Kelola Kamar (Figma Image #15)
             composable(Screen.OwnerRooms.route) {
                 OwnerRoomsScreen(
@@ -414,7 +438,18 @@ fun MainApp() {
                     },
                     onNavigateToEditRoom = { roomId ->
                         navController.navigate(Screen.OwnerEditRoom.createRoute(roomId))
+                    },
+                    onNavigateToInviteCodes = {
+                        navController.navigate(Screen.OwnerInviteCodes.route)
                     }
+                )
+            }
+
+            // 18b. Kode Undangan Penghuni (Figma Image #3 & Image #4)
+            composable(Screen.OwnerInviteCodes.route) {
+                OwnerInviteCodeScreen(
+                    viewModel = ownerViewModel,
+                    onNavigateBack = { navController.popBackStack() }
                 )
             }
 

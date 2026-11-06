@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -34,6 +35,7 @@ import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Payments
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -43,8 +45,10 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -63,6 +67,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
@@ -77,6 +82,9 @@ private val BorderCard = Color(0xFFEDE8FF)
 
 /**
  * Layar Tambah Kamar Baru (Figma Image #16)
+ * - Pilihan properti kos di bagian atas (dropdown aktif jika > 1 kos, off jika hanya 1 kos).
+ * - Kolom input bersih tanpa isian bawaan (placeholder kosong agar diisi sendiri oleh pengguna).
+ * - Fitur status dinamis: jika status "Terisi", otomatis muncul input Nama & No. HP Penghuni.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -87,11 +95,26 @@ fun OwnerAddRoomScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val properties by viewModel.ownerProperties.collectAsState()
+    val featuredProperty by viewModel.featuredProperty.collectAsState()
 
-    var selectedKosName by remember { mutableStateOf("Kos Putra Mandiri") }
-    var roomName by remember { mutableStateOf("Kamar 13") }
-    var priceText by remember { mutableStateOf("750000") }
+    val hasMultipleProperties = properties.size > 1
+
+    var selectedPropertyId by remember(properties) {
+        mutableStateOf(properties.firstOrNull()?.id ?: featuredProperty.id)
+    }
+    var showPropertyDropdown by remember { mutableStateOf(false) }
+
+    val currentSelectedProperty = properties.find { it.id == selectedPropertyId }
+        ?: properties.firstOrNull()
+        ?: featuredProperty
+
+    // Kolom input bersih tanpa isian bawaan (default kosong agar pengguna mengisi sendiri)
+    var roomName by remember { mutableStateOf("") }
+    var priceText by remember { mutableStateOf("") }
     var selectedStatus by remember { mutableStateOf("Tersedia") }
+    var tenantNameText by remember { mutableStateOf("") }
+    var tenantPhoneText by remember { mutableStateOf("") }
     var showStatusDropdown by remember { mutableStateOf(false) }
     var selectedPhotoUri by remember { mutableStateOf<Uri?>(null) }
 
@@ -103,11 +126,23 @@ fun OwnerAddRoomScreen(
         }
     }
 
-    val selectedFacilities = remember {
-        mutableStateListOf("Wi-Fi", "Kamar Mandi Dalam", "AC")
+    val allAvailableFacilities = remember {
+        listOf(
+            "Wi-Fi",
+            "Kamar Mandi Dalam",
+            "AC",
+            "Lemari",
+            "Kasur",
+            "Meja Belajar",
+            "Dapur Bersama",
+            "Jendela Luar",
+            "Water Heater"
+        )
     }
 
-    val availableExtraFacilities = listOf("Lemari", "Kasur", "Meja Belajar", "Dapur Bersama", "Jendela Luar")
+    val selectedFacilities = remember {
+        mutableStateListOf<String>()
+    }
 
     val scrollState = rememberScrollState()
 
@@ -155,25 +190,27 @@ fun OwnerAddRoomScreen(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        // 2. Formulir Tambah Kamar (Figma Image #16)
+        // 2. Formulir Tambah Kamar
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 24.dp)
         ) {
-            // Field 1: Pilih Properti
-            Text(
-                text = "Pilih Properti",
-                fontFamily = PlusJakartaSansFamily,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = TextDark
-            )
+            // Field 1: Pilih Properti (Aktif Dropdown jika > 1 kos, Off jika hanya 1 kos)
+            FormLabel(label = "Pilih Properti Kos")
             Spacer(modifier = Modifier.height(6.dp))
+
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
+                    .then(
+                        if (hasMultipleProperties) {
+                            Modifier.clickable { showPropertyDropdown = true }
+                        } else {
+                            Modifier
+                        }
+                    )
                     .border(1.dp, Color(0xFFE4DCFF), RoundedCornerShape(16.dp)),
                 shape = RoundedCornerShape(16.dp),
                 colors = CardDefaults.cardColors(containerColor = Color.White)
@@ -186,15 +223,15 @@ fun OwnerAddRoomScreen(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(44.dp)
+                            .size(46.dp)
                             .clip(RoundedCornerShape(10.dp))
                     ) {
                         AsyncImage(
                             model = ImageRequest.Builder(context)
-                                .data("file:///android_asset/kos_putra_madiun_jaya.png")
+                                .data(currentSelectedProperty.imageUrl)
                                 .crossfade(true)
                                 .build(),
-                            contentDescription = selectedKosName,
+                            contentDescription = currentSelectedProperty.name,
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize()
                         )
@@ -202,34 +239,79 @@ fun OwnerAddRoomScreen(
 
                     Spacer(modifier = Modifier.width(12.dp))
 
-                    Text(
-                        text = selectedKosName,
-                        fontFamily = PlusJakartaSansFamily,
-                        fontSize = 14.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = TextDark,
-                        modifier = Modifier.weight(1f)
-                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = currentSelectedProperty.name,
+                            fontFamily = PlusJakartaSansFamily,
+                            fontSize = 14.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = TextDark,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = if (hasMultipleProperties) {
+                                "Ketuk untuk memilih properti (${properties.size} properti)"
+                            } else {
+                                currentSelectedProperty.address
+                            },
+                            fontFamily = PlusJakartaSansFamily,
+                            fontSize = 11.5.sp,
+                            color = if (hasMultipleProperties) PrimaryPurple else TextMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
 
-                    Icon(
-                        imageVector = Icons.Default.KeyboardArrowDown,
-                        contentDescription = null,
-                        tint = TextDark,
-                        modifier = Modifier.size(22.dp)
-                    )
+                    if (hasMultipleProperties) {
+                        Box {
+                            Icon(
+                                imageVector = Icons.Default.KeyboardArrowDown,
+                                contentDescription = "Pilih Properti",
+                                tint = TextDark,
+                                modifier = Modifier.size(24.dp)
+                            )
+
+                            DropdownMenu(
+                                expanded = showPropertyDropdown,
+                                onDismissRequest = { showPropertyDropdown = false }
+                            ) {
+                                properties.forEach { prop ->
+                                    val isSelected = prop.id == currentSelectedProperty.id
+                                    DropdownMenuItem(
+                                        text = {
+                                            Column {
+                                                Text(
+                                                    text = prop.name,
+                                                    fontFamily = PlusJakartaSansFamily,
+                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                                    color = if (isSelected) PrimaryPurple else TextDark
+                                                )
+                                                Text(
+                                                    text = "${prop.totalRooms} Kamar • ${prop.address}",
+                                                    fontFamily = PlusJakartaSansFamily,
+                                                    fontSize = 11.sp,
+                                                    color = TextMuted
+                                                )
+                                            }
+                                        },
+                                        onClick = {
+                                            selectedPropertyId = prop.id
+                                            showPropertyDropdown = false
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
 
             Spacer(modifier = Modifier.height(18.dp))
 
-            // Field 2: Nama / Nomor Kamar
-            Text(
-                text = "Nama / Nomor Kamar",
-                fontFamily = PlusJakartaSansFamily,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = TextDark
-            )
+            // Field 2: Nama / Nomor Kamar (Bersih tanpa isian awal)
+            FormLabel(label = "Nama / Nomor Kamar")
             Spacer(modifier = Modifier.height(6.dp))
             OutlinedTextField(
                 value = roomName,
@@ -246,19 +328,13 @@ fun OwnerAddRoomScreen(
                         modifier = Modifier.size(20.dp)
                     )
                 },
-                placeholder = { Text("Contoh: Kamar 13", color = TextMuted) }
+                placeholder = { Text("Contoh: Kamar 01", color = TextMuted) }
             )
 
             Spacer(modifier = Modifier.height(18.dp))
 
-            // Field 3: Harga Sewa
-            Text(
-                text = "Harga",
-                fontFamily = PlusJakartaSansFamily,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = TextDark
-            )
+            // Field 3: Harga Sewa Kamar (Bersih tanpa isian awal)
+            FormLabel(label = "Harga Sewa Bulanan")
             Spacer(modifier = Modifier.height(6.dp))
             OutlinedTextField(
                 value = priceText,
@@ -290,121 +366,18 @@ fun OwnerAddRoomScreen(
                         text = "/ bulan",
                         fontFamily = PlusJakartaSansFamily,
                         fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
                         color = TextMuted,
                         modifier = Modifier.padding(end = 12.dp)
                     )
                 },
-                prefix = {
-                    Text("Rp. ", fontFamily = PlusJakartaSansFamily, fontWeight = FontWeight.Bold, color = TextDark)
-                }
+                placeholder = { Text("Contoh: 750000", color = TextMuted) }
             )
 
             Spacer(modifier = Modifier.height(18.dp))
 
-            // Field 4: Fasilitas Kamar
-            Text(
-                text = "Fasilitas",
-                fontFamily = PlusJakartaSansFamily,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = TextDark
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                selectedFacilities.forEach { facility ->
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(SoftPurpleBg)
-                            .clickable {
-                                selectedFacilities.remove(facility)
-                            }
-                            .padding(horizontal = 12.dp, vertical = 7.dp)
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(
-                                modifier = Modifier
-                                    .size(16.dp)
-                                    .clip(CircleShape)
-                                    .background(Color(0xFF10B981)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Check,
-                                    contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(11.dp)
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = facility,
-                                fontFamily = PlusJakartaSansFamily,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFF2C225B)
-                            )
-                        }
-                    }
-                }
-
-                // Tombol "+ Tambahkan Fasilitas"
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(Color(0xFFF9F7FF))
-                        .border(1.dp, Color(0xFFE4DCFF), RoundedCornerShape(20.dp))
-                        .clickable {
-                            val next = availableExtraFacilities.firstOrNull { it !in selectedFacilities }
-                            if (next != null) {
-                                selectedFacilities.add(next)
-                            } else {
-                                Toast.makeText(context, "Semua fasilitas telah ditambahkan", Toast.LENGTH_SHORT).show()
-                            }
-                        }
-                        .padding(horizontal = 12.dp, vertical = 7.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .size(16.dp)
-                                .clip(CircleShape)
-                                .background(PrimaryPurple),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Add,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(11.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = "Tambahkan Fasilitas",
-                            fontFamily = PlusJakartaSansFamily,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Color(0xFF2C225B)
-                        )
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(18.dp))
-
-            // Field 5: Status Kamar Dropdown
-            Text(
-                text = "Status Kamar",
-                fontFamily = PlusJakartaSansFamily,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = TextDark
-            )
+            // Field 4: Status Kamar Dropdown
+            FormLabel(label = "Status Kamar")
             Spacer(modifier = Modifier.height(6.dp))
 
             val statusColor = when (selectedStatus.lowercase()) {
@@ -469,17 +442,105 @@ fun OwnerAddRoomScreen(
                 }
             }
 
+            // Field Tambahan Dinamis: Hanya Muncul Jika Status Kamar "Terisi"
+            if (selectedStatus.equals("Terisi", ignoreCase = true)) {
+                Spacer(modifier = Modifier.height(16.dp))
+
+                FormLabel(label = "Nama Penghuni Kamar")
+                Spacer(modifier = Modifier.height(6.dp))
+                OutlinedTextField(
+                    value = tenantNameText,
+                    onValueChange = { tenantNameText = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = defaultFieldColors(),
+                    singleLine = true,
+                    placeholder = { Text("Contoh: Naufal Rizqi", color = TextMuted) },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Default.Person,
+                            contentDescription = null,
+                            tint = Color(0xFFF97316),
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                )
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                FormLabel(label = "Nomor WhatsApp / HP Penghuni")
+                Spacer(modifier = Modifier.height(6.dp))
+                OutlinedTextField(
+                    value = tenantPhoneText,
+                    onValueChange = { tenantPhoneText = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = defaultFieldColors(),
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                    placeholder = { Text("Contoh: 082133064172", color = TextMuted) }
+                )
+            }
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            // Field 5: Fasilitas Kamar
+            FormLabel(label = "Fasilitas Kamar")
+            Spacer(modifier = Modifier.height(8.dp))
+
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                allAvailableFacilities.forEach { facility ->
+                    val isChecked = selectedFacilities.contains(facility)
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(if (isChecked) PrimaryPurple else Color(0xFFF9F7FF))
+                            .border(
+                                width = 1.dp,
+                                color = if (isChecked) PrimaryPurple else Color(0xFFE4DCFF),
+                                shape = RoundedCornerShape(20.dp)
+                            )
+                            .clickable {
+                                if (isChecked) {
+                                    selectedFacilities.remove(facility)
+                                } else {
+                                    selectedFacilities.add(facility)
+                                }
+                            }
+                            .padding(horizontal = 14.dp, vertical = 8.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (isChecked) {
+                                Icon(
+                                    imageVector = Icons.Default.Check,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Spacer(modifier = Modifier.width(5.dp))
+                            }
+                            Text(
+                                text = facility,
+                                fontFamily = PlusJakartaSansFamily,
+                                fontSize = 12.sp,
+                                fontWeight = if (isChecked) FontWeight.Bold else FontWeight.Medium,
+                                color = if (isChecked) Color.White else Color(0xFF2C225B)
+                            )
+                        }
+                    }
+                }
+            }
+
             Spacer(modifier = Modifier.height(20.dp))
 
             // Field 6: Foto Kamar (Dashed Upload Box)
-            Text(
-                text = "Foto Kamar",
-                fontFamily = PlusJakartaSansFamily,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = TextDark
-            )
+            FormLabel(label = "Foto Kamar")
             Spacer(modifier = Modifier.height(8.dp))
+
             val dashedBorderColor = Color(0xFFC7B9FF)
             Box(
                 modifier = Modifier
@@ -537,7 +598,7 @@ fun OwnerAddRoomScreen(
                         Spacer(modifier = Modifier.height(10.dp))
 
                         Text(
-                            text = "Unggah Foto",
+                            text = "Unggah Foto Kamar",
                             fontFamily = PlusJakartaSansFamily,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
@@ -558,40 +619,48 @@ fun OwnerAddRoomScreen(
 
             Spacer(modifier = Modifier.height(36.dp))
 
-            // Tombol "Simpan Kamar" (Figma Image #16)
+            // Tombol "Simpan Kamar"
             Button(
                 onClick = {
                     val cleanName = roomName.trim()
                     if (cleanName.isBlank()) {
-                        Toast.makeText(context, "Nama / nomor kamar tidak boleh kosong.", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, "Nama / nomor kamar wajib diisi.", Toast.LENGTH_SHORT).show()
                         return@Button
                     }
+                    if (cleanName.length < 2) {
+                        Toast.makeText(context, "Nama / nomor kamar minimal 2 karakter.", Toast.LENGTH_SHORT).show()
+                        return@Button
+                    }
+
                     val price = priceText.toIntOrNull() ?: 0
                     if (price <= 0) {
-                        Toast.makeText(context, "Harga sewa kamar harus lebih dari Rp 0.", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, "Harga sewa kamar harus diisi.", Toast.LENGTH_SHORT).show()
                         return@Button
                     }
                     if (price < 100000) {
                         Toast.makeText(context, "Harga sewa kamar minimal Rp 100.000.", Toast.LENGTH_SHORT).show()
                         return@Button
                     }
+
                     if (selectedFacilities.isEmpty()) {
                         Toast.makeText(context, "Pilih minimal 1 fasilitas kamar.", Toast.LENGTH_SHORT).show()
                         return@Button
                     }
-                    if (selectedPhotoUri == null) {
-                        Toast.makeText(context, "Harap pilih atau unggah foto kamar.", Toast.LENGTH_SHORT).show()
-                        return@Button
-                    }
+
+                    val finalTenantName = if (selectedStatus.equals("Terisi", ignoreCase = true)) tenantNameText.trim().ifBlank { null } else null
+                    val finalTenantPhone = if (selectedStatus.equals("Terisi", ignoreCase = true)) tenantPhoneText.trim().ifBlank { null } else null
 
                     viewModel.addNewRoom(
+                        propertyId = currentSelectedProperty.id,
                         name = cleanName,
                         priceIdr = price,
                         status = selectedStatus,
                         facilities = selectedFacilities.toList(),
                         photoUri = selectedPhotoUri,
+                        tenantName = finalTenantName,
+                        tenantPhone = finalTenantPhone,
                         onSuccess = {
-                            Toast.makeText(context, "$cleanName berhasil disimpan!", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, "$cleanName berhasil ditambahkan ke ${currentSelectedProperty.name}!", Toast.LENGTH_SHORT).show()
                             onSaveSuccess()
                         }
                     )
@@ -599,15 +668,15 @@ fun OwnerAddRoomScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp)
-                    .shadow(elevation = 5.dp, shape = RoundedCornerShape(28.dp), spotColor = PrimaryPurple.copy(alpha = 0.4f)),
-                shape = RoundedCornerShape(28.dp),
+                    .shadow(elevation = 5.dp, shape = RoundedCornerShape(26.dp), spotColor = PrimaryPurple.copy(alpha = 0.4f)),
+                shape = RoundedCornerShape(26.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = PrimaryPurple)
             ) {
                 Text(
                     text = "Simpan Kamar",
                     fontFamily = PlusJakartaSansFamily,
                     fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Bold,
                     color = Color.White
                 )
             }
@@ -616,3 +685,4 @@ fun OwnerAddRoomScreen(
         }
     }
 }
+

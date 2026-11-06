@@ -110,7 +110,7 @@ class AuthRepository @Inject constructor(
                     phone = "0812-9876-5432",
                     isOwner = isDemoOwner,
                     currentKosName = "Kos Putra Mandiri",
-                    currentRoomName = "Kamar A2"
+                    currentRoomName = "Kamar 02"
                 )
                 sessionManager.saveSession(demoProfile)
                 sessionManager.resetDeviceLoginAttempts()
@@ -290,7 +290,7 @@ class AuthRepository @Inject constructor(
             phone = trimmedPhone,
             isOwner = isOwnerRole,
             currentKosName = "Kos Putra Mandiri",
-            currentRoomName = "Kamar A2"
+            currentRoomName = "Kamar 02"
         )
 
         // Simpan riwayat registrasi akun secara lokal agar jika pengguna log out,

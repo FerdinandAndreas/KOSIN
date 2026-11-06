@@ -106,14 +106,16 @@ fun OwnerChatDetailScreen(
     val chatMap by viewModel.chatMessagesMap.collectAsState()
     val conversations by viewModel.chatConversations.collectAsState()
 
-    val currentChat = conversations.find { it.id == chatId } ?: ChatConversationItem(
-        id = chatId,
-        name = "Iqbal",
-        roomTag = "Kamar A3",
-        lastMessage = "",
-        time = "14:27",
-        phoneNumber = "085732110099"
-    )
+    val currentChat = remember(chatId, conversations) {
+        viewModel.getChatConversation(chatId) ?: ChatConversationItem(
+            id = chatId,
+            name = "Iqbal",
+            roomTag = "Kamar 03",
+            lastMessage = "",
+            time = "14:27",
+            phoneNumber = "085732110099"
+        )
+    }
 
     val messages = chatMap[chatId] ?: emptyList()
     val listState = rememberLazyListState()

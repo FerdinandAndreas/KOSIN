@@ -158,7 +158,11 @@ fun OwnerDashboardScreen(
                     inv.tenantName.contains("Naufal", ignoreCase = true) -> "naufal"
                     inv.tenantName.contains("Seto", ignoreCase = true) -> "seto"
                     inv.tenantName.contains("Iqbal", ignoreCase = true) -> "iqbal"
-                    else -> null
+                    inv.tenantName.contains("Ahmad", ignoreCase = true) -> "ahmad"
+                    inv.tenantName.contains("Dedi", ignoreCase = true) -> "dedi"
+                    inv.tenantName.contains("Bagas", ignoreCase = true) -> "bagas"
+                    inv.tenantName.contains("Cahyo", ignoreCase = true) -> "cahyo"
+                    else -> "iqbal"
                 }
             )
         }.toMutableList()
