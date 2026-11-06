@@ -102,12 +102,13 @@ class AuthRepository @Inject constructor(
 
             // 2. Sediakan fallback akun pengujian jika dalam mode testing / offline
             if (trimmedEmail.contains("demo", ignoreCase = true) || trimmedEmail.contains("kuswanto", ignoreCase = true) || trimmedEmail.contains("naufal", ignoreCase = true)) {
+                val isDemoOwner = trimmedEmail.contains("owner", ignoreCase = true)
                 val demoProfile = UserProfile(
                     id = "demo-user-123",
                     fullName = if (trimmedEmail.contains("kuswanto", ignoreCase = true)) "Kuswanto Hadi" else "Naufal Rizqi",
                     email = trimmedEmail,
                     phone = "0812-9876-5432",
-                    isOwner = true,
+                    isOwner = isDemoOwner,
                     currentKosName = "Kos Putra Mandiri",
                     currentRoomName = "Kamar A2"
                 )
@@ -325,7 +326,7 @@ class AuthRepository @Inject constructor(
                         filter { eq("user_id", userId) }
                     }
                     .decodeList<OwnerProfileRow>()
-                ownerRows.any { it.isActive }
+                ownerRows.any { it.isActive } && sessionManager.getIsOwner()
             } catch (e: Exception) {
                 false
             }

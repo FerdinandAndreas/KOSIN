@@ -97,7 +97,7 @@ fun MainApp() {
                                     val isOwner = ownerViewModel.isOwner()
                                     if (isOwner) {
                                         navController.navigate(Screen.OwnerDashboard.route) {
-                                            popUpTo(Screen.Onboarding.route) { inclusive = true }
+                                            popUpTo(0) { inclusive = true }
                                             launchSingleTop = true
                                         }
                                     } else {
@@ -201,6 +201,7 @@ fun MainApp() {
                         ownerViewModel.switchToOwnerMode(
                             onAlreadyOwner = {
                                 navController.navigate(Screen.OwnerDashboard.route) {
+                                    popUpTo(0) { inclusive = true }
                                     launchSingleTop = true
                                 }
                             },
@@ -294,9 +295,10 @@ fun MainApp() {
                     onNavigateBack = { navController.popBackStack() },
                     onRegistrationSuccess = {
                         navController.navigate(Screen.OwnerDashboard.route) {
-                            popUpTo(Screen.OwnerOnboarding.route) {
+                            popUpTo(0) {
                                 inclusive = true
                             }
+                            launchSingleTop = true
                         }
                     }
                 )

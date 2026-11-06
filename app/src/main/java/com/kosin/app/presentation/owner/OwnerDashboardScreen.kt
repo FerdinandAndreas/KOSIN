@@ -1,6 +1,10 @@
 package com.kosin.app.presentation.owner
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -119,6 +123,10 @@ fun OwnerDashboardScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val activity = remember(context) { context.findActivity() }
+    BackHandler {
+        activity?.finish()
+    }
     val registrationData by viewModel.registrationData.collectAsState()
     val currentProfile by viewModel.currentProfile.collectAsState()
 
@@ -442,7 +450,7 @@ fun OwnerDashboardScreen(
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxHeight(),
-                            title = "Total Properti",
+                            title = "Kamar Tersedia",
                             count = availableRooms.toString(),
                             subtitle = "Siap dihuni",
                             assetName = "iconsiaphuni.png"
@@ -593,7 +601,13 @@ fun OwnerDashboardScreen(
                                     modifier = Modifier.fillMaxSize()
                                 )
 
-                                // Chip Tipe (Putra / Putri / Campur)
+                                // Chip Tipe (Kos Putra / Kos Putri / Kos Campur)
+                                val badgeText = when {
+                                    featuredKos.propertyType.equals("putra", ignoreCase = true) || featuredKos.name.contains("Putra", ignoreCase = true) -> "Kos Putra"
+                                    featuredKos.propertyType.equals("putri", ignoreCase = true) || featuredKos.name.contains("Putri", ignoreCase = true) -> "Kos Putri"
+                                    featuredKos.propertyType.equals("campur", ignoreCase = true) -> "Kos Campur"
+                                    else -> "Kos ${featuredKos.propertyType.replaceFirstChar { it.uppercase() }}"
+                                }
                                 Box(
                                     modifier = Modifier
                                         .align(Alignment.TopStart)
@@ -603,7 +617,7 @@ fun OwnerDashboardScreen(
                                         .padding(horizontal = 7.dp, vertical = 2.dp)
                                 ) {
                                     Text(
-                                        text = featuredKos.propertyType.replaceFirstChar { it.uppercase() },
+                                        text = badgeText,
                                         fontFamily = PlusJakartaSansFamily,
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.Bold,
@@ -651,7 +665,7 @@ fun OwnerDashboardScreen(
                                     }
                                 }
 
-                                // Baris 3 Stat Kamar (Total | Tersedia | Terisi)
+                                // Baris 3 Stat Kamar (Total | Tersedia | Terisi) Sesuai Daftar Kamar Riil
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically,
@@ -661,7 +675,7 @@ fun OwnerDashboardScreen(
                                     VerticalDivider(modifier = Modifier.height(20.dp), color = Color(0xFFE4DCFF))
                                     RoomStatItem(value = featuredKos.availableRooms.toString(), label = "Tersedia")
                                     VerticalDivider(modifier = Modifier.height(20.dp), color = Color(0xFFE4DCFF))
-                                    RoomStatItem(value = (featuredKos.totalRooms - featuredKos.availableRooms).coerceAtLeast(0).toString(), label = "Terisi")
+                                    RoomStatItem(value = occupiedRooms.toString(), label = "Terisi")
                                 }
                             }
                         }
@@ -1202,6 +1216,12 @@ private fun PropertySearchResultCard(
                     modifier = Modifier.fillMaxSize()
                 )
 
+                val searchPropBadgeText = when {
+                    property.propertyType.equals("putra", ignoreCase = true) || property.name.contains("Putra", ignoreCase = true) -> "Kos Putra"
+                    property.propertyType.equals("putri", ignoreCase = true) || property.name.contains("Putri", ignoreCase = true) -> "Kos Putri"
+                    property.propertyType.equals("campur", ignoreCase = true) -> "Kos Campur"
+                    else -> "Kos ${property.propertyType.replaceFirstChar { it.uppercase() }}"
+                }
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopStart)
@@ -1211,7 +1231,7 @@ private fun PropertySearchResultCard(
                         .padding(horizontal = 5.dp, vertical = 1.dp)
                 ) {
                     Text(
-                        text = property.propertyType.replaceFirstChar { it.uppercase() },
+                        text = searchPropBadgeText,
                         fontFamily = PlusJakartaSansFamily,
                         fontSize = 9.sp,
                         fontWeight = FontWeight.Bold,
@@ -1276,6 +1296,12 @@ private fun PropertySearchResultCard(
             }
         }
     }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }
 
 @Composable

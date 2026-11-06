@@ -348,7 +348,13 @@ private fun OwnerPropertyCardItem(
                         modifier = Modifier.fillMaxSize()
                     )
 
-                    // Badge Chip
+                    // Badge Chip (Kos Putra / Kos Putri / Kos Campur)
+                    val propBadgeText = when {
+                        kos.propertyType.equals("putra", ignoreCase = true) || kos.name.contains("Putra", ignoreCase = true) -> "Kos Putra"
+                        kos.propertyType.equals("putri", ignoreCase = true) || kos.name.contains("Putri", ignoreCase = true) -> "Kos Putri"
+                        kos.propertyType.equals("campur", ignoreCase = true) -> "Kos Campur"
+                        else -> "Kos ${kos.propertyType.replaceFirstChar { it.uppercase() }}"
+                    }
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopStart)
@@ -358,7 +364,7 @@ private fun OwnerPropertyCardItem(
                             .padding(horizontal = 7.dp, vertical = 2.dp)
                     ) {
                         Text(
-                            text = kos.propertyType.replaceFirstChar { it.uppercase() },
+                            text = propBadgeText,
                             fontFamily = PlusJakartaSansFamily,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,

@@ -122,10 +122,10 @@ class OwnerViewModel @Inject constructor(
     private val _totalProperties = MutableStateFlow(2)
     val totalProperties: StateFlow<Int> = _totalProperties.asStateFlow()
 
-    private val _availableRooms = MutableStateFlow(8)
+    private val _availableRooms = MutableStateFlow(3)
     val availableRooms: StateFlow<Int> = _availableRooms.asStateFlow()
 
-    private val _occupiedRooms = MutableStateFlow(12)
+    private val _occupiedRooms = MutableStateFlow(8)
     val occupiedRooms: StateFlow<Int> = _occupiedRooms.asStateFlow()
 
     private val _overdueInvoices = MutableStateFlow(5)
@@ -143,8 +143,8 @@ class OwnerViewModel @Inject constructor(
             priceIdr = 650000,
             imageUrl = "file:///android_asset/kos_putra_madiun_jaya.png",
             rating = 4.8f,
-            availableRooms = 4,
-            totalRooms = 10,
+            availableRooms = 3,
+            totalRooms = 12,
             facilities = listOf("Wi-Fi", "Parkir", "AC", "Kamar Mandi Dalam")
         )
     )
@@ -164,8 +164,8 @@ class OwnerViewModel @Inject constructor(
                 priceIdr = 650000,
                 imageUrl = "file:///android_asset/kos_putra_madiun_jaya.png",
                 rating = 4.8f,
-                availableRooms = 4,
-                totalRooms = 10,
+                availableRooms = 3,
+                totalRooms = 12,
                 facilities = listOf("Wi-Fi", "Parkir", "AC", "Kamar Mandi Dalam")
             ),
             KosUiModel(
@@ -462,11 +462,21 @@ class OwnerViewModel @Inject constructor(
     val lastAppMode = sessionManager.lastAppMode
 
     init {
-        // Pulihkan data formulir pemilik kos dari penyimpanan lokal persisten dan muat properti dari Supabase
+        // Pulihkan data formulir pemilik kos dari penyimpanan lokal persisten dan muat properti dari Supabase jika berstatus pemilik
         viewModelScope.launch {
+            val isOwner = sessionManager.getIsOwner()
             val savedOwnerData = sessionManager.getOwnerRegistration()
-            if (savedOwnerData != null) {
-                _registrationData.value = savedOwnerData
+            if (isOwner && savedOwnerData != null) {
+                val fixedType = when {
+                    savedOwnerData.kosName.contains("Putra", ignoreCase = true) -> "Putra"
+                    savedOwnerData.kosName.contains("Putri", ignoreCase = true) -> "Putri"
+                    savedOwnerData.propertyType.equals("campur", ignoreCase = true) -> "Putra"
+                    else -> savedOwnerData.propertyType
+                }
+                _registrationData.value = savedOwnerData.copy(
+                    propertyType = fixedType,
+                    totalRooms = _roomsList.value.size
+                )
             }
 
             val profile = sessionManager.userSession.firstOrNull()
@@ -478,40 +488,74 @@ class OwnerViewModel @Inject constructor(
                     whatsapp = if (profile.phone.isNotBlank()) profile.phone else _registrationData.value.whatsapp
                 )
 
-                try {
-                    val remoteProps = propertyRepository.getOwnerProperties(profile.id)
-                    if (remoteProps.isNotEmpty()) {
-                        _ownerProperties.value = remoteProps
-                        _totalProperties.value = remoteProps.size
-                        _featuredProperty.value = remoteProps.first()
-                    } else if (savedOwnerData != null && savedOwnerData.kosName.isNotBlank()) {
-                        val localKos = KosUiModel(
-                            id = "kos-${savedOwnerData.kosName.lowercase().replace(" ", "-")}",
-                            name = savedOwnerData.kosName,
-                            propertyType = savedOwnerData.propertyType.lowercase(),
-                            district = "Taman",
-                            address = savedOwnerData.kosAddress,
-                            latitude = savedOwnerData.latitude,
-                            longitude = savedOwnerData.longitude,
-                            priceIdr = 650000,
-                            imageUrl = "file:///android_asset/kos_putra_madiun_jaya.png",
-                            rating = 4.9f,
-                            availableRooms = (savedOwnerData.totalRooms - 4).coerceAtLeast(1),
-                            totalRooms = savedOwnerData.totalRooms,
-                            facilities = savedOwnerData.facilities
-                        )
-                        _featuredProperty.value = localKos
-                        _ownerProperties.value = listOf(localKos)
-                        _totalProperties.value = 1
+                if (isOwner) {
+                    try {
+                        val remoteProps = propertyRepository.getOwnerProperties(profile.id)
+                        if (remoteProps.isNotEmpty()) {
+                            val fixedProps = remoteProps.map { prop ->
+                                if (prop.name.contains("Putra", ignoreCase = true)) {
+                                    prop.copy(
+                                        propertyType = "putra",
+                                        availableRooms = _roomsList.value.count { it.status.equals("Tersedia", true) },
+                                        totalRooms = _roomsList.value.size
+                                    )
+                                } else {
+                                    prop
+                                }
+                            }
+                            _ownerProperties.value = fixedProps
+                            _totalProperties.value = fixedProps.size
+                            _featuredProperty.value = fixedProps.first()
+                        } else if (savedOwnerData != null && savedOwnerData.kosName.isNotBlank()) {
+                            val resolvedType = when {
+                                savedOwnerData.kosName.contains("Putra", ignoreCase = true) -> "putra"
+                                savedOwnerData.kosName.contains("Putri", ignoreCase = true) -> "putri"
+                                savedOwnerData.propertyType.equals("campur", ignoreCase = true) -> "putra"
+                                else -> savedOwnerData.propertyType.lowercase()
+                            }
+                            val availableCount = _roomsList.value.count { it.status.equals("Tersedia", true) }
+                            val totalCount = _roomsList.value.size
+
+                            val localKos = KosUiModel(
+                                id = "kos-${savedOwnerData.kosName.lowercase().replace(" ", "-")}",
+                                name = savedOwnerData.kosName,
+                                propertyType = resolvedType,
+                                district = "Taman",
+                                address = savedOwnerData.kosAddress,
+                                latitude = savedOwnerData.latitude,
+                                longitude = savedOwnerData.longitude,
+                                priceIdr = 650000,
+                                imageUrl = "file:///android_asset/kos_putra_madiun_jaya.png",
+                                rating = 4.9f,
+                                availableRooms = availableCount,
+                                totalRooms = totalCount,
+                                facilities = savedOwnerData.facilities
+                            )
+                            _featuredProperty.value = localKos
+                            _ownerProperties.value = listOf(localKos)
+                            _totalProperties.value = 1
+                        }
+                    } catch (e: Exception) {
+                        Log.w(TAG, "Init load owner props: ${e.message}")
                     }
-                } catch (e: Exception) {
-                    Log.w(TAG, "Init load owner props: ${e.message}")
+                } else {
+                    _ownerProperties.value = emptyList()
+                    _totalProperties.value = 0
                 }
-            } else if (savedOwnerData != null && savedOwnerData.kosName.isNotBlank()) {
+            } else if (isOwner && savedOwnerData != null && savedOwnerData.kosName.isNotBlank()) {
+                val resolvedType = when {
+                    savedOwnerData.kosName.contains("Putra", ignoreCase = true) -> "putra"
+                    savedOwnerData.kosName.contains("Putri", ignoreCase = true) -> "putri"
+                    savedOwnerData.propertyType.equals("campur", ignoreCase = true) -> "putra"
+                    else -> savedOwnerData.propertyType.lowercase()
+                }
+                val availableCount = _roomsList.value.count { it.status.equals("Tersedia", true) }
+                val totalCount = _roomsList.value.size
+
                 val localKos = KosUiModel(
                     id = "kos-${savedOwnerData.kosName.lowercase().replace(" ", "-")}",
                     name = savedOwnerData.kosName,
-                    propertyType = savedOwnerData.propertyType.lowercase(),
+                    propertyType = resolvedType,
                     district = "Taman",
                     address = savedOwnerData.kosAddress,
                     latitude = savedOwnerData.latitude,
@@ -519,14 +563,20 @@ class OwnerViewModel @Inject constructor(
                     priceIdr = 650000,
                     imageUrl = "file:///android_asset/kos_putra_madiun_jaya.png",
                     rating = 4.9f,
-                    availableRooms = (savedOwnerData.totalRooms - 4).coerceAtLeast(1),
-                    totalRooms = savedOwnerData.totalRooms,
+                    availableRooms = availableCount,
+                    totalRooms = totalCount,
                     facilities = savedOwnerData.facilities
                 )
                 _featuredProperty.value = localKos
                 _ownerProperties.value = listOf(localKos)
                 _totalProperties.value = 1
+            } else {
+                _ownerProperties.value = emptyList()
+                _totalProperties.value = 0
             }
+
+            // Selalu sinkronkan statistik kamar dengan daftar kamar yang riil
+            updateRoomStats()
         }
     }
 
@@ -540,7 +590,8 @@ class OwnerViewModel @Inject constructor(
 
     /**
      * Beralih ke Mode Pemilik Kos:
-     * Jika pengguna sudah pernah terdaftar sebagai pemilik, langsung buka dashboard tanpa registrasi ulang
+     * Jika pengguna sudah terdaftar aktif sebagai pemilik, langsung buka dashboard tanpa registrasi ulang.
+     * Jika belum / sudah log out, wajibkan registrasi ulang dengan alur form yang bersih.
      */
     fun switchToOwnerMode(
         onAlreadyOwner: () -> Unit,
@@ -552,6 +603,13 @@ class OwnerViewModel @Inject constructor(
                 sessionManager.setLastAppMode(AppMode.OWNER)
                 onAlreadyOwner()
             } else {
+                val profile = sessionManager.userSession.firstOrNull()
+                _registrationData.value = OwnerRegistrationData(
+                    fullName = profile?.fullName?.ifBlank { "Kuswanto Hadi Wijaya" } ?: "Kuswanto Hadi Wijaya",
+                    email = profile?.email ?: "",
+                    whatsapp = profile?.phone?.ifBlank { "0800 1263 1284" } ?: "0800 1263 1284",
+                    bankAccountName = profile?.fullName?.ifBlank { "Kuswanto Hadi Wijaya" } ?: "Kuswanto Hadi Wijaya"
+                )
                 onNeedsRegistration()
             }
         }
@@ -604,6 +662,12 @@ class OwnerViewModel @Inject constructor(
             }
             sessionManager.clearSession()
             sessionManager.setLastAppMode(AppMode.SEEKER)
+
+            // Reset seluruh formulir registrasi dan data pemilik agar jika login lagi wajib mendaftar ulang
+            _registrationData.value = OwnerRegistrationData()
+            _ownerProperties.value = emptyList()
+            _totalProperties.value = 0
+
             onSuccess()
         }
     }
@@ -775,9 +839,16 @@ class OwnerViewModel @Inject constructor(
 
                 // 3. Perbarui properti yang tampil di Dashboard Pemilik
                 createdKos.onSuccess { newKos ->
+                    val resolvedType = when {
+                        form.kosName.contains("Putra", ignoreCase = true) -> "putra"
+                        form.kosName.contains("Putri", ignoreCase = true) -> "putri"
+                        form.propertyType.equals("campur", ignoreCase = true) -> "putra"
+                        else -> form.propertyType.lowercase()
+                    }
                     val fullKos = newKos.copy(
-                        totalRooms = form.totalRooms,
-                        availableRooms = (form.totalRooms - 4).coerceAtLeast(1)
+                        propertyType = resolvedType,
+                        totalRooms = _roomsList.value.size,
+                        availableRooms = _roomsList.value.count { it.status.equals("Tersedia", true) }
                     )
                     _featuredProperty.value = fullKos
                     _ownerProperties.value = listOf(fullKos) + _ownerProperties.value.filter { it.id != fullKos.id }
@@ -951,10 +1022,56 @@ class OwnerViewModel @Inject constructor(
         }
     }
 
+    fun deleteRoom(roomId: String, onSuccess: () -> Unit = {}) {
+        viewModelScope.launch {
+            try {
+                val params = buildJsonObject {
+                    put("p_room_id", roomId)
+                }
+                supabaseClient.postgrest.rpc("rpc_owner_delete_room", params)
+                Log.i(TAG, "Hapus kamar $roomId berhasil disinkronkan ke Supabase!")
+            } catch (e: Exception) {
+                Log.w(TAG, "Hapus kamar notice: ${e.message}")
+            }
+
+            _roomsList.value = _roomsList.value.filter { it.id != roomId }
+            updateRoomStats()
+            onSuccess()
+        }
+    }
+
     private fun updateRoomStats() {
         val list = _roomsList.value
-        _availableRooms.value = list.count { it.status.equals("Tersedia", true) }
-        _occupiedRooms.value = list.count { it.status.equals("Terisi", true) }
+        val available = list.count { it.status.equals("Tersedia", true) }
+        val occupied = list.count { it.status.equals("Terisi", true) }
+        val total = list.size
+        _availableRooms.value = available
+        _occupiedRooms.value = occupied
+
+        val currentFeatured = _featuredProperty.value
+        val effectiveType = when {
+            currentFeatured.name.contains("Putra", ignoreCase = true) -> "putra"
+            currentFeatured.name.contains("Putri", ignoreCase = true) -> "putri"
+            currentFeatured.propertyType.equals("campur", ignoreCase = true) -> "putra"
+            else -> currentFeatured.propertyType
+        }
+        _featuredProperty.value = currentFeatured.copy(
+            propertyType = effectiveType,
+            availableRooms = available,
+            totalRooms = total
+        )
+
+        _ownerProperties.value = _ownerProperties.value.map { prop ->
+            if (prop.id == currentFeatured.id || prop.name.contains("Putra", ignoreCase = true)) {
+                prop.copy(
+                    propertyType = "putra",
+                    availableRooms = available,
+                    totalRooms = total
+                )
+            } else {
+                prop
+            }
+        }
     }
 
     fun verifyInvoicePayment(invoiceId: String, onSuccess: () -> Unit) {

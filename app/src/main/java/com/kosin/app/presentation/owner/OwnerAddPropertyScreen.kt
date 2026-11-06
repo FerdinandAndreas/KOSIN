@@ -93,12 +93,12 @@ fun OwnerAddPropertyScreen(
 ) {
     val context = LocalContext.current
 
-    var kosName by remember { mutableStateOf("Kos Putri Sari") }
+    var kosName by remember { mutableStateOf("Kos Putra Mandiri") }
     var kosAddress by remember { mutableStateOf("Jl. Cokroaminoto No.45 Madiun") }
     var latitude by remember { mutableDoubleStateOf(-7.6298) }
     var longitude by remember { mutableDoubleStateOf(111.5239) }
-    var propertyType by remember { mutableStateOf("Campur") }
-    var totalRoomsText by remember { mutableStateOf("16") }
+    var propertyType by remember { mutableStateOf("Putra") }
+    var totalRoomsText by remember { mutableStateOf("12") }
     var selectedPhotoUri by remember { mutableStateOf<Uri?>(null) }
 
     var showFullscreenMapDialog by remember { mutableStateOf(false) }

@@ -106,7 +106,7 @@ class SessionManager @Inject constructor(
                 email = prefs[KEY_EMAIL] ?: "",
                 phone = prefs[KEY_PHONE] ?: "",
                 avatarUrl = prefs[KEY_AVATAR_URL],
-                isOwner = isOwnerStored || isOwnerRegistered,
+                isOwner = isOwnerStored && isOwnerRegistered,
                 isAdmin = prefs[KEY_IS_ADMIN] ?: false,
                 currentKosName = prefs[KEY_KOS_NAME] ?: "Kos Putra Mandiri",
                 currentRoomName = prefs[KEY_ROOM_NAME] ?: "Kamar A2"
@@ -154,12 +154,8 @@ class SessionManager @Inject constructor(
         }
         val isOwner = prefs[KEY_IS_OWNER] ?: false
         val isRegistered = prefs[KEY_OWNER_REGISTERED] ?: false
-        val email = prefs[KEY_EMAIL]?.trim()?.lowercase()
-        val isEmailOwner = if (!email.isNullOrBlank()) {
-            prefs[booleanPreferencesKey("reg_is_owner_$email")] ?: false
-        } else false
 
-        return isOwner || isRegistered || isEmailOwner
+        return isOwner && isRegistered
     }
 
     /**
@@ -221,7 +217,7 @@ class SessionManager @Inject constructor(
         }
         val isRegistered = prefs[KEY_OWNER_REGISTERED] ?: false
         val isOwner = prefs[KEY_IS_OWNER] ?: false
-        if (!isRegistered && !isOwner) return null
+        if (!isRegistered || !isOwner) return null
 
         val lat = prefs[KEY_OWNER_LATITUDE]?.toDoubleOrNull() ?: -7.6298
         val lng = prefs[KEY_OWNER_LONGITUDE]?.toDoubleOrNull() ?: 111.5239
@@ -232,18 +228,28 @@ class SessionManager @Inject constructor(
             mutableListOf("Wi-Fi", "Parkir", "AC", "Kamar Mandi Dalam", "Dapur")
         }
 
+        val effectiveKosName = prefs[KEY_OWNER_KOS_NAME] ?: "Kos Putra Mandiri"
+        val savedType = prefs[KEY_OWNER_PROPERTY_TYPE]
+        val effectiveType = when {
+            effectiveKosName.contains("Putra", ignoreCase = true) -> "Putra"
+            effectiveKosName.contains("Putri", ignoreCase = true) -> "Putri"
+            !savedType.isNullOrBlank() && !savedType.equals("Campur", ignoreCase = true) -> savedType
+            else -> "Putra"
+        }
+        val effectiveTotalRooms = prefs[KEY_OWNER_TOTAL_ROOMS] ?: 12
+
         return OwnerRegistrationData(
             fullName = prefs[KEY_OWNER_FULL_NAME] ?: prefs[KEY_FULL_NAME] ?: "Kuswanto Hadi Wijaya",
             email = prefs[KEY_EMAIL] ?: "",
             nik = prefs[KEY_OWNER_NIK] ?: "3519012345678001",
             whatsapp = prefs[KEY_OWNER_WHATSAPP] ?: prefs[KEY_PHONE] ?: "0800 1263 1284",
             domicileAddress = prefs[KEY_OWNER_DOMICILE] ?: "Jl. Anggrek No. 04 Madiun",
-            kosName = prefs[KEY_OWNER_KOS_NAME] ?: "Kos Putra Mandiri",
+            kosName = effectiveKosName,
             kosAddress = prefs[KEY_OWNER_KOS_ADDRESS] ?: "Jl. Cokroaminoto No.45 Madiun",
             latitude = lat,
             longitude = lng,
-            propertyType = prefs[KEY_OWNER_PROPERTY_TYPE] ?: "Campur",
-            totalRooms = prefs[KEY_OWNER_TOTAL_ROOMS] ?: 16,
+            propertyType = effectiveType,
+            totalRooms = effectiveTotalRooms,
             facilities = facilities,
             bankName = prefs[KEY_OWNER_BANK_NAME] ?: "BCA",
             bankAccountNumber = prefs[KEY_OWNER_BANK_ACCOUNT_NO] ?: "1234567890",
@@ -264,12 +270,11 @@ class SessionManager @Inject constructor(
             } else {
                 prefs.remove(KEY_AVATAR_URL)
             }
-            val wasOwner = prefs[KEY_IS_OWNER] ?: false
-            val wasRegistered = prefs[KEY_OWNER_REGISTERED] ?: false
-            val effectiveIsOwner = profile.isOwner || wasOwner || wasRegistered
-            prefs[KEY_IS_OWNER] = effectiveIsOwner
-            if (effectiveIsOwner) {
+            prefs[KEY_IS_OWNER] = profile.isOwner
+            if (profile.isOwner) {
                 prefs[KEY_OWNER_REGISTERED] = true
+            } else {
+                prefs.remove(KEY_OWNER_REGISTERED)
             }
             prefs[KEY_IS_ADMIN] = profile.isAdmin
             if (profile.currentKosName != null) prefs[KEY_KOS_NAME] = profile.currentKosName
@@ -290,8 +295,30 @@ class SessionManager @Inject constructor(
             prefs.remove(KEY_IS_ADMIN)
             prefs.remove(KEY_KOS_NAME)
             prefs.remove(KEY_ROOM_NAME)
+
             // Kembalikan mode ke Pencari Kos / Dashboard Umum saat keluar akun
             prefs[KEY_LAST_APP_MODE] = AppMode.SEEKER.name
+
+            // Hapus seluruh data & status registrasi pemilik kos agar pengguna diwajibkan registrasi ulang
+            prefs.remove(KEY_OWNER_REGISTERED)
+            prefs.remove(KEY_OWNER_FULL_NAME)
+            prefs.remove(KEY_OWNER_NIK)
+            prefs.remove(KEY_OWNER_WHATSAPP)
+            prefs.remove(KEY_OWNER_DOMICILE)
+            prefs.remove(KEY_OWNER_KOS_NAME)
+            prefs.remove(KEY_OWNER_KOS_ADDRESS)
+            prefs.remove(KEY_OWNER_LATITUDE)
+            prefs.remove(KEY_OWNER_LONGITUDE)
+            prefs.remove(KEY_OWNER_PROPERTY_TYPE)
+            prefs.remove(KEY_OWNER_TOTAL_ROOMS)
+            prefs.remove(KEY_OWNER_FACILITIES)
+            prefs.remove(KEY_OWNER_BANK_NAME)
+            prefs.remove(KEY_OWNER_BANK_ACCOUNT_NO)
+            prefs.remove(KEY_OWNER_BANK_ACCOUNT_NAME)
+
+            // Hapus seluruh flag status pemilik akun lokal (reg_is_owner_*)
+            val ownerKeys = prefs.asMap().keys.filter { it.name.startsWith("reg_is_owner_") }
+            ownerKeys.forEach { prefs.remove(it) }
         }
     }
 
@@ -300,6 +327,8 @@ class SessionManager @Inject constructor(
             prefs[KEY_IS_OWNER] = isOwner
             if (isOwner) {
                 prefs[KEY_OWNER_REGISTERED] = true
+            } else {
+                prefs.remove(KEY_OWNER_REGISTERED)
             }
             val email = prefs[KEY_EMAIL]?.trim()?.lowercase()
             if (!email.isNullOrBlank()) {
