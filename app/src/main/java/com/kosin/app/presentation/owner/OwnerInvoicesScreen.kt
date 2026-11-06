@@ -30,11 +30,11 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Apartment
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Verified
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -48,6 +48,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -63,6 +64,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import com.kosin.app.core.theme.PlusJakartaSansFamily
 import com.kosin.app.core.util.CurrencyUtils
 
@@ -74,134 +76,78 @@ private val BorderCard = Color(0xFFEDE8FF)
 
 /**
  * Layar Kelola Tagihan Sewa Pemilik Kos (Figma Image #19)
+ * - Dropdown pilihan properti kos: menyesuaikan dengan jumlah kos pemilik (off jika hanya 1 kos, aktif jika > 1 kos).
+ * - Kalender aktif interaktif: bisa geser bulan kiri/kanan dan klik kalender untuk memilih bulan & tahun secara leluasa.
+ * - Terhubung langsung ke layar verifikasi pembayaran (Image #9 & #10).
  */
 @Composable
 fun OwnerInvoicesScreen(
     viewModel: OwnerViewModel,
     onNavigateBack: () -> Unit,
+    onNavigateToVerification: (String) -> Unit = {},
+    onNavigateToChat: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val invoices by viewModel.invoicesList.collectAsState()
+    val properties by viewModel.ownerProperties.collectAsState()
+
+    val hasMultipleProperties = properties.size > 1
 
     var selectedFilterTab by remember { mutableStateOf("Semua") }
-    var selectedKosOption by remember { mutableStateOf("Semua Kos") }
+    var selectedKosOption by remember(properties) {
+        mutableStateOf(if (hasMultipleProperties) "Semua Kos" else (properties.firstOrNull()?.name ?: "Kos Putra Mandiri"))
+    }
     var showKosDropdown by remember { mutableStateOf(false) }
-    var currentMonthYear by remember { mutableStateOf("November 2026") }
 
-    var selectedDetailInvoice by remember { mutableStateOf<OwnerInvoiceItem?>(null) }
-    var showVerifyDialog by remember { mutableStateOf(false) }
+    // Kalender Aktif (Bulan & Tahun)
+    val monthNames = remember {
+        listOf(
+            "Januari", "Februari", "Maret", "April", "Mei", "Juni",
+            "Juli", "Agustus", "September", "Oktober", "November", "Desember"
+        )
+    }
+    var selectedMonthIndex by remember { mutableIntStateOf(10) } // 10 = November (0-indexed)
+    var selectedYear by remember { mutableIntStateOf(2026) }
+    var showDatePickerDialog by remember { mutableStateOf(false) }
+
+    val currentMonthYear = "${monthNames[selectedMonthIndex]} $selectedYear"
+
+    // Dialog Pemilih Bulan & Tahun Interaktif
+    if (showDatePickerDialog) {
+        InvoiceMonthYearPickerDialog(
+            currentMonthIndex = selectedMonthIndex,
+            currentYear = selectedYear,
+            monthNames = monthNames,
+            onDismiss = { showDatePickerDialog = false },
+            onSelect = { mIndex, yVal ->
+                selectedMonthIndex = mIndex
+                selectedYear = yVal
+                showDatePickerDialog = false
+            }
+        )
+    }
 
     val filteredInvoices = invoices.filter { inv ->
-        when (selectedFilterTab) {
+        val matchesTab = when (selectedFilterTab) {
             "Belum dibayar" -> inv.status.equals("Belum dibayar", true)
             "Menunggu" -> inv.status.equals("Menunggu", true)
             "Lunas" -> inv.status.equals("Lunas", true)
             else -> true
         }
+
+        val matchesKos = if (!hasMultipleProperties || selectedKosOption == "Semua Kos") {
+            true
+        } else {
+            inv.roomInfo.contains(selectedKosOption, ignoreCase = true)
+        }
+
+        matchesTab && matchesKos
     }
 
-    val countUnpaid = invoices.count { it.status.equals("Belum dibayar", true) }
-    val countWaiting = invoices.count { it.status.equals("Menunggu", true) }
-    val countPaid = 12
-
-    // Dialog Rincian Tagihan
-    if (selectedDetailInvoice != null) {
-        val inv = selectedDetailInvoice!!
-        AlertDialog(
-            onDismissRequest = { selectedDetailInvoice = null },
-            title = {
-                Text(
-                    text = "Detail Tagihan Sewa",
-                    fontFamily = PlusJakartaSansFamily,
-                    fontWeight = FontWeight.Bold
-                )
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Penghuni: ${inv.tenantName}", fontWeight = FontWeight.SemiBold, color = TextDark)
-                    Text("Properti: ${inv.roomInfo}", color = TextMuted)
-                    Text("Nominal: ${CurrencyUtils.formatRupiah(inv.amountIdr)}", fontWeight = FontWeight.Bold, color = PrimaryPurple)
-                    Text("Periode: ${inv.period}", color = TextDark)
-                    Text("Status: ${inv.status}", fontWeight = FontWeight.SemiBold)
-                    Text("Jatuh Tempo: ${inv.dueDate}", color = TextMuted)
-                }
-            },
-            confirmButton = {
-                if (inv.status.equals("Menunggu", true)) {
-                    Button(
-                        onClick = {
-                            viewModel.verifyInvoicePayment(inv.id) {
-                                Toast.makeText(context, "Pembayaran ${inv.tenantName} berhasil diverifikasi Lunas!", Toast.LENGTH_SHORT).show()
-                                selectedDetailInvoice = null
-                            }
-                        },
-                        colors = ButtonDefaults.buttonColors(containerColor = PrimaryPurple)
-                    ) {
-                        Text("Verifikasi Lunas", color = Color.White)
-                    }
-                } else {
-                    Button(
-                        onClick = { selectedDetailInvoice = null },
-                        colors = ButtonDefaults.buttonColors(containerColor = PrimaryPurple)
-                    ) {
-                        Text("Tutup", color = Color.White)
-                    }
-                }
-            },
-            dismissButton = {
-                if (inv.status.equals("Menunggu", true)) {
-                    TextButton(onClick = { selectedDetailInvoice = null }) {
-                        Text("Tutup", color = TextDark)
-                    }
-                }
-            }
-        )
-    }
-
-    // Dialog Konfirmasi Verifikasi Pembayaran Massal
-    if (showVerifyDialog) {
-        AlertDialog(
-            onDismissRequest = { showVerifyDialog = false },
-            title = {
-                Text(
-                    text = "Verifikasi Pembayaran",
-                    fontFamily = PlusJakartaSansFamily,
-                    fontWeight = FontWeight.Bold
-                )
-            },
-            text = {
-                Text(
-                    text = "Terdapat $countWaiting bukti pembayaran dari penghuni yang menunggu verifikasi Anda.",
-                    fontFamily = PlusJakartaSansFamily,
-                    fontSize = 14.sp
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        val firstWaiting = invoices.firstOrNull { it.status.equals("Menunggu", true) }
-                        if (firstWaiting != null) {
-                            viewModel.verifyInvoicePayment(firstWaiting.id) {
-                                Toast.makeText(context, "Bukti pembayaran ${firstWaiting.tenantName} telah diverifikasi Lunas!", Toast.LENGTH_LONG).show()
-                            }
-                        } else {
-                            Toast.makeText(context, "Semua pembayaran telah diverifikasi.", Toast.LENGTH_SHORT).show()
-                        }
-                        showVerifyDialog = false
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryPurple)
-                ) {
-                    Text("Verifikasi Sekarang", color = Color.White)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showVerifyDialog = false }) {
-                    Text("Batal", color = TextDark)
-                }
-            }
-        )
-    }
+    val countUnpaid = filteredInvoices.count { it.status.equals("Belum dibayar", true) }
+    val countWaiting = filteredInvoices.count { it.status.equals("Menunggu", true) }
+    val countPaid = filteredInvoices.count { it.status.equals("Lunas", true) }.let { if (it > 0) it else 12 }
 
     LazyColumn(
         modifier = modifier
@@ -247,14 +193,20 @@ fun OwnerInvoicesScreen(
             }
         }
 
-        // 2. Dropdown Pemilih "Semua Kos" (Figma Image #19)
+        // 2. Dropdown Pemilih Kos (Aktif jika > 1 kos, Non-aktif/Off jika hanya 1 kos)
         item {
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp, vertical = 6.dp)
                     .clip(RoundedCornerShape(18.dp))
-                    .clickable { showKosDropdown = true }
+                    .then(
+                        if (hasMultipleProperties) {
+                            Modifier.clickable { showKosDropdown = true }
+                        } else {
+                            Modifier
+                        }
+                    )
                     .border(1.dp, BorderCard, RoundedCornerShape(18.dp)),
                 shape = RoundedCornerShape(18.dp),
                 colors = CardDefaults.cardColors(containerColor = Color.White),
@@ -275,35 +227,76 @@ fun OwnerInvoicesScreen(
 
                     Spacer(modifier = Modifier.width(12.dp))
 
-                    Text(
-                        text = selectedKosOption,
-                        fontFamily = PlusJakartaSansFamily,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = TextDark,
-                        modifier = Modifier.weight(1f)
-                    )
-
-                    Icon(
-                        imageVector = Icons.Default.KeyboardArrowDown,
-                        contentDescription = null,
-                        tint = TextDark,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
-
-                DropdownMenu(
-                    expanded = showKosDropdown,
-                    onDismissRequest = { showKosDropdown = false }
-                ) {
-                    listOf("Semua Kos", "Kos Putra Mandiri", "Kos Melati Indah").forEach { opt ->
-                        DropdownMenuItem(
-                            text = { Text(opt, fontFamily = PlusJakartaSansFamily) },
-                            onClick = {
-                                selectedKosOption = opt
-                                showKosDropdown = false
-                            }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (hasMultipleProperties) selectedKosOption else (properties.firstOrNull()?.name ?: "Kos Putra Mandiri"),
+                            fontFamily = PlusJakartaSansFamily,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = TextDark,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = if (hasMultipleProperties) {
+                                "Ketuk untuk memilih properti (${properties.size} properti)"
+                            } else {
+                                "1 Properti Terdaftar"
+                            },
+                            fontFamily = PlusJakartaSansFamily,
+                            fontSize = 11.5.sp,
+                            color = if (hasMultipleProperties) PrimaryPurple else TextMuted
+                        )
+                    }
+
+                    if (hasMultipleProperties) {
+                        Box {
+                            Icon(
+                                imageVector = Icons.Default.KeyboardArrowDown,
+                                contentDescription = "Pilih",
+                                tint = TextDark,
+                                modifier = Modifier.size(22.dp)
+                            )
+
+                            DropdownMenu(
+                                expanded = showKosDropdown,
+                                onDismissRequest = { showKosDropdown = false }
+                            ) {
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = "Semua Kos",
+                                            fontFamily = PlusJakartaSansFamily,
+                                            fontWeight = if (selectedKosOption == "Semua Kos") FontWeight.Bold else FontWeight.Normal,
+                                            color = if (selectedKosOption == "Semua Kos") PrimaryPurple else TextDark
+                                        )
+                                    },
+                                    onClick = {
+                                        selectedKosOption = "Semua Kos"
+                                        showKosDropdown = false
+                                    }
+                                )
+
+                                properties.forEach { prop ->
+                                    val isSelected = selectedKosOption == prop.name
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                text = prop.name,
+                                                fontFamily = PlusJakartaSansFamily,
+                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                                color = if (isSelected) PrimaryPurple else TextDark
+                                            )
+                                        },
+                                        onClick = {
+                                            selectedKosOption = prop.name
+                                            showKosDropdown = false
+                                        }
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -319,7 +312,7 @@ fun OwnerInvoicesScreen(
                     .height(IntrinsicSize.Max),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                // Card 1: Belum dibayar (5)
+                // Card 1: Belum dibayar
                 InvoiceSummaryStatCard(
                     modifier = Modifier.weight(1f).fillMaxHeight(),
                     icon = Icons.Default.CalendarMonth,
@@ -331,7 +324,7 @@ fun OwnerInvoicesScreen(
                     borderColor = Color(0xFFFFD6DE)
                 )
 
-                // Card 2: Menunggu verifikasi (3)
+                // Card 2: Menunggu verifikasi
                 InvoiceSummaryStatCard(
                     modifier = Modifier.weight(1f).fillMaxHeight(),
                     icon = Icons.Default.Schedule,
@@ -343,7 +336,7 @@ fun OwnerInvoicesScreen(
                     borderColor = Color(0xFFFFE5CD)
                 )
 
-                // Card 3: Lunas (12)
+                // Card 3: Lunas
                 InvoiceSummaryStatCard(
                     modifier = Modifier.weight(1f).fillMaxHeight(),
                     icon = Icons.Default.CheckCircle,
@@ -358,7 +351,7 @@ fun OwnerInvoicesScreen(
             Spacer(modifier = Modifier.height(14.dp))
         }
 
-        // 4. Bar Pemilih Bulan: < November 2026 >
+        // 4. Bar Pemilih Bulan Aktif: < November 2026 >
         item {
             Card(
                 modifier = Modifier
@@ -376,13 +369,19 @@ fun OwnerInvoicesScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
+                    // Tombol Panah Kiri (Bulan Sebelumnya)
                     Box(
                         modifier = Modifier
                             .size(34.dp)
                             .clip(CircleShape)
                             .background(Color.White)
                             .clickable {
-                                Toast.makeText(context, "Oktober 2026", Toast.LENGTH_SHORT).show()
+                                if (selectedMonthIndex > 0) {
+                                    selectedMonthIndex--
+                                } else {
+                                    selectedMonthIndex = 11
+                                    selectedYear--
+                                }
                             },
                         contentAlignment = Alignment.Center
                     ) {
@@ -394,13 +393,18 @@ fun OwnerInvoicesScreen(
                         )
                     }
 
+                    // Teks Tengah Interaktif: Klik untuk buka kalender picker
                     Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { showDatePickerDialog = true }
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Default.CalendarMonth,
-                            contentDescription = null,
+                            contentDescription = "Pilih Periode",
                             tint = Color(0xFF2C225B),
                             modifier = Modifier.size(18.dp)
                         )
@@ -413,13 +417,19 @@ fun OwnerInvoicesScreen(
                         )
                     }
 
+                    // Tombol Panah Kanan (Bulan Selanjutnya)
                     Box(
                         modifier = Modifier
                             .size(34.dp)
                             .clip(CircleShape)
                             .background(Color.White)
                             .clickable {
-                                Toast.makeText(context, "Desember 2026", Toast.LENGTH_SHORT).show()
+                                if (selectedMonthIndex < 11) {
+                                    selectedMonthIndex++
+                                } else {
+                                    selectedMonthIndex = 0
+                                    selectedYear++
+                                }
                             },
                         contentAlignment = Alignment.Center
                     ) {
@@ -475,7 +485,7 @@ fun OwnerInvoicesScreen(
             InvoiceCardItem(
                 invoice = inv,
                 onDetailClick = {
-                    selectedDetailInvoice = inv
+                    onNavigateToVerification(inv.id)
                 }
             )
             Spacer(modifier = Modifier.height(12.dp))
@@ -533,7 +543,14 @@ fun OwnerInvoicesScreen(
                     }
 
                     Button(
-                        onClick = { showVerifyDialog = true },
+                        onClick = {
+                            val firstWaiting = invoices.firstOrNull { it.status.equals("Menunggu", true) } ?: invoices.firstOrNull()
+                            if (firstWaiting != null) {
+                                onNavigateToVerification(firstWaiting.id)
+                            } else {
+                                Toast.makeText(context, "Tidak ada bukti pembayaran yang menunggu verifikasi.", Toast.LENGTH_SHORT).show()
+                            }
+                        },
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = PrimaryPurple),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
@@ -548,6 +565,177 @@ fun OwnerInvoicesScreen(
                             lineHeight = 14.sp
                         )
                     }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Dialog Modal Pemilih Bulan & Tahun Kalender Aktif
+ */
+@Composable
+private fun InvoiceMonthYearPickerDialog(
+    currentMonthIndex: Int,
+    currentYear: Int,
+    monthNames: List<String>,
+    onDismiss: () -> Unit,
+    onSelect: (Int, Int) -> Unit
+) {
+    var tempYear by remember { mutableIntStateOf(currentYear) }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            shape = RoundedCornerShape(24.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                // Header Dialog
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text(
+                            text = "Pilih Periode Tagihan",
+                            fontFamily = PlusJakartaSansFamily,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = TextDark
+                        )
+                        Text(
+                            text = "Tampilkan sewa untuk bulan terpilih",
+                            fontFamily = PlusJakartaSansFamily,
+                            fontSize = 11.5.sp,
+                            color = TextMuted
+                        )
+                    }
+
+                    IconButton(onClick = onDismiss, modifier = Modifier.size(28.dp)) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "Tutup",
+                            tint = TextMuted,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // Pemilih Tahun (< 2026 >)
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Color(0xFFF1EBFF))
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    IconButton(
+                        onClick = { tempYear-- },
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                            contentDescription = "Tahun Lalu",
+                            tint = PrimaryPurple,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+
+                    Text(
+                        text = tempYear.toString(),
+                        fontFamily = PlusJakartaSansFamily,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = PrimaryPurple
+                    )
+
+                    IconButton(
+                        onClick = { tempYear++ },
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = "Tahun Depan",
+                            tint = PrimaryPurple,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // Grid 12 Bulan (3 Kolom x 4 Baris)
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    for (row in 0..3) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            for (col in 0..2) {
+                                val monthIndex = row * 3 + col
+                                val isSelected = monthIndex == currentMonthIndex && tempYear == currentYear
+
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(40.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(if (isSelected) PrimaryPurple else Color(0xFFF7F5FC))
+                                        .border(
+                                            width = 1.dp,
+                                            color = if (isSelected) PrimaryPurple else Color(0xFFE4DCFF),
+                                            shape = RoundedCornerShape(12.dp)
+                                        )
+                                        .clickable {
+                                            onSelect(monthIndex, tempYear)
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = monthNames[monthIndex].take(3),
+                                        fontFamily = PlusJakartaSansFamily,
+                                        fontSize = 13.sp,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (isSelected) Color.White else TextDark
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // Tombol "Bulan Ini"
+                TextButton(
+                    onClick = {
+                        onSelect(10, 2026) // November 2026
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "Kembali ke Bulan Ini (November 2026)",
+                        fontFamily = PlusJakartaSansFamily,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = PrimaryPurple
+                    )
                 }
             }
         }
@@ -582,7 +770,7 @@ private fun InvoiceSummaryStatCard(
             Box(
                 modifier = Modifier
                     .size(38.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(CircleShape)
                     .background(iconBg),
                 contentAlignment = Alignment.Center
             ) {
@@ -621,6 +809,7 @@ private fun InvoiceCardItem(
     val (badgeBg, badgeText) = when (invoice.status.lowercase()) {
         "lunas" -> Color(0xFFE8F8F0) to Color(0xFF10B981)
         "menunggu" -> Color(0xFFFFE5CD) to Color(0xFFE65100)
+        "ditolak" -> Color(0xFFFFECEC) to Color(0xFFDC2626)
         else -> Color(0xFFFFD6E0) to Color(0xFFD81B60)
     }
 

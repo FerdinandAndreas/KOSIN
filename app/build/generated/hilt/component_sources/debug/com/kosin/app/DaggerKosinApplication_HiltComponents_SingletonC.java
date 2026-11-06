@@ -406,37 +406,37 @@ public final class DaggerKosinApplication_HiltComponents_SingletonC {
 
     @IdentifierNameString
     private static final class LazyClassKeyProvider {
+      static String com_kosin_app_presentation_profile_ProfileViewModel = "com.kosin.app.presentation.profile.ProfileViewModel";
+
+      static String com_kosin_app_presentation_auth_AuthViewModel = "com.kosin.app.presentation.auth.AuthViewModel";
+
       static String com_kosin_app_presentation_catalog_CatalogViewModel = "com.kosin.app.presentation.catalog.CatalogViewModel";
+
+      static String com_kosin_app_presentation_favorite_FavoriteViewModel = "com.kosin.app.presentation.favorite.FavoriteViewModel";
 
       static String com_kosin_app_presentation_owner_OwnerViewModel = "com.kosin.app.presentation.owner.OwnerViewModel";
 
       static String com_kosin_app_presentation_detail_DetailViewModel = "com.kosin.app.presentation.detail.DetailViewModel";
 
-      static String com_kosin_app_presentation_auth_AuthViewModel = "com.kosin.app.presentation.auth.AuthViewModel";
-
-      static String com_kosin_app_presentation_profile_ProfileViewModel = "com.kosin.app.presentation.profile.ProfileViewModel";
-
-      static String com_kosin_app_presentation_favorite_FavoriteViewModel = "com.kosin.app.presentation.favorite.FavoriteViewModel";
-
       static String com_kosin_app_presentation_home_HomeViewModel = "com.kosin.app.presentation.home.HomeViewModel";
 
       @KeepFieldType
+      ProfileViewModel com_kosin_app_presentation_profile_ProfileViewModel2;
+
+      @KeepFieldType
+      AuthViewModel com_kosin_app_presentation_auth_AuthViewModel2;
+
+      @KeepFieldType
       CatalogViewModel com_kosin_app_presentation_catalog_CatalogViewModel2;
+
+      @KeepFieldType
+      FavoriteViewModel com_kosin_app_presentation_favorite_FavoriteViewModel2;
 
       @KeepFieldType
       OwnerViewModel com_kosin_app_presentation_owner_OwnerViewModel2;
 
       @KeepFieldType
       DetailViewModel com_kosin_app_presentation_detail_DetailViewModel2;
-
-      @KeepFieldType
-      AuthViewModel com_kosin_app_presentation_auth_AuthViewModel2;
-
-      @KeepFieldType
-      ProfileViewModel com_kosin_app_presentation_profile_ProfileViewModel2;
-
-      @KeepFieldType
-      FavoriteViewModel com_kosin_app_presentation_favorite_FavoriteViewModel2;
 
       @KeepFieldType
       HomeViewModel com_kosin_app_presentation_home_HomeViewModel2;
@@ -498,40 +498,40 @@ public final class DaggerKosinApplication_HiltComponents_SingletonC {
 
     @IdentifierNameString
     private static final class LazyClassKeyProvider {
-      static String com_kosin_app_presentation_home_HomeViewModel = "com.kosin.app.presentation.home.HomeViewModel";
-
       static String com_kosin_app_presentation_owner_OwnerViewModel = "com.kosin.app.presentation.owner.OwnerViewModel";
-
-      static String com_kosin_app_presentation_catalog_CatalogViewModel = "com.kosin.app.presentation.catalog.CatalogViewModel";
-
-      static String com_kosin_app_presentation_detail_DetailViewModel = "com.kosin.app.presentation.detail.DetailViewModel";
-
-      static String com_kosin_app_presentation_favorite_FavoriteViewModel = "com.kosin.app.presentation.favorite.FavoriteViewModel";
-
-      static String com_kosin_app_presentation_profile_ProfileViewModel = "com.kosin.app.presentation.profile.ProfileViewModel";
 
       static String com_kosin_app_presentation_auth_AuthViewModel = "com.kosin.app.presentation.auth.AuthViewModel";
 
-      @KeepFieldType
-      HomeViewModel com_kosin_app_presentation_home_HomeViewModel2;
+      static String com_kosin_app_presentation_favorite_FavoriteViewModel = "com.kosin.app.presentation.favorite.FavoriteViewModel";
+
+      static String com_kosin_app_presentation_home_HomeViewModel = "com.kosin.app.presentation.home.HomeViewModel";
+
+      static String com_kosin_app_presentation_profile_ProfileViewModel = "com.kosin.app.presentation.profile.ProfileViewModel";
+
+      static String com_kosin_app_presentation_detail_DetailViewModel = "com.kosin.app.presentation.detail.DetailViewModel";
+
+      static String com_kosin_app_presentation_catalog_CatalogViewModel = "com.kosin.app.presentation.catalog.CatalogViewModel";
 
       @KeepFieldType
       OwnerViewModel com_kosin_app_presentation_owner_OwnerViewModel2;
 
       @KeepFieldType
-      CatalogViewModel com_kosin_app_presentation_catalog_CatalogViewModel2;
-
-      @KeepFieldType
-      DetailViewModel com_kosin_app_presentation_detail_DetailViewModel2;
+      AuthViewModel com_kosin_app_presentation_auth_AuthViewModel2;
 
       @KeepFieldType
       FavoriteViewModel com_kosin_app_presentation_favorite_FavoriteViewModel2;
 
       @KeepFieldType
+      HomeViewModel com_kosin_app_presentation_home_HomeViewModel2;
+
+      @KeepFieldType
       ProfileViewModel com_kosin_app_presentation_profile_ProfileViewModel2;
 
       @KeepFieldType
-      AuthViewModel com_kosin_app_presentation_auth_AuthViewModel2;
+      DetailViewModel com_kosin_app_presentation_detail_DetailViewModel2;
+
+      @KeepFieldType
+      CatalogViewModel com_kosin_app_presentation_catalog_CatalogViewModel2;
     }
 
     private static final class SwitchingProvider<T> implements Provider<T> {

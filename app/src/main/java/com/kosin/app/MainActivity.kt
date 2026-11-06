@@ -38,6 +38,7 @@ import com.kosin.app.presentation.owner.OwnerEditRoomScreen
 import com.kosin.app.presentation.owner.OwnerInviteCodeScreen
 import com.kosin.app.presentation.owner.OwnerInvoicesScreen
 import com.kosin.app.presentation.owner.OwnerOnboardingScreen
+import com.kosin.app.presentation.owner.OwnerPaymentVerificationScreen
 import com.kosin.app.presentation.owner.OwnerProfileScreen
 import com.kosin.app.presentation.owner.OwnerPropertiesScreen
 import com.kosin.app.presentation.owner.OwnerRegisterStep1Screen
@@ -484,7 +485,29 @@ fun MainApp() {
             composable(Screen.OwnerInvoices.route) {
                 OwnerInvoicesScreen(
                     viewModel = ownerViewModel,
-                    onNavigateBack = { navController.popBackStack() }
+                    onNavigateBack = { navController.popBackStack() },
+                    onNavigateToVerification = { invoiceId ->
+                        navController.navigate(Screen.OwnerPaymentVerification.createRoute(invoiceId))
+                    },
+                    onNavigateToChat = { chatId ->
+                        navController.navigate(Screen.OwnerChatDetail.createRoute(chatId))
+                    }
+                )
+            }
+
+            // 21b. Verifikasi Pembayaran Tagihan (Figma Image #9 & Image #10)
+            composable(
+                route = Screen.OwnerPaymentVerification.route,
+                arguments = listOf(navArgument("invoiceId") { type = NavType.StringType })
+            ) { backStackEntry ->
+                val invoiceId = backStackEntry.arguments?.getString("invoiceId") ?: ""
+                OwnerPaymentVerificationScreen(
+                    invoiceId = invoiceId,
+                    viewModel = ownerViewModel,
+                    onNavigateBack = { navController.popBackStack() },
+                    onNavigateToChat = { chatId ->
+                        navController.navigate(Screen.OwnerChatDetail.createRoute(chatId))
+                    }
                 )
             }
 

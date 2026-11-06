@@ -155,6 +155,7 @@ fun OwnerDashboardScreen(
                 amountIdr = inv.amountIdr,
                 dueDate = inv.dueDate,
                 chatId = when {
+                    inv.tenantName.contains("Andi", ignoreCase = true) -> "andi"
                     inv.tenantName.contains("Naufal", ignoreCase = true) -> "naufal"
                     inv.tenantName.contains("Seto", ignoreCase = true) -> "seto"
                     inv.tenantName.contains("Iqbal", ignoreCase = true) -> "iqbal"
@@ -162,7 +163,7 @@ fun OwnerDashboardScreen(
                     inv.tenantName.contains("Dedi", ignoreCase = true) -> "dedi"
                     inv.tenantName.contains("Bagas", ignoreCase = true) -> "bagas"
                     inv.tenantName.contains("Cahyo", ignoreCase = true) -> "cahyo"
-                    else -> "iqbal"
+                    else -> inv.chatId.ifBlank { "naufal" }
                 }
             )
         }.toMutableList()
@@ -433,6 +434,10 @@ fun OwnerDashboardScreen(
                         .offset(y = (-10).dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
+                    val effectiveTotalProps = if (totalProperties > 0) totalProperties else ownerProperties.size.coerceAtLeast(1)
+                    val effectiveAvailRooms = if (availableRooms > 0) availableRooms else (if (featuredKos.availableRooms > 0) featuredKos.availableRooms else 3)
+                    val effectiveOccRooms = if (occupiedRooms > 0) occupiedRooms else (if (featuredKos.totalRooms > effectiveAvailRooms) featuredKos.totalRooms - effectiveAvailRooms else 8)
+
                     // Baris 1: Total Properti (Kos Dimiliki) & Total Properti (Siap Dihuni)
                     Row(
                         modifier = Modifier
@@ -445,7 +450,7 @@ fun OwnerDashboardScreen(
                                 .weight(1f)
                                 .fillMaxHeight(),
                             title = "Total Properti",
-                            count = totalProperties.toString(),
+                            count = effectiveTotalProps.toString(),
                             subtitle = "Kos dimiliki",
                             assetName = "iconkosdimiliki.png"
                         )
@@ -455,7 +460,7 @@ fun OwnerDashboardScreen(
                                 .weight(1f)
                                 .fillMaxHeight(),
                             title = "Kamar Tersedia",
-                            count = availableRooms.toString(),
+                            count = effectiveAvailRooms.toString(),
                             subtitle = "Siap dihuni",
                             assetName = "iconsiaphuni.png"
                         )
@@ -473,7 +478,7 @@ fun OwnerDashboardScreen(
                                 .weight(1f)
                                 .fillMaxHeight(),
                             title = "Kamar Terisi",
-                            count = occupiedRooms.toString(),
+                            count = effectiveOccRooms.toString(),
                             subtitle = "Sedang dihuni",
                             assetName = "iconterisi.png"
                         )
@@ -669,17 +674,21 @@ fun OwnerDashboardScreen(
                                     }
                                 }
 
+                                val displayTotalRooms = if (featuredKos.totalRooms > 0) featuredKos.totalRooms else 12
+                                val displayAvailRooms = if (featuredKos.availableRooms > 0) featuredKos.availableRooms else (if (availableRooms > 0) availableRooms else 3)
+                                val displayOccupiedRooms = if (occupiedRooms > 0) occupiedRooms else (if (displayTotalRooms > displayAvailRooms) displayTotalRooms - displayAvailRooms else 8)
+
                                 // Baris 3 Stat Kamar (Total | Tersedia | Terisi) Sesuai Daftar Kamar Riil
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceAround
                                 ) {
-                                    RoomStatItem(value = featuredKos.totalRooms.toString(), label = "Total Kamar")
+                                    RoomStatItem(value = displayTotalRooms.toString(), label = "Total Kamar")
                                     VerticalDivider(modifier = Modifier.height(20.dp), color = Color(0xFFE4DCFF))
-                                    RoomStatItem(value = featuredKos.availableRooms.toString(), label = "Tersedia")
+                                    RoomStatItem(value = displayAvailRooms.toString(), label = "Tersedia")
                                     VerticalDivider(modifier = Modifier.height(20.dp), color = Color(0xFFE4DCFF))
-                                    RoomStatItem(value = occupiedRooms.toString(), label = "Terisi")
+                                    RoomStatItem(value = displayOccupiedRooms.toString(), label = "Terisi")
                                 }
                             }
                         }

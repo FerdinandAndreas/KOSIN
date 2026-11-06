@@ -16,8 +16,20 @@ val localProperties = Properties().apply {
     }
 }
 
-val supabaseUrl = localProperties.getProperty("SUPABASE_URL") ?: "https://your-project-ref.supabase.co"
-val supabaseAnonKey = localProperties.getProperty("SUPABASE_ANON_KEY") ?: "your-anon-key-here"
+val supabaseDefaultUrl = "https://tobvpcvvlivuqrgozspf.supabase.co"
+val supabaseDefaultAnonKey = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRvYnZwY3Z2bGl2dXFyZ296c3BmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTMwOTU1NTAsImV4cCI6MjEwODY3MTU1MH0.puUufsp6K73zsb259WnZGRFqsjhI3PPpb9HoYZNTb_Q"
+
+// Prioritas pembacaan konfigurasi Supabase:
+// 1. local.properties (konfigurasi lokal jika ada)
+// 2. gradle.properties (tersimpan di Git agar otomatis terbaca di semua device)
+// 3. Fallback default
+val supabaseUrl = localProperties.getProperty("SUPABASE_URL")
+    ?: (project.findProperty("SUPABASE_URL") as? String)
+    ?: supabaseDefaultUrl
+
+val supabaseAnonKey = localProperties.getProperty("SUPABASE_ANON_KEY")
+    ?: (project.findProperty("SUPABASE_ANON_KEY") as? String)
+    ?: supabaseDefaultAnonKey
 
 android {
     namespace = "com.kosin.app"

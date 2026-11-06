@@ -50,6 +50,9 @@ sealed class Screen(
         fun createRoute(roomId: String) = "owner_edit_room/$roomId"
     }
     object OwnerInvoices : Screen("owner_invoices", "Kelola Tagihan", KosinIcons.PropertyApartment, KosinIcons.PropertyApartmentOutlined)
+    object OwnerPaymentVerification : Screen("owner_payment_verification/{invoiceId}", "Verifikasi Pembayaran", KosinIcons.PropertyApartment, KosinIcons.PropertyApartmentOutlined) {
+        fun createRoute(invoiceId: String) = "owner_payment_verification/$invoiceId"
+    }
 
     // Mode Penghuni (Kos yang Dihuni)
     object TenantDashboard : Screen("tenant_dashboard", "Dashboard Penghuni", KosinIcons.NavHome, KosinIcons.NavHomeOutlined)
