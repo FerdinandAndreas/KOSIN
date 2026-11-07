@@ -163,8 +163,9 @@ class AuthViewModel @Inject constructor(
         fullName: String,
         email: String,
         phone: String,
+        gender: String = "Laki-laki",
         password: String,
-        role: String,
+        role: String = "general",
         onSuccess: () -> Unit
     ) {
         val trimmedFullName = fullName.trim()
@@ -198,10 +199,6 @@ class AuthViewModel @Inject constructor(
         }
 
         // Validasi kata sandi dinamis:
-        // 1. Belum 8 karakter: "Kata sandi minimal 8 karakter."
-        // 2. Belum ada huruf besar: "Kata sandi harus mengandung huruf besar."
-        // 3. Belum ada angka: "Kata sandi harus mengandung angka."
-        // 4. Belum ada simbol: "Kata sandi harus mengandung karakter khusus."
         val passwordValidation = PasswordValidator.validate(password)
         if (!passwordValidation.isValid) {
             _uiState.value = AuthUiState.Error(
@@ -217,6 +214,7 @@ class AuthViewModel @Inject constructor(
                 fullName = trimmedFullName,
                 email = trimmedEmail,
                 phone = phone.trim(),
+                gender = gender,
                 password = password.trim(),
                 isOwnerRole = isOwnerRole
             )

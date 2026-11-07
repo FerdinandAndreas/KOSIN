@@ -8,6 +8,7 @@ data class UserProfile(
     val fullName: String = "",
     val email: String = "",
     val phone: String = "",
+    val gender: String = "Laki-laki",
     val avatarUrl: String? = null,
     val isOwner: Boolean = false,
     val isAdmin: Boolean = false,

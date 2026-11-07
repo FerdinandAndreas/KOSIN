@@ -1,5 +1,3 @@
-import java.util.Properties
-
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -7,29 +5,8 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.hilt)
     alias(libs.plugins.ksp)
+    alias(libs.plugins.google.services)
 }
-
-val localProperties = Properties().apply {
-    val localPropertiesFile = rootProject.file("local.properties")
-    if (localPropertiesFile.exists()) {
-        localPropertiesFile.inputStream().use { load(it) }
-    }
-}
-
-val supabaseDefaultUrl = "https://tobvpcvvlivuqrgozspf.supabase.co"
-val supabaseDefaultAnonKey = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRvYnZwY3Z2bGl2dXFyZ296c3BmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTMwOTU1NTAsImV4cCI6MjEwODY3MTU1MH0.puUufsp6K73zsb259WnZGRFqsjhI3PPpb9HoYZNTb_Q"
-
-// Prioritas pembacaan konfigurasi Supabase:
-// 1. local.properties (konfigurasi lokal jika ada)
-// 2. gradle.properties (tersimpan di Git agar otomatis terbaca di semua device)
-// 3. Fallback default
-val supabaseUrl = localProperties.getProperty("SUPABASE_URL")
-    ?: (project.findProperty("SUPABASE_URL") as? String)
-    ?: supabaseDefaultUrl
-
-val supabaseAnonKey = localProperties.getProperty("SUPABASE_ANON_KEY")
-    ?: (project.findProperty("SUPABASE_ANON_KEY") as? String)
-    ?: supabaseDefaultAnonKey
 
 android {
     namespace = "com.kosin.app"
@@ -43,9 +20,6 @@ android {
         versionName = "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-
-        buildConfigField("String", "SUPABASE_URL", "\"$supabaseUrl\"")
-        buildConfigField("String", "SUPABASE_ANON_KEY", "\"$supabaseAnonKey\"")
     }
 
     buildTypes {
@@ -94,16 +68,15 @@ dependencies {
     ksp(libs.hilt.compiler)
     implementation(libs.androidx.hilt.navigation.compose)
 
-    // Supabase SDK
-    implementation(libs.supabase.postgrest)
-    implementation(libs.supabase.auth)
-    implementation(libs.supabase.storage)
-    implementation(libs.supabase.realtime)
-    implementation(libs.ktor.client.cio)
+    // Firebase (BOM)
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.auth.ktx)
+    implementation(libs.firebase.firestore.ktx)
 
     // Coroutines & Serialization
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.kotlinx.coroutines.play.services)
 
     // Coil & OSMDroid
     implementation(libs.coil.compose)

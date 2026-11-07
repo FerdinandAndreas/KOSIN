@@ -575,142 +575,208 @@ fun OwnerDashboardScreen(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                // Kartu Properti Kos Sesuai Figma Image #7
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp)
-                        .border(1.dp, BorderCard, RoundedCornerShape(20.dp)),
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-                ) {
-                    Column(
+                if (ownerProperties.isEmpty() || featuredKos.name.isBlank()) {
+                    // Card ketika pemilik kos belum mendaftarkan properti
+                    Card(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(14.dp)
+                            .padding(horizontal = 20.dp)
+                            .border(1.dp, BorderCard, RoundedCornerShape(20.dp)),
+                        shape = RoundedCornerShape(20.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 28.dp, horizontal = 20.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
                         ) {
-                            // Foto Kos dengan Badge Tipe Kos
                             Box(
                                 modifier = Modifier
-                                    .size(width = 115.dp, height = 110.dp)
-                                    .clip(RoundedCornerShape(16.dp))
+                                    .size(52.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFFEDE8FF)),
+                                contentAlignment = Alignment.Center
                             ) {
-                                AsyncImage(
-                                    model = ImageRequest.Builder(context)
-                                        .data(featuredKos.imageUrl)
-                                        .crossfade(true)
-                                        .build(),
-                                    contentDescription = featuredKos.name,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize()
+                                Icon(
+                                    imageVector = Icons.Default.Apartment,
+                                    contentDescription = null,
+                                    tint = PrimaryPurple,
+                                    modifier = Modifier.size(28.dp)
                                 )
-
-                                // Chip Tipe (Kos Putra / Kos Putri / Kos Campur)
-                                val badgeText = when {
-                                    featuredKos.propertyType.equals("putra", ignoreCase = true) || featuredKos.name.contains("Putra", ignoreCase = true) -> "Kos Putra"
-                                    featuredKos.propertyType.equals("putri", ignoreCase = true) || featuredKos.name.contains("Putri", ignoreCase = true) -> "Kos Putri"
-                                    featuredKos.propertyType.equals("campur", ignoreCase = true) -> "Kos Campur"
-                                    else -> "Kos ${featuredKos.propertyType.replaceFirstChar { it.uppercase() }}"
-                                }
+                            }
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Text(
+                                text = "Belum Ada Kos Terdaftar",
+                                fontFamily = PlusJakartaSansFamily,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = TextDark
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "Daftarkan kos Anda untuk mulai mengelola kamar dan tagihan penyewa.",
+                                fontFamily = PlusJakartaSansFamily,
+                                fontSize = 12.sp,
+                                color = TextMuted,
+                                textAlign = TextAlign.Center
+                            )
+                            Spacer(modifier = Modifier.height(14.dp))
+                            Button(
+                                onClick = onNavigateToAddRoom,
+                                shape = RoundedCornerShape(19.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = PrimaryPurple)
+                            ) {
+                                Text(
+                                    text = "Tambah Kos Baru",
+                                    fontFamily = PlusJakartaSansFamily,
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    // Kartu Properti Kos Sesuai Figma Image #7
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp)
+                            .border(1.dp, BorderCard, RoundedCornerShape(20.dp)),
+                        shape = RoundedCornerShape(20.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(14.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                            ) {
+                                // Foto Kos dengan Badge Tipe Kos
                                 Box(
                                     modifier = Modifier
-                                        .align(Alignment.TopStart)
-                                        .padding(8.dp)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(Color.White.copy(alpha = 0.95f))
-                                        .padding(horizontal = 7.dp, vertical = 2.dp)
+                                        .size(width = 115.dp, height = 110.dp)
+                                        .clip(RoundedCornerShape(16.dp))
                                 ) {
-                                    Text(
-                                        text = badgeText,
-                                        fontFamily = PlusJakartaSansFamily,
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = PrimaryPurple
-                                    )
-                                }
-                            }
-
-                            // Detail Info Kos
-                            Column(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(110.dp),
-                                verticalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Column {
-                                    Text(
-                                        text = featuredKos.name,
-                                        fontFamily = PlusJakartaSansFamily,
-                                        fontSize = 15.5.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = TextDark,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                                    AsyncImage(
+                                        model = ImageRequest.Builder(context)
+                                            .data(featuredKos.imageUrl.ifBlank { "file:///android_asset/kos_omah_arunika.png" })
+                                            .crossfade(true)
+                                            .build(),
+                                        contentDescription = featuredKos.name,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize()
                                     )
 
-                                    Spacer(modifier = Modifier.height(4.dp))
-
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(
-                                            imageVector = Icons.Default.LocationOn,
-                                            contentDescription = null,
-                                            tint = PrimaryPurple,
-                                            modifier = Modifier.size(14.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(4.dp))
+                                    // Chip Tipe (Kos Putra / Kos Putri / Kos Campur)
+                                    val badgeText = when {
+                                        featuredKos.propertyType.equals("putra", ignoreCase = true) || featuredKos.name.contains("Putra", ignoreCase = true) -> "Kos Putra"
+                                        featuredKos.propertyType.equals("putri", ignoreCase = true) || featuredKos.name.contains("Putri", ignoreCase = true) -> "Kos Putri"
+                                        featuredKos.propertyType.equals("campur", ignoreCase = true) -> "Kos Campur"
+                                        else -> "Kos ${featuredKos.propertyType.replaceFirstChar { it.uppercase() }}"
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.TopStart)
+                                            .padding(8.dp)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(Color.White.copy(alpha = 0.95f))
+                                            .padding(horizontal = 7.dp, vertical = 2.dp)
+                                    ) {
                                         Text(
-                                            text = featuredKos.address,
+                                            text = badgeText,
                                             fontFamily = PlusJakartaSansFamily,
-                                            fontSize = 11.5.sp,
-                                            color = TextMuted,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = PrimaryPurple
                                         )
                                     }
                                 }
 
-                                val displayTotalRooms = if (featuredKos.totalRooms > 0) featuredKos.totalRooms else 12
-                                val displayAvailRooms = if (featuredKos.availableRooms > 0) featuredKos.availableRooms else (if (availableRooms > 0) availableRooms else 3)
-                                val displayOccupiedRooms = if (occupiedRooms > 0) occupiedRooms else (if (displayTotalRooms > displayAvailRooms) displayTotalRooms - displayAvailRooms else 8)
-
-                                // Baris 3 Stat Kamar (Total | Tersedia | Terisi) Sesuai Daftar Kamar Riil
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceAround
+                                // Detail Info Kos
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(110.dp),
+                                    verticalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    RoomStatItem(value = displayTotalRooms.toString(), label = "Total Kamar")
-                                    VerticalDivider(modifier = Modifier.height(20.dp), color = Color(0xFFE4DCFF))
-                                    RoomStatItem(value = displayAvailRooms.toString(), label = "Tersedia")
-                                    VerticalDivider(modifier = Modifier.height(20.dp), color = Color(0xFFE4DCFF))
-                                    RoomStatItem(value = displayOccupiedRooms.toString(), label = "Terisi")
+                                    Column {
+                                        Text(
+                                            text = featuredKos.name,
+                                            fontFamily = PlusJakartaSansFamily,
+                                            fontSize = 15.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = TextDark,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+
+                                        Spacer(modifier = Modifier.height(4.dp))
+
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Icon(
+                                                imageVector = Icons.Default.LocationOn,
+                                                contentDescription = null,
+                                                tint = PrimaryPurple,
+                                                modifier = Modifier.size(14.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text(
+                                                text = featuredKos.address.ifBlank { "Kota Madiun" },
+                                                fontFamily = PlusJakartaSansFamily,
+                                                fontSize = 11.5.sp,
+                                                color = TextMuted,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+
+                                    val displayTotalRooms = featuredKos.totalRooms
+                                    val displayAvailRooms = featuredKos.availableRooms
+                                    val displayOccupiedRooms = (featuredKos.totalRooms - featuredKos.availableRooms).coerceAtLeast(0)
+
+                                    // Baris 3 Stat Kamar (Total | Tersedia | Terisi) Sesuai Daftar Kamar Riil
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceAround
+                                    ) {
+                                        RoomStatItem(value = displayTotalRooms.toString(), label = "Total Kamar")
+                                        VerticalDivider(modifier = Modifier.height(20.dp), color = Color(0xFFE4DCFF))
+                                        RoomStatItem(value = displayAvailRooms.toString(), label = "Tersedia")
+                                        VerticalDivider(modifier = Modifier.height(20.dp), color = Color(0xFFE4DCFF))
+                                        RoomStatItem(value = displayOccupiedRooms.toString(), label = "Terisi")
+                                    }
                                 }
                             }
-                        }
 
-                        Spacer(modifier = Modifier.height(12.dp))
+                            Spacer(modifier = Modifier.height(12.dp))
 
-                        // Tombol Kelola
-                        Button(
-                            onClick = onNavigateToRooms,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(38.dp),
-                            shape = RoundedCornerShape(19.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = PrimaryPurple)
-                        ) {
-                            Text(
-                                text = "Kelola",
-                                fontFamily = PlusJakartaSansFamily,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White
-                            )
+                            // Tombol Kelola
+                            Button(
+                                onClick = onNavigateToRooms,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(38.dp),
+                                shape = RoundedCornerShape(19.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = PrimaryPurple)
+                            ) {
+                                Text(
+                                    text = "Kelola",
+                                    fontFamily = PlusJakartaSansFamily,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White
+                                )
+                            }
                         }
                     }
                 }
@@ -837,9 +903,19 @@ fun OwnerDashboardScreen(
 
                             Spacer(modifier = Modifier.height(10.dp))
 
-                            viewModel.activities.forEach { activity ->
-                                ActivityRowItem(item = activity)
-                                Spacer(modifier = Modifier.height(8.dp))
+                            if (viewModel.activities.isEmpty()) {
+                                Text(
+                                    text = "Belum ada aktivitas terbaru.",
+                                    fontFamily = PlusJakartaSansFamily,
+                                    fontSize = 11.5.sp,
+                                    color = TextMuted,
+                                    modifier = Modifier.padding(vertical = 8.dp)
+                                )
+                            } else {
+                                viewModel.activities.forEach { activity ->
+                                    ActivityRowItem(item = activity)
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                }
                             }
                         }
                     }

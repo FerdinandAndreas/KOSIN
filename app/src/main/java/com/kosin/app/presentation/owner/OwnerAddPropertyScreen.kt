@@ -93,12 +93,12 @@ fun OwnerAddPropertyScreen(
 ) {
     val context = LocalContext.current
 
-    var kosName by remember { mutableStateOf("Kos Putra Mandiri") }
-    var kosAddress by remember { mutableStateOf("Jl. Cokroaminoto No.45 Madiun") }
+    var kosName by remember { mutableStateOf("") }
+    var kosAddress by remember { mutableStateOf("") }
     var latitude by remember { mutableDoubleStateOf(-7.6298) }
     var longitude by remember { mutableDoubleStateOf(111.5239) }
     var propertyType by remember { mutableStateOf("Putra") }
-    var totalRoomsText by remember { mutableStateOf("12") }
+    var totalRoomsText by remember { mutableStateOf("") }
     var selectedPhotoUri by remember { mutableStateOf<Uri?>(null) }
 
     var showFullscreenMapDialog by remember { mutableStateOf(false) }
@@ -608,10 +608,7 @@ fun OwnerAddPropertyScreen(
                         return@Button
                     }
 
-                    if (selectedPhotoUri == null) {
-                        Toast.makeText(context, "Harap pilih atau unggah foto properti kos.", Toast.LENGTH_SHORT).show()
-                        return@Button
-                    }
+                    val photoUriToUse = selectedPhotoUri ?: Uri.parse("file:///android_asset/kos_omah_arunika.png")
 
                     viewModel.addNewProperty(
                         name = cleanName,
@@ -621,7 +618,7 @@ fun OwnerAddPropertyScreen(
                         propertyType = propertyType,
                         totalRooms = rooms,
                         facilities = selectedFacilities.toList(),
-                        photoUri = selectedPhotoUri,
+                        photoUri = photoUriToUse,
                         onSuccess = {
                             Toast.makeText(context, "Properti '$cleanName' berhasil ditambahkan!", Toast.LENGTH_LONG).show()
                             onSaveSuccess()

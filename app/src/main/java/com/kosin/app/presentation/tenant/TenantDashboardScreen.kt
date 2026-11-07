@@ -82,9 +82,9 @@ fun TenantDashboardScreen(
     val context = LocalContext.current
     val currentProfile by viewModel.currentProfile.collectAsState()
 
-    val tenantName = currentProfile?.fullName?.ifBlank { "Naufal Rizqi" } ?: "Naufal Rizqi"
-    val kosName = currentProfile?.currentKosName?.ifBlank { "Kos Putra Mandiri" } ?: "Kos Putra Mandiri"
-    val roomName = currentProfile?.currentRoomName?.ifBlank { "Kamar 02 (Lantai 1)" } ?: "Kamar 02 (Lantai 1)"
+    val tenantName = currentProfile?.fullName?.ifBlank { "Penghuni Kos" } ?: "Penghuni Kos"
+    val kosName = currentProfile?.currentKosName?.ifBlank { "Belum ada kos terhubung" } ?: "Belum ada kos terhubung"
+    val roomName = currentProfile?.currentRoomName?.ifBlank { "-" } ?: "-"
 
     LazyColumn(
         modifier = modifier

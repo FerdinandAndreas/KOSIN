@@ -154,6 +154,11 @@ fun CatalogScreen(
         else -> emptyList()
     }
 
+    val allKosList = when (val state = uiState) {
+        is CatalogUiState.Success -> state.allProperties
+        else -> emptyList()
+    }
+
     // Modal Filter Bottom Sheet (Figma Node: 367:8442)
     if (showFilterSheet) {
         FilterBottomSheet(
@@ -423,8 +428,8 @@ fun CatalogScreen(
             item {
                 EmptyStateView(
                     title = "Kos Tidak Ditemukan",
-                    description = "Tidak ada kos yang cocok dengan kriteria filter Anda. Coba setel ulang filter untuk melihat seluruh kos di Madiun.",
-                    actionButtonText = "Reset Filter",
+                    description = if (allKosList.isEmpty()) "Belum ada properti kos terdaftar di Madiun." else "Tidak ada kos yang cocok dengan kriteria filter Anda. Coba setel ulang filter untuk melihat seluruh kos di Madiun.",
+                    actionButtonText = if (allKosList.isEmpty()) "Segarkan" else "Reset Filter",
                     onActionClick = { viewModel.resetFilters() },
                     modifier = Modifier.fillMaxWidth().padding(top = 20.dp)
                 )

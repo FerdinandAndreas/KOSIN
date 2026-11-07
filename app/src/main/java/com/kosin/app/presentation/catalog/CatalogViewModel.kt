@@ -25,16 +25,7 @@ class CatalogViewModel @Inject constructor(
     private val propertyRepository: PropertyRepository
 ) : ViewModel() {
 
-    private val initialData = propertyRepository.getFallbackMadiunProperties().map {
-        it.copy(isFavorite = propertyRepository.isFavorite(it.id))
-    }
-
-    private val _uiState = MutableStateFlow<CatalogUiState>(
-        CatalogUiState.Success(
-            allProperties = initialData,
-            filteredProperties = initialData
-        )
-    )
+    private val _uiState = MutableStateFlow<CatalogUiState>(CatalogUiState.Loading)
     val uiState: StateFlow<CatalogUiState> = _uiState.asStateFlow()
 
     private val _searchQuery = MutableStateFlow("")
@@ -63,7 +54,16 @@ class CatalogViewModel @Inject constructor(
 
     init {
         observeFavorites()
+        observeCreatedProperties()
         loadCatalog()
+    }
+
+    private fun observeCreatedProperties() {
+        viewModelScope.launch {
+            propertyRepository.createdProperties.collect {
+                loadCatalog()
+            }
+        }
     }
 
     private fun observeFavorites() {
@@ -90,21 +90,16 @@ class CatalogViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 val data = propertyRepository.getPublishedProperties()
-                if (data.isNotEmpty()) {
-                    _uiState.value = CatalogUiState.Success(
-                        allProperties = data,
-                        filteredProperties = data
-                    )
-                    applyFilter()
-                }
+                _uiState.value = CatalogUiState.Success(
+                    allProperties = data,
+                    filteredProperties = data
+                )
+                applyFilter()
             } catch (e: Exception) {
-                val current = _uiState.value
-                if (current !is CatalogUiState.Success) {
-                    _uiState.value = CatalogUiState.Success(
-                        allProperties = initialData,
-                        filteredProperties = initialData
-                    )
-                }
+                _uiState.value = CatalogUiState.Success(
+                    allProperties = emptyList(),
+                    filteredProperties = emptyList()
+                )
             }
         }
     }

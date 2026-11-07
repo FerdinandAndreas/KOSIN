@@ -97,7 +97,7 @@ fun AuthScreen(
     var phone by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
-    var selectedRole by remember { mutableStateOf("tenant") } // "tenant" atau "owner" (Pengelola Kos)
+    var selectedGender by remember { mutableStateOf("Laki-laki") } // "Laki-laki" atau "Perempuan"
 
     var showForgotPasswordDialog by remember { mutableStateOf(false) }
     var forgotPasswordEmail by remember { mutableStateOf("") }
@@ -255,10 +255,10 @@ fun AuthScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             if (isRegister) {
-                // Selector Peran: Pencari Kos vs Pengelola Kos
+                // Selector Identitas Gender: Laki-laki vs Perempuan
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Text(
-                        text = "Daftar Sebagai",
+                        text = "Jenis Kelamin",
                         fontFamily = PlusJakartaSansFamily,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
@@ -279,16 +279,16 @@ fun AuthScreen(
                                 .weight(1f)
                                 .fillMaxHeight()
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(if (selectedRole == "tenant") AuthPurplePrimary else Color.Transparent)
-                                .clickable { selectedRole = "tenant" },
+                                .background(if (selectedGender == "Laki-laki") AuthPurplePrimary else Color.Transparent)
+                                .clickable { selectedGender = "Laki-laki" },
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = "Pencari Kos",
+                                text = "Laki-laki",
                                 fontFamily = PlusJakartaSansFamily,
                                 fontSize = 13.sp,
-                                fontWeight = if (selectedRole == "tenant") FontWeight.Bold else FontWeight.Medium,
-                                color = if (selectedRole == "tenant") Color.White else AuthTextDark
+                                fontWeight = if (selectedGender == "Laki-laki") FontWeight.Bold else FontWeight.Medium,
+                                color = if (selectedGender == "Laki-laki") Color.White else AuthTextDark
                             )
                         }
                         Box(
@@ -296,16 +296,16 @@ fun AuthScreen(
                                 .weight(1f)
                                 .fillMaxHeight()
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(if (selectedRole == "owner") AuthPurplePrimary else Color.Transparent)
-                                .clickable { selectedRole = "owner" },
+                                .background(if (selectedGender == "Perempuan") AuthPurplePrimary else Color.Transparent)
+                                .clickable { selectedGender = "Perempuan" },
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = "Pengelola Kos",
+                                text = "Perempuan",
                                 fontFamily = PlusJakartaSansFamily,
                                 fontSize = 13.sp,
-                                fontWeight = if (selectedRole == "owner") FontWeight.Bold else FontWeight.Medium,
-                                color = if (selectedRole == "owner") Color.White else AuthTextDark
+                                fontWeight = if (selectedGender == "Perempuan") FontWeight.Bold else FontWeight.Medium,
+                                color = if (selectedGender == "Perempuan") Color.White else AuthTextDark
                             )
                         }
                     }
@@ -602,8 +602,8 @@ fun AuthScreen(
                             fullName = fullName,
                             email = email,
                             phone = fullPhoneNumber,
+                            gender = selectedGender,
                             password = password,
-                            role = selectedRole,
                             onSuccess = onAuthSuccess
                         )
                     } else {

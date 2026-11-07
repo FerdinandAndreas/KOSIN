@@ -1,44 +1,24 @@
 package com.kosin.app.data.repository
 
 import android.util.Log
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseAuthUserCollisionException
+import com.google.firebase.firestore.FirebaseFirestore
 import com.kosin.app.core.security.AuthSecurityException
 import com.kosin.app.data.local.LockoutInfo
 import com.kosin.app.data.local.SessionManager
 import com.kosin.app.data.model.UserProfile
-import io.github.jan.supabase.SupabaseClient
-import io.github.jan.supabase.auth.auth
-import io.github.jan.supabase.auth.providers.builtin.Email
-import io.github.jan.supabase.postgrest.from
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.SerialName
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
 import javax.inject.Inject
 import javax.inject.Singleton
 
-@Serializable
-private data class ProfileRow(
-    val id: String,
-    @SerialName("full_name") val fullName: String = "",
-    val phone: String? = null,
-    @SerialName("avatar_url") val avatarUrl: String? = null,
-    @SerialName("is_admin") val isAdmin: Boolean = false,
-    @SerialName("is_active") val isActive: Boolean = true
-)
-
-@Serializable
-private data class OwnerProfileRow(
-    @SerialName("user_id") val userId: String,
-    @SerialName("business_name") val businessName: String = "",
-    @SerialName("is_active") val isActive: Boolean = true
-)
-
 @Singleton
 class AuthRepository @Inject constructor(
-    private val supabaseClient: SupabaseClient,
+    private val firebaseAuth: FirebaseAuth,
+    private val firestore: FirebaseFirestore,
     private val sessionManager: SessionManager
 ) {
     companion object {
@@ -71,16 +51,12 @@ class AuthRepository @Inject constructor(
         }
 
         try {
-            Log.d(TAG, "Attempting login with Supabase: $trimmedEmail")
-            supabaseClient.auth.signInWith(Email) {
-                this.email = trimmedEmail
-                this.password = password
-            }
-
-            val user = supabaseClient.auth.currentUserOrNull()
+            Log.d(TAG, "Attempting login with Firebase: $trimmedEmail")
+            val authResult = firebaseAuth.signInWithEmailAndPassword(trimmedEmail, password).await()
+            val user = authResult.user
                 ?: throw IllegalStateException("Pengguna tidak ditemukan setelah login")
 
-            val profile = fetchProfileFromRemote(user.id, trimmedEmail)
+            val profile = fetchProfileFromFirestore(user.uid, trimmedEmail)
             sessionManager.saveSession(profile)
             sessionManager.saveLocalRegistration(trimmedEmail, password, profile)
 
@@ -89,7 +65,7 @@ class AuthRepository @Inject constructor(
             Result.success(profile)
         } catch (e: Exception) {
             val errMsg = e.message.orEmpty()
-            Log.w(TAG, "Supabase sign in failed: $errMsg. Checking local registration & demo account.")
+            Log.w(TAG, "Firebase sign in failed: $errMsg. Checking local registration & demo account.")
 
             // 1. Cek apakah pengguna terdaftar di perangkat ini dengan kata sandi yang cocok
             val localUser = sessionManager.findLocalRegisteredUser(trimmedEmail, password)
@@ -108,6 +84,7 @@ class AuthRepository @Inject constructor(
                     fullName = if (trimmedEmail.contains("kuswanto", ignoreCase = true)) "Kuswanto Hadi" else "Naufal Rizqi",
                     email = trimmedEmail,
                     phone = "0812-9876-5432",
+                    gender = "Laki-laki",
                     isOwner = isDemoOwner,
                     currentKosName = "Kos Putra Mandiri",
                     currentRoomName = "Kamar 02"
@@ -117,22 +94,10 @@ class AuthRepository @Inject constructor(
                 return@withContext Result.success(demoProfile)
             }
 
-            // 3. Deteksi apakah kegagalan karena email belum dikonfirmasi di Supabase
-            if (errMsg.contains("confirm", ignoreCase = true) || errMsg.contains("verification", ignoreCase = true)) {
-                return@withContext Result.failure(
-                    Exception("Email Anda belum dikonfirmasi di Supabase. Silakan buka kotak masuk email $trimmedEmail dan klik tautan konfirmasi, atau matikan opsi 'Confirm Email' di Supabase Auth Settings.")
-                )
-            }
-
-            // 4. Catat kegagalan login pada perangkat ini (Aturan Pembatasan Berbasis Perangkat):
-            // - Percobaan 1–4: tidak dibatasi.
-            // - Percobaan ke-5: dibatasi selama 5 menit.
-            // - Pelanggaran berulang: ditingkatkan menjadi 15 menit.
-            // CATATAN: Akun pengguna di server TIDAK DIKUNCI sehingga pemilik asli tetap aman.
+            // 3. Catat kegagalan login pada perangkat ini (Aturan Pembatasan Berbasis Perangkat):
             val updatedLockout = sessionManager.recordDeviceFailedLogin()
             if (updatedLockout.isLocked) {
                 Log.e(TAG, "DEVICE RATE LIMIT APPLIED: Percobaan login dibatasi selama ${updatedLockout.remainingMinutes} menit.")
-                recordDeviceLockoutAudit(trimmedEmail, updatedLockout.remainingMinutes)
                 Result.failure(
                     AuthSecurityException.DeviceSuspended(updatedLockout.remainingMinutes)
                 )
@@ -148,13 +113,13 @@ class AuthRepository @Inject constructor(
     }
 
     /**
-     * Mengirimkan tautan pemulihan / reset kata sandi ke email pengguna.
+     * Mengirimkan tautan pemulihan / reset kata sandi ke email pengguna via Firebase.
      */
     suspend fun resetPassword(email: String): Result<Unit> = withContext(Dispatchers.IO) {
         val trimmed = email.trim()
         try {
             Log.d(TAG, "Requesting password reset for: $trimmed")
-            supabaseClient.auth.resetPasswordForEmail(trimmed)
+            firebaseAuth.sendPasswordResetEmail(trimmed).await()
             Result.success(Unit)
         } catch (e: Exception) {
             Log.w(TAG, "Password reset notice: ${e.message}")
@@ -163,38 +128,13 @@ class AuthRepository @Inject constructor(
         }
     }
 
-    /**
-     * Mencatat jejak audit pembatasan perangkat ke Supabase.
-     */
-    private suspend fun recordDeviceLockoutAudit(email: String, minutes: Long) {
-        val deviceId = sessionManager.getDeviceId()
-        Log.w(TAG, "Mencatat audit pembatasan perangkat: $deviceId, durasi: $minutes menit...")
-
-        try {
-            supabaseClient.from("audit_logs").insert(
-                mapOf(
-                    "action" to "DEVICE_RATE_LIMIT",
-                    "entity_type" to "auth_security",
-                    "metadata" to mapOf(
-                        "device_id" to deviceId,
-                        "target_email" to email,
-                        "lockout_minutes" to minutes,
-                        "reason" to "5 failed login attempts from this device. Device temporarily restricted.",
-                        "timestamp" to System.currentTimeMillis()
-                    )
-                )
-            )
-        } catch (e: Exception) {
-            Log.w(TAG, "Tidak dapat mencatat audit log ke Supabase: ${e.message}")
-        }
-    }
-
     suspend fun signUp(
         fullName: String,
         email: String,
         phone: String,
+        gender: String = "Laki-laki",
         password: String,
-        isOwnerRole: Boolean
+        isOwnerRole: Boolean = false
     ): Result<UserProfile> = withContext(Dispatchers.IO) {
         val trimmedEmail = email.trim()
         val trimmedFullName = fullName.trim()
@@ -202,83 +142,52 @@ class AuthRepository @Inject constructor(
 
         var remoteUserId: String? = null
         try {
-            Log.d(TAG, "Attempting registration with Supabase: $trimmedEmail")
-            supabaseClient.auth.signUpWith(Email) {
-                this.email = trimmedEmail
-                this.password = password
-                data = buildJsonObject {
-                    put("full_name", trimmedFullName)
-                    put("phone", trimmedPhone)
-                }
-            }
+            Log.d(TAG, "Attempting registration with Firebase: $trimmedEmail")
+            val authResult = firebaseAuth.createUserWithEmailAndPassword(trimmedEmail, password).await()
+            val user = authResult.user
+            remoteUserId = user?.uid
 
-            var user = supabaseClient.auth.currentUserOrNull()
-            if (user == null) {
-                try {
-                    supabaseClient.auth.signInWith(Email) {
-                        this.email = trimmedEmail
-                        this.password = password
-                    }
-                    user = supabaseClient.auth.currentUserOrNull()
-                } catch (_: Exception) {}
-            }
-            remoteUserId = user?.id
-
-            // Pastikan baris profiles dibuat/diperbarui di tabel Supabase profiles
             if (user != null) {
                 try {
-                    supabaseClient.from("profiles").upsert(
-                        buildJsonObject {
-                            put("id", user.id)
-                            put("full_name", trimmedFullName)
-                            put("phone", trimmedPhone)
-                            put("is_active", true)
-                        }
+                    val userMap = hashMapOf(
+                        "id" to user.uid,
+                        "fullName" to trimmedFullName,
+                        "email" to trimmedEmail,
+                        "phone" to trimmedPhone,
+                        "gender" to gender,
+                        "isOwner" to isOwnerRole,
+                        "isAdmin" to false,
+                        "currentKosName" to null,
+                        "currentRoomName" to null,
+                        "createdAt" to System.currentTimeMillis()
                     )
-                    Log.i(TAG, "Profil Supabase berhasil dibuat/diperbarui untuk ${user.id}")
+                    firestore.collection("users").document(user.uid).set(userMap).await()
+                    Log.i(TAG, "Profil Firestore berhasil dibuat untuk ${user.uid}")
                 } catch (pe: Exception) {
-                    Log.w(TAG, "Upsert profiles notice: ${pe.message}")
-                }
-
-                if (isOwnerRole) {
-                    try {
-                        supabaseClient.from("owner_profiles").upsert(
-                            buildJsonObject {
-                                put("user_id", user.id)
-                                put("business_name", "Kos $trimmedFullName")
-                                put("whatsapp_number", trimmedPhone)
-                                put("bank_name", "BCA")
-                                put("bank_account_number", "1234567890")
-                                put("bank_account_name", trimmedFullName)
-                                put("is_active", true)
-                            }
-                        )
-                    } catch (oe: Exception) {
-                        Log.w(TAG, "Upsert owner_profiles notice: ${oe.message}")
-                    }
+                    Log.w(TAG, "Firestore set user document notice: ${pe.message}")
                 }
             }
         } catch (e: Exception) {
             val errMsg = e.message.orEmpty()
-            Log.e(TAG, "Supabase sign up error: $errMsg", e)
+            Log.e(TAG, "Firebase sign up error: $errMsg", e)
 
-            if (errMsg.contains("already registered", ignoreCase = true) ||
+            if (e is FirebaseAuthUserCollisionException ||
                 errMsg.contains("already exists", ignoreCase = true) ||
-                errMsg.contains("user_already_exists", ignoreCase = true)
+                errMsg.contains("already in use", ignoreCase = true)
             ) {
                 return@withContext Result.failure(
                     Exception("Alamat email ini sudah terdaftar. Silakan langsung masuk ke akun Anda.")
                 )
             }
 
-            if (errMsg.contains("password", ignoreCase = true) && errMsg.contains("short", ignoreCase = true)) {
+            if (errMsg.contains("password", ignoreCase = true) && errMsg.contains("weak", ignoreCase = true)) {
                 return@withContext Result.failure(
                     Exception("Kata sandi belum memenuhi standar keamanan server.")
                 )
             }
 
             return@withContext Result.failure(
-                Exception("Pendaftaran ke database Supabase gagal: ${e.localizedMessage ?: "Periksa koneksi internet Anda."}")
+                Exception("Pendaftaran ke Firebase gagal: ${e.localizedMessage ?: "Periksa koneksi internet Anda."}")
             )
         }
 
@@ -288,13 +197,13 @@ class AuthRepository @Inject constructor(
             fullName = trimmedFullName,
             email = trimmedEmail,
             phone = trimmedPhone,
+            gender = gender,
             isOwner = isOwnerRole,
-            currentKosName = "Kos Putra Mandiri",
-            currentRoomName = "Kamar 02"
+            currentKosName = null,
+            currentRoomName = null
         )
 
-        // Simpan riwayat registrasi akun secara lokal agar jika pengguna log out,
-        // pengguna tetap dapat masuk kembali dengan email dan kata sandi yang telah didaftarkan
+        // Simpan riwayat registrasi akun secara lokal
         sessionManager.saveLocalRegistration(trimmedEmail, password, profile)
         sessionManager.saveSession(profile)
         Result.success(profile)
@@ -302,57 +211,57 @@ class AuthRepository @Inject constructor(
 
     suspend fun signOut(): Result<Unit> = withContext(Dispatchers.IO) {
         try {
-            supabaseClient.auth.signOut()
+            firebaseAuth.signOut()
         } catch (e: Exception) {
-            Log.e(TAG, "Supabase sign out error: ${e.message}")
+            Log.e(TAG, "Firebase sign out error: ${e.message}")
         } finally {
             sessionManager.clearSession()
         }
         Result.success(Unit)
     }
 
-    private suspend fun fetchProfileFromRemote(userId: String, email: String): UserProfile {
+    private suspend fun fetchProfileFromFirestore(userId: String, email: String): UserProfile {
         return try {
-            val profiles = supabaseClient.from("profiles")
-                .select {
-                    filter { eq("id", userId) }
-                }
-                .decodeList<ProfileRow>()
-            val profileRow = profiles.firstOrNull()
-
-            val isOwner = try {
-                val ownerRows = supabaseClient.from("owner_profiles")
-                    .select {
-                        filter { eq("user_id", userId) }
-                    }
-                    .decodeList<OwnerProfileRow>()
-                ownerRows.any { it.isActive } && sessionManager.getIsOwner()
-            } catch (e: Exception) {
-                false
+            val doc = firestore.collection("users").document(userId).get().await()
+            if (doc.exists()) {
+                val isOwner = doc.getBoolean("isOwner") ?: sessionManager.getIsOwner()
+                UserProfile(
+                    id = userId,
+                    fullName = doc.getString("fullName") ?: "Pengguna KOSIN",
+                    email = doc.getString("email") ?: email,
+                    phone = doc.getString("phone") ?: "-",
+                    gender = doc.getString("gender") ?: "Laki-laki",
+                    avatarUrl = doc.getString("avatarUrl"),
+                    isOwner = isOwner,
+                    isAdmin = doc.getBoolean("isAdmin") ?: false,
+                    currentKosName = doc.getString("currentKosName"),
+                    currentRoomName = doc.getString("currentRoomName")
+                )
+            } else {
+                val defaultName = email.substringBefore('@').replaceFirstChar { it.uppercase() }
+                UserProfile(
+                    id = userId,
+                    fullName = defaultName,
+                    email = email,
+                    phone = "-",
+                    gender = "Laki-laki",
+                    isOwner = sessionManager.getIsOwner(),
+                    currentKosName = null,
+                    currentRoomName = null
+                )
             }
-
-            UserProfile(
-                id = userId,
-                fullName = profileRow?.fullName?.ifBlank { "Pengguna KOSIN" } ?: "Pengguna KOSIN",
-                email = email,
-                phone = profileRow?.phone ?: "-",
-                avatarUrl = profileRow?.avatarUrl,
-                isOwner = isOwner,
-                isAdmin = profileRow?.isAdmin ?: false,
-                currentKosName = "Kos Putra Mandiri",
-                currentRoomName = "Kamar A2"
-            )
         } catch (e: Exception) {
-            Log.e(TAG, "Error fetching profile: ${e.message}")
+            Log.e(TAG, "Error fetching Firestore profile: ${e.message}")
             val defaultName = email.substringBefore('@').replaceFirstChar { it.uppercase() }
             UserProfile(
                 id = userId,
                 fullName = defaultName,
                 email = email,
                 phone = "-",
-                isOwner = false,
-                currentKosName = "Kos Putra Mandiri",
-                currentRoomName = "Kamar A2"
+                gender = "Laki-laki",
+                isOwner = sessionManager.getIsOwner(),
+                currentKosName = null,
+                currentRoomName = null
             )
         }
     }

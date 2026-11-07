@@ -459,11 +459,11 @@ fun HomeScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(32.dp),
+                        .padding(horizontal = 24.dp, vertical = 32.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
-                        text = "Tidak ada kos yang cocok dengan kriteria.",
+                        text = if (fullKosList.isEmpty()) "Belum ada kos terdaftar di Madiun.\nDaftarkan kos Anda sekarang!" else "Tidak ada kos yang cocok dengan kriteria filter.",
                         fontFamily = PlusJakartaSansFamily,
                         fontSize = 13.sp,
                         color = Color(0xFF787586),

@@ -103,7 +103,7 @@ fun OwnerRegisterStep2Screen(
     var latitude by remember { mutableDoubleStateOf(registrationData.latitude) }
     var longitude by remember { mutableDoubleStateOf(registrationData.longitude) }
     var propertyType by remember { mutableStateOf(registrationData.propertyType) }
-    var totalRoomsText by remember { mutableStateOf(registrationData.totalRooms.toString()) }
+    var totalRoomsText by remember { mutableStateOf(if (registrationData.totalRooms > 0) registrationData.totalRooms.toString() else "") }
 
     var showFullscreenMapDialog by remember { mutableStateOf(false) }
 

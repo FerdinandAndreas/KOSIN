@@ -25,17 +25,7 @@ class HomeViewModel @Inject constructor(
     private val propertyRepository: PropertyRepository
 ) : ViewModel() {
 
-    // Inisialisasi awal langsung dengan data siap pakai agar layar tidak pernah blank/stuck
-    private val initialData = propertyRepository.getFallbackMadiunProperties().map {
-        it.copy(isFavorite = propertyRepository.isFavorite(it.id))
-    }
-
-    private val _uiState = MutableStateFlow<HomeUiState>(
-        HomeUiState.Success(
-            allProperties = initialData,
-            filteredProperties = initialData
-        )
-    )
+    private val _uiState = MutableStateFlow<HomeUiState>(HomeUiState.Loading)
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
 
     private val _searchQuery = MutableStateFlow("")
@@ -49,7 +39,16 @@ class HomeViewModel @Inject constructor(
 
     init {
         observeFavorites()
+        observeCreatedProperties()
         loadProperties()
+    }
+
+    private fun observeCreatedProperties() {
+        viewModelScope.launch {
+            propertyRepository.createdProperties.collect {
+                loadProperties()
+            }
+        }
     }
 
     private fun observeFavorites() {
@@ -76,31 +75,16 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 val data = propertyRepository.getPublishedProperties()
-                if (data.isNotEmpty()) {
-                    val state = _uiState.value
-                    if (state is HomeUiState.Success) {
-                        _uiState.value = state.copy(
-                            allProperties = data,
-                            filteredProperties = data
-                        )
-                        applyFilter()
-                    } else {
-                        _uiState.value = HomeUiState.Success(
-                            allProperties = data,
-                            filteredProperties = data
-                        )
-                        applyFilter()
-                    }
-                }
+                _uiState.value = HomeUiState.Success(
+                    allProperties = data,
+                    filteredProperties = data
+                )
+                applyFilter()
             } catch (e: Exception) {
-                // Pertahankan data fallback jika terjadi kegagalan jaringan
-                val current = _uiState.value
-                if (current !is HomeUiState.Success) {
-                    _uiState.value = HomeUiState.Success(
-                        allProperties = initialData,
-                        filteredProperties = initialData
-                    )
-                }
+                _uiState.value = HomeUiState.Success(
+                    allProperties = emptyList(),
+                    filteredProperties = emptyList()
+                )
             }
         }
     }
