@@ -73,7 +73,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.kosin.app.core.components.KosinLogo
 import com.kosin.app.core.theme.PlusJakartaSansFamily
 
-// Warna spesifik Figma Auth (Image 5 & Image 6)
+// Warna spesifik Figma Auth
 private val AuthPurplePrimary = Color(0xFF5341CD)
 private val AuthPurpleSoftBg = Color(0xFFF1EBFF)
 private val AuthTextDark = Color(0xFF1B1736)
@@ -152,7 +152,7 @@ fun AuthScreen(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        // 1. Logo KOSIN & Subtitle (Figma Image 5 & 6)
+        // 1. Logo KOSIN & Subtitle
         KosinLogo(size = 72.dp)
 
         Spacer(modifier = Modifier.height(8.dp))
@@ -178,7 +178,7 @@ fun AuthScreen(
 
         Spacer(modifier = Modifier.height(24.dp))
 
-        // 2. Segmented Pill Tab: [ Masuk | Daftar ] (Image 5 & 6)
+        // 2. Segmented Pill Tab: [ Masuk | Daftar ]
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -555,7 +555,7 @@ fun AuthScreen(
 
         Spacer(modifier = Modifier.height(18.dp))
 
-        // 4. Syarat & Ketentuan Disclaimer (Image 5 & 6)
+        // 4. Syarat & Ketentuan Disclaimer
         Text(
             text = buildAnnotatedString {
                 append("Dengan mendaftar, Anda menyetujui ")
@@ -680,7 +680,7 @@ fun AuthScreen(
 
         Spacer(modifier = Modifier.height(28.dp))
 
-        // 7. Ilustrasi Dekorasi Bawah 'MADIUN SMART LIVING' (Image 5 & 6)
+        // 7. Ilustrasi Dekorasi Bawah 'MADIUN SMART LIVING'
         if (bottomIllustrationBitmap != null) {
             Image(
                 bitmap = bottomIllustrationBitmap,

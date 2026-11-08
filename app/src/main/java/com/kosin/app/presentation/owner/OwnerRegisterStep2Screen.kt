@@ -85,7 +85,7 @@ data class FacilityChipItem(
 )
 
 /**
- * Layar Step 2: Informasi Kos & Pin Lokasi GPS Interaktif (Figma Image #6)
+ * Layar Step 2: Informasi Kos & Pin Lokasi GPS Interaktif
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

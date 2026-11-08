@@ -70,7 +70,7 @@ private val TextMuted = Color(0xFF7A7694)
 private val RequiredRed = Color(0xFFE53935)
 
 /**
- * Layar Step 1: Data Diri Pemilik Kos (Figma Image #5)
+ * Layar Step 1: Data Diri Pemilik Kos
  */
 @Composable
 fun OwnerRegisterStep1Screen(
