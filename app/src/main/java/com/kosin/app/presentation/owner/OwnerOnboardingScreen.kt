@@ -67,7 +67,7 @@ fun OwnerOnboardingScreen(
     val context = LocalContext.current
     val scrollState = rememberScrollState()
 
-    // Memuat aset gambar ilustrasi registrasi pemilik kos (Image #1) secara instan & tanpa jeda
+    // Memuat aset gambar ilustrasi registrasi pemilik kos secara instan & tanpa jeda
     val illustrationBitmap = remember {
         try {
             context.assets.open("iconregistrasi.webp").use { stream ->

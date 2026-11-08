@@ -73,7 +73,7 @@ private val TextMuted = Color(0xFF7A7694)
 private val BorderCard = Color(0xFFEDE8FF)
 
 /**
- * Layar Kelola Properti Pemilik Kos (Figma Image #13)
+ * Layar Kelola Properti Pemilik Kos
  */
 @Composable
 fun OwnerPropertiesScreen(

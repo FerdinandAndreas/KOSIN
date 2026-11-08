@@ -133,7 +133,7 @@ class AuthViewModel @Inject constructor(
     }
 
     /**
-     * Fitur Lupa Kata Sandi: Mengirimkan tautan reset kata sandi ke email pengguna via Supabase.
+     * Fitur Lupa Kata Sandi: Mengirimkan tautan reset kata sandi ke email pengguna via Firebase
      */
     fun sendPasswordReset(email: String, onSent: () -> Unit) {
         val trimmed = email.trim()

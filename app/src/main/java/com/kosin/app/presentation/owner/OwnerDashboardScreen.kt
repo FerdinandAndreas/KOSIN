@@ -108,7 +108,7 @@ data class OwnerTenantSearchItem(
 )
 
 /**
- * Layar Dashboard Pemilik Kos (Figma Image #7)
+ * Layar Dashboard Pemilik Kos
  */
 @Composable
 fun OwnerDashboardScreen(
