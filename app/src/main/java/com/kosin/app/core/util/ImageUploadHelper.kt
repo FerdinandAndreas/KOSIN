@@ -19,7 +19,7 @@ import java.net.URLEncoder
 object ImageUploadHelper {
     private const val TAG = "ImageUploadHelper"
     // API key ImgBB gratis (pengguna dapat memasukkan key mereka sendiri kapan saja)
-    private const val DEFAULT_IMGBB_API_KEY = "3a0c0b8f44d82f7e71f98d0fa4476087"
+    private const val DEFAULT_IMGBB_API_KEY = "6a54ab52fedfc5849092302e83f7881d"
 
     /**
      * Mengunggah gambar ke hosting gratis ImgBB (tanpa kartu kredit).
@@ -31,17 +31,49 @@ object ImageUploadHelper {
         imageUri: Uri,
         apiKey: String = DEFAULT_IMGBB_API_KEY
     ): String = withContext(Dispatchers.IO) {
-        try {
-            // 1. Baca dan kompres gambar dari Uri
-            val inputStream = context.contentResolver.openInputStream(imageUri)
-            val bitmap = BitmapFactory.decodeStream(inputStream)
-            inputStream?.close()
+        val uriStr = imageUri.toString()
+        // Jika sudah merupakan link internet atau kosong, langsung kembalikan
+        if (uriStr.startsWith("http://") || uriStr.startsWith("https://") || uriStr.isBlank()) {
+            return@withContext uriStr
+        }
 
-            if (bitmap != null) {
+        try {
+            // 1. Baca dan kompres gambar dari Uri (mendukung content://, file://, dan asset://)
+            val originalBitmap = try {
+                if (uriStr.startsWith("file:///android_asset/")) {
+                    val assetPath = uriStr.removePrefix("file:///android_asset/")
+                    context.assets.open(assetPath).use { BitmapFactory.decodeStream(it) }
+                } else {
+                    context.contentResolver.openInputStream(imageUri)?.use { BitmapFactory.decodeStream(it) }
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "Gagal membaca stream gambar dari URI: ${e.message}")
+                null
+            }
+
+            if (originalBitmap != null) {
+                // Resize gambar jika terlalu besar agar upload instan (< 1 detik)
+                val maxDim = 1280
+                val bitmap = if (originalBitmap.width > maxDim || originalBitmap.height > maxDim) {
+                    val ratio = originalBitmap.width.toFloat() / originalBitmap.height.toFloat()
+                    val targetW: Int
+                    val targetH: Int
+                    if (ratio > 1) {
+                        targetW = maxDim
+                        targetH = (maxDim / ratio).toInt()
+                    } else {
+                        targetH = maxDim
+                        targetW = (maxDim * ratio).toInt()
+                    }
+                    Bitmap.createScaledBitmap(originalBitmap, targetW, targetH, true)
+                } else {
+                    originalBitmap
+                }
+
                 val outputStream = ByteArrayOutputStream()
                 bitmap.compress(Bitmap.CompressFormat.JPEG, 80, outputStream)
                 val imageBytes = outputStream.toByteArray()
-                val base64Image = Base64.encodeToString(imageBytes, Base64.DEFAULT)
+                val base64Image = Base64.encodeToString(imageBytes, Base64.NO_WRAP)
 
                 // 2. Coba upload ke ImgBB API
                 if (apiKey.isNotBlank()) {

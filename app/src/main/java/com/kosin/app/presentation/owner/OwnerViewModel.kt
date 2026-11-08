@@ -1,10 +1,12 @@
 package com.kosin.app.presentation.owner
 
+import android.content.Context
 import android.net.Uri
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.kosin.app.core.util.CurrencyUtils
+import com.kosin.app.core.util.ImageUploadHelper
 import com.kosin.app.data.local.AppMode
 import com.kosin.app.data.local.SessionManager
 import com.kosin.app.data.model.UserProfile
@@ -14,6 +16,7 @@ import com.kosin.app.presentation.owner.model.OwnerRegistrationData
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -113,6 +116,7 @@ enum class ActivityType {
 
 @HiltViewModel
 class OwnerViewModel @Inject constructor(
+    @ApplicationContext private val context: Context,
     private val firebaseAuth: FirebaseAuth,
     private val firestore: FirebaseFirestore,
     private val propertyRepository: PropertyRepository,
@@ -437,6 +441,15 @@ class OwnerViewModel @Inject constructor(
                 val profile = sessionManager.userSession.firstOrNull()
                 val currentUid = profile?.id ?: currentProfile.value?.id ?: firebaseAuth.currentUser?.uid ?: "usr-${System.currentTimeMillis()}"
 
+                // Upload KTP & Foto Selfie ke ImgBB jika dipilih dari galeri
+                val ktpUrl = if (form.ktpPhotoUri != null) {
+                    ImageUploadHelper.uploadImage(context, form.ktpPhotoUri!!)
+                } else form.ktpAssetName
+
+                val selfieUrl = if (form.selfiePhotoUri != null) {
+                    ImageUploadHelper.uploadImage(context, form.selfiePhotoUri!!)
+                } else form.selfieAssetName
+
                 // 1. Simpan ke database Firestore
                 try {
                     val ownerProfileData = hashMapOf(
@@ -445,6 +458,8 @@ class OwnerViewModel @Inject constructor(
                         "whatsapp" to form.whatsapp,
                         "nik" to form.nik,
                         "domicileAddress" to form.domicileAddress,
+                        "ktpUrl" to ktpUrl,
+                        "selfieUrl" to selfieUrl,
                         "bankName" to form.bankName,
                         "bankAccountNumber" to form.bankAccountNumber,
                         "bankAccountName" to form.bankAccountName,
@@ -583,6 +598,13 @@ class OwnerViewModel @Inject constructor(
         onSuccess: () -> Unit
     ) {
         viewModelScope.launch {
+            // Upload foto properti ke ImgBB jika dipilih dari galeri
+            val uploadedUrl = if (photoUri != null) {
+                ImageUploadHelper.uploadImage(context, photoUri)
+            } else {
+                "https://images.unsplash.com/photo-1555854877-bab0e564b8d5?w=600&auto=format&fit=crop&q=80"
+            }
+
             val currentUid = currentProfile.value?.id ?: firebaseAuth.currentUser?.uid ?: "usr-${System.currentTimeMillis()}"
             val result = propertyRepository.createProperty(
                 ownerId = currentUid,
@@ -599,7 +621,7 @@ class OwnerViewModel @Inject constructor(
                 depositPrice = 200000,
                 facilities = facilities,
                 rules = listOf("Batas bertamu 22.00 WIB", "Jaga kebersihan lingkungan bersama"),
-                photoUris = if (photoUri != null) listOf(photoUri.toString()) else emptyList(),
+                photoUris = listOf(uploadedUrl),
                 contactWhatsapp = currentProfile.value?.phone ?: "6287757771142"
             )
 
@@ -678,19 +700,24 @@ class OwnerViewModel @Inject constructor(
         onSuccess: () -> Unit
     ) {
         viewModelScope.launch {
+            val uploadedUrl = if (photoUri != null) {
+                ImageUploadHelper.uploadImage(context, photoUri)
+            } else null
+
             try {
-                firestore.collection("properties").document(propertyId).update(
-                    mapOf(
-                        "name" to name,
-                        "address" to address,
-                        "latitude" to latitude,
-                        "longitude" to longitude,
-                        "propertyType" to propertyType.lowercase(),
-                        "totalRooms" to totalRooms,
-                        "facilities" to facilities,
-                        "imageUrl" to (photoUri?.toString() ?: "")
-                    )
-                ).await()
+                val updateData = mutableMapOf<String, Any>(
+                    "name" to name,
+                    "address" to address,
+                    "latitude" to latitude,
+                    "longitude" to longitude,
+                    "propertyType" to propertyType.lowercase(),
+                    "totalRooms" to totalRooms,
+                    "facilities" to facilities
+                )
+                if (uploadedUrl != null) {
+                    updateData["imageUrl"] = uploadedUrl
+                }
+                firestore.collection("properties").document(propertyId).update(updateData).await()
                 Log.i(TAG, "Update properti '$name' sukses tersimpan ke Firestore!")
             } catch (e: Exception) {
                 Log.w(TAG, "Update properti notice: ${e.message}")
@@ -708,7 +735,7 @@ class OwnerViewModel @Inject constructor(
                     propertyType = propertyType.lowercase(),
                     totalRooms = totalRooms,
                     facilities = facilities,
-                    imageUrl = photoUri?.toString() ?: existing.imageUrl
+                    imageUrl = uploadedUrl ?: existing.imageUrl
                 )
                 currentList[index] = updated
                 _ownerProperties.value = currentList
@@ -725,7 +752,7 @@ class OwnerViewModel @Inject constructor(
                     propertyType = propertyType.lowercase(),
                     totalRooms = totalRooms,
                     facilities = facilities,
-                    imageUrl = photoUri?.toString() ?: _featuredProperty.value.imageUrl
+                    imageUrl = uploadedUrl ?: _featuredProperty.value.imageUrl
                 )
                 _featuredProperty.value = updated
             }
@@ -782,6 +809,13 @@ class OwnerViewModel @Inject constructor(
                 .joinToString("")
             val generatedCode = "KOS-$roomNumStr-$randomPart"
 
+            // Upload foto kamar ke ImgBB jika dipilih dari galeri
+            val uploadedUrl = if (photoUri != null) {
+                ImageUploadHelper.uploadImage(context, photoUri)
+            } else {
+                "https://images.unsplash.com/photo-1598928506311-c55ded91a20c?w=600&auto=format&fit=crop&q=80"
+            }
+
             val newRoom = OwnerRoomItem(
                 id = "room-${System.currentTimeMillis()}",
                 name = name,
@@ -791,7 +825,7 @@ class OwnerViewModel @Inject constructor(
                 status = status,
                 tenantName = if (status.equals("Terisi", true)) tenantName else null,
                 tenantPhone = if (status.equals("Terisi", true)) tenantPhone else null,
-                imageUrl = photoUri?.toString() ?: "https://images.unsplash.com/photo-1598928506311-c55ded91a20c?w=600&auto=format&fit=crop&q=80",
+                imageUrl = uploadedUrl,
                 facilities = facilities
             )
 
@@ -803,6 +837,7 @@ class OwnerViewModel @Inject constructor(
                     "name" to name,
                     "priceMonthlyIdr" to priceIdr,
                     "status" to status,
+                    "imageUrl" to uploadedUrl,
                     "roomCode" to generatedCode,
                     "tenantName" to tenantName,
                     "tenantPhone" to tenantPhone,
@@ -835,6 +870,11 @@ class OwnerViewModel @Inject constructor(
         onSuccess: () -> Unit
     ) {
         viewModelScope.launch {
+            // Upload foto kamar baru jika ada foto baru yang dipilih
+            val uploadedUrl = if (photoUri != null) {
+                ImageUploadHelper.uploadImage(context, photoUri)
+            } else null
+
             // Update ke database Firestore
             try {
                 val propId = _featuredProperty.value.id
@@ -844,6 +884,7 @@ class OwnerViewModel @Inject constructor(
                     "status" to status,
                     "facilities" to facilities
                 )
+                if (uploadedUrl != null) updateMap["imageUrl"] = uploadedUrl
                 if (tenantName != null) updateMap["tenantName"] = tenantName
                 if (tenantPhone != null) updateMap["tenantPhone"] = tenantPhone
                 if (roomCode != null) updateMap["roomCode"] = roomCode
@@ -859,12 +900,13 @@ class OwnerViewModel @Inject constructor(
             val index = current.indexOfFirst { it.id == roomId }
             if (index != -1) {
                 val existing = current[index]
+                val finalImageUrl = uploadedUrl ?: existing.imageUrl
                 current[index] = existing.copy(
                     name = name,
                     priceMonthlyIdr = priceIdr,
                     status = status,
                     facilities = facilities,
-                    imageUrl = photoUri?.toString() ?: existing.imageUrl,
+                    imageUrl = finalImageUrl,
                     tenantName = if (status.equals("Terisi", true)) (tenantName ?: existing.tenantName) else null,
                     tenantPhone = if (status.equals("Terisi", true)) (tenantPhone ?: existing.tenantPhone) else null,
                     roomCode = roomCode ?: existing.roomCode
