@@ -174,6 +174,7 @@ class PropertyRepository @Inject constructor(
             ownerName = ownerName.ifBlank { "Pemilik Kos" },
             ownerPhone = contactWhatsapp,
             primaryBadge = "Baru Terdaftar",
+            rules = if (rules.isNotEmpty()) rules else listOf("Gerbang malam 23:00", "Kamar dilarang merokok", "Tamu lawan jenis di lobi", "Hewan peliharaan tidak diizinkan"),
             rooms = listOf(
                 RoomUiModel(id = "$newId-r1", name = "Kamar 01", floor = "Lantai 1", typeName = "Standar", size = "3 x 3 m", priceIdr = priceMonthly, isAvailable = true),
                 RoomUiModel(id = "$newId-r2", name = "Kamar 02", floor = "Lantai 1", typeName = "Standar", size = "3 x 3 m", priceIdr = priceMonthly, isAvailable = true),
@@ -254,6 +255,8 @@ class PropertyRepository @Inject constructor(
         val totalRooms = (doc.getLong("totalRooms") ?: 4L).toInt()
         val availableRooms = (doc.getLong("availableRooms") ?: 2L).toInt()
         val rating = (doc.getDouble("rating") ?: 4.8).toFloat()
+        val rules = (doc.get("rules") as? List<*>)?.mapNotNull { it?.toString() }?.filter { it.isNotBlank() }
+            ?: listOf("Gerbang malam 23:00", "Kamar dilarang merokok", "Tamu lawan jenis di lobi", "Hewan peliharaan tidak diizinkan")
 
         return KosUiModel(
             id = id,
@@ -276,6 +279,7 @@ class PropertyRepository @Inject constructor(
             description = doc.getString("description") ?: "Kos nyaman, bersih, dan aman di lingkungan strategis Kota Madiun.",
             ownerName = doc.getString("ownerName") ?: "Pemilik Kos Madiun",
             ownerPhone = doc.getString("contactWhatsapp") ?: doc.getString("ownerPhone") ?: "6287757771142",
+            rules = rules,
             rooms = listOf(
                 RoomUiModel(id = "$id-r1", name = "Kamar A1", floor = "Lantai 1", typeName = "Tipe Standar", size = "3 x 3 m", priceIdr = priceIdr, isAvailable = true),
                 RoomUiModel(id = "$id-r2", name = "Kamar A2", floor = "Lantai 1", typeName = "Tipe Standar", size = "3 x 3 m", priceIdr = priceIdr, isAvailable = true),

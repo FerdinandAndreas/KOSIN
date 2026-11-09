@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.AcUnit
 import androidx.compose.material.icons.filled.Bathtub
 import androidx.compose.material.icons.filled.Bed
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.DoNotDisturb
@@ -1094,44 +1095,36 @@ fun DetailKosScreen(
                             color = DetailTextDark
                         )
 
-                        // 2x2 Grid Peraturan
-                        Row(modifier = Modifier.fillMaxWidth()) {
-                            Row(
-                                modifier = Modifier.weight(1f),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Icon(Icons.Default.Schedule, contentDescription = null, tint = DetailPurplePrimary, modifier = Modifier.size(15.dp))
-                                Text("Gerbang malam 23:00", fontFamily = PlusJakartaSansFamily, fontSize = 11.sp, color = DetailTextMuted)
-                            }
+                        // Daftar Peraturan Kos Riil
+                        val effectiveRules = if (kos.rules.isNotEmpty()) kos.rules else listOf(
+                            "Gerbang malam 23:00",
+                            "Kamar dilarang merokok",
+                            "Tamu lawan jenis di lobi",
+                            "Hewan peliharaan tidak diizinkan"
+                        )
 
-                            Row(
-                                modifier = Modifier.weight(1f),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Icon(Icons.Default.DoNotDisturb, contentDescription = null, tint = DetailPurplePrimary, modifier = Modifier.size(15.dp))
-                                Text("Kamar dilarang merokok", fontFamily = PlusJakartaSansFamily, fontSize = 11.sp, color = DetailTextMuted)
-                            }
-                        }
-
-                        Row(modifier = Modifier.fillMaxWidth()) {
-                            Row(
-                                modifier = Modifier.weight(1f),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Icon(Icons.Default.Group, contentDescription = null, tint = DetailPurplePrimary, modifier = Modifier.size(15.dp))
-                                Text("Tamu lawan jenis di lobi", fontFamily = PlusJakartaSansFamily, fontSize = 11.sp, color = DetailTextMuted)
-                            }
-
-                            Row(
-                                modifier = Modifier.weight(1f),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Icon(Icons.Default.Pets, contentDescription = null, tint = DetailPurplePrimary, modifier = Modifier.size(15.dp))
-                                Text("Hewan peliharaan tidak diizinkan", fontFamily = PlusJakartaSansFamily, fontSize = 11.sp, color = DetailTextMuted)
+                        effectiveRules.chunked(2).forEach { rulePair ->
+                            Row(modifier = Modifier.fillMaxWidth()) {
+                                rulePair.forEach { rule ->
+                                    val icon = when {
+                                        rule.contains("malam", true) || rule.contains("jam", true) || rule.contains("waktu", true) || rule.contains("22", true) || rule.contains("23", true) -> Icons.Default.Schedule
+                                        rule.contains("rokok", true) || rule.contains("larang", true) -> Icons.Default.DoNotDisturb
+                                        rule.contains("tamu", true) || rule.contains("lawan", true) || rule.contains("keluarga", true) -> Icons.Default.Group
+                                        rule.contains("hewan", true) || rule.contains("pet", true) -> Icons.Default.Pets
+                                        else -> Icons.Default.CheckCircle
+                                    }
+                                    Row(
+                                        modifier = Modifier.weight(1f),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Icon(icon, contentDescription = null, tint = DetailPurplePrimary, modifier = Modifier.size(15.dp))
+                                        Text(rule, fontFamily = PlusJakartaSansFamily, fontSize = 11.sp, color = DetailTextMuted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    }
+                                }
+                                if (rulePair.size == 1) {
+                                    Spacer(modifier = Modifier.weight(1f))
+                                }
                             }
                         }
                     }

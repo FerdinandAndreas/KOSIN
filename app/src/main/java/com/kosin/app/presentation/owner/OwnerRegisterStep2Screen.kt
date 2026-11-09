@@ -27,7 +27,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AcUnit
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bathtub
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.Kitchen
@@ -104,6 +106,8 @@ fun OwnerRegisterStep2Screen(
     var longitude by remember { mutableDoubleStateOf(registrationData.longitude) }
     var propertyType by remember { mutableStateOf(registrationData.propertyType) }
     var totalRoomsText by remember { mutableStateOf(if (registrationData.totalRooms > 0) registrationData.totalRooms.toString() else "") }
+    var priceText by remember { mutableStateOf(if (registrationData.priceMonthly > 0) registrationData.priceMonthly.toString() else "") }
+    var rulesText by remember { mutableStateOf(registrationData.rulesText) }
 
     var showFullscreenMapDialog by remember { mutableStateOf(false) }
 
@@ -425,7 +429,33 @@ fun OwnerRegisterStep2Screen(
 
             Spacer(modifier = Modifier.height(20.dp))
 
-            // Field 6: Fasilitas Utama
+            // Field 6: Harga Sewa per Bulan
+            FormLabel(label = "Harga Sewa per Bulan")
+            Spacer(modifier = Modifier.height(6.dp))
+            OutlinedTextField(
+                value = priceText,
+                onValueChange = { priceText = it.filter { ch -> ch.isDigit() } },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                colors = defaultFieldColors(),
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                leadingIcon = {
+                    Text(
+                        text = "Rp",
+                        fontFamily = PlusJakartaSansFamily,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = PrimaryPurple,
+                        modifier = Modifier.padding(start = 12.dp)
+                    )
+                },
+                placeholder = { Text("Contoh: 650000", color = TextMuted) }
+            )
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            // Field 7: Fasilitas Utama
             Text(
                 text = "Fasilitas Utama",
                 fontFamily = PlusJakartaSansFamily,
@@ -481,6 +511,92 @@ fun OwnerRegisterStep2Screen(
                 }
             }
 
+            Spacer(modifier = Modifier.height(20.dp))
+
+            // Field 8: Peraturan Kos
+            FormLabel(label = "Aturan Kos")
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = "Ketik aturan kos atau ketuk opsi cepat di bawah:",
+                fontFamily = PlusJakartaSansFamily,
+                fontSize = 11.5.sp,
+                color = TextMuted
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+
+            val commonRuleSuggestions = listOf(
+                "Gerbang malam 23:00",
+                "Batas bertamu 22.00 WIB",
+                "Dilarang merokok di kamar",
+                "Tamu lawan jenis di ruang tamu",
+                "Dilarang membawa hewan peliharaan",
+                "Wajib menjaga ketenangan"
+            )
+
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                commonRuleSuggestions.forEach { suggestion ->
+                    val currentLines = rulesText.lines().map { it.trim().removePrefix("-").trim() }.filter { it.isNotBlank() }
+                    val isAdded = currentLines.any { it.equals(suggestion, ignoreCase = true) }
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(if (isAdded) Color(0xFFEDE8FF) else Color(0xFFF6F4FD))
+                            .border(1.dp, if (isAdded) PrimaryPurple else Color(0xFFE4DCFF), RoundedCornerShape(8.dp))
+                            .clickable {
+                                if (isAdded) {
+                                    val remaining = currentLines.filter { !it.equals(suggestion, ignoreCase = true) }
+                                    rulesText = if (remaining.isNotEmpty()) remaining.joinToString("\n") { "- $it" } else ""
+                                } else {
+                                    val newLines = currentLines + suggestion
+                                    rulesText = newLines.joinToString("\n") { "- $it" }
+                                }
+                            }
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = if (isAdded) Icons.Default.Check else Icons.Default.Add,
+                                contentDescription = null,
+                                tint = if (isAdded) PrimaryPurple else Color(0xFF6B648C),
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = suggestion,
+                                fontFamily = PlusJakartaSansFamily,
+                                fontSize = 11.sp,
+                                fontWeight = if (isAdded) FontWeight.Bold else FontWeight.Normal,
+                                color = if (isAdded) PrimaryPurple else Color(0xFF2C225B)
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            OutlinedTextField(
+                value = rulesText,
+                onValueChange = { rulesText = it },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(115.dp),
+                shape = RoundedCornerShape(14.dp),
+                colors = defaultFieldColors(),
+                placeholder = {
+                    Text(
+                        text = "Ketik peraturan kos Anda di sini (pisahkan tiap baris)...",
+                        color = TextMuted,
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp
+                    )
+                }
+            )
+
             Spacer(modifier = Modifier.height(36.dp))
 
             // Tombol "Selanjutnya"
@@ -517,10 +633,26 @@ fun OwnerRegisterStep2Screen(
                         return@Button
                     }
 
+                    val priceVal = priceText.toIntOrNull() ?: 0
+                    if (priceVal <= 0) {
+                        Toast.makeText(context, "Harga sewa kos wajib diisi.", Toast.LENGTH_SHORT).show()
+                        return@Button
+                    }
+
                     if (selectedFacilities.isEmpty()) {
                         Toast.makeText(context, "Pilih minimal 1 fasilitas utama kos.", Toast.LENGTH_SHORT).show()
                         return@Button
                     }
+
+                    val parsedRules = rulesText.lines()
+                        .map { it.trim().removePrefix("-").trim() }
+                        .filter { it.isNotBlank() }
+                    val finalRules = if (parsedRules.isNotEmpty()) parsedRules else listOf(
+                        "Batas bertamu 22.00 WIB",
+                        "Dilarang merokok di kamar",
+                        "Tamu lawan jenis di ruang tamu",
+                        "Dilarang membawa hewan peliharaan"
+                    )
 
                     viewModel.updateStep2Data(
                         kosName = cleanKosName,
@@ -529,6 +661,9 @@ fun OwnerRegisterStep2Screen(
                         longitude = longitude,
                         propertyType = propertyType,
                         totalRooms = roomsCount,
+                        priceMonthly = priceVal,
+                        rules = finalRules,
+                        rulesText = rulesText,
                         facilities = selectedFacilities.toList()
                     )
                     onNavigateToStep3()

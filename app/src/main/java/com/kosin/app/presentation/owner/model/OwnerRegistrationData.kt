@@ -22,6 +22,9 @@ data class OwnerRegistrationData(
     var longitude: Double = 111.5239,
     var propertyType: String = "Putra", // Buttongroup default: Putra
     var totalRooms: Int = 0,
+    var priceMonthly: Int = 0,
+    var rules: MutableList<String> = mutableListOf("Batas jam bertamu 22.00 WIB", "Dilarang merokok di kamar", "Tamu lawan jenis di ruang tamu", "Dilarang membawa hewan peliharaan"),
+    var rulesText: String = "",
     var facilities: MutableList<String> = mutableListOf("Wi-Fi", "Parkir", "AC", "Kamar Mandi Dalam", "Dapur"),
 
     // Step 3: Dokumen & Rekening (Text field rekening kosong, pilihan bank, foto selfie, & persetujuan tetap otomatis)

@@ -393,6 +393,9 @@ class OwnerViewModel @Inject constructor(
         longitude: Double,
         propertyType: String,
         totalRooms: Int,
+        priceMonthly: Int = 0,
+        rules: List<String> = emptyList(),
+        rulesText: String = "",
         facilities: List<String>
     ) {
         _registrationData.value = _registrationData.value.copy(
@@ -402,6 +405,9 @@ class OwnerViewModel @Inject constructor(
             longitude = longitude,
             propertyType = propertyType,
             totalRooms = totalRooms,
+            priceMonthly = priceMonthly,
+            rules = if (rules.isNotEmpty()) rules.toMutableList() else _registrationData.value.rules,
+            rulesText = rulesText,
             facilities = facilities.toMutableList()
         )
     }
@@ -485,6 +491,8 @@ class OwnerViewModel @Inject constructor(
 
                 // 2. Terbitkan properti ke memori lokal & sinkronisasi langsung ke Firestore
                 val effectiveOwnerId = currentUid
+                val finalPrice = if (form.priceMonthly > 0) form.priceMonthly else 650000
+                val finalRules = if (form.rules.isNotEmpty()) form.rules else listOf("Batas jam bertamu 22.00 WIB", "Dilarang merokok di kamar", "Tamu lawan jenis di ruang tamu", "Dilarang membawa hewan peliharaan")
                 val createdKos = propertyRepository.createProperty(
                     ownerId = effectiveOwnerId,
                     ownerName = form.fullName,
@@ -496,10 +504,10 @@ class OwnerViewModel @Inject constructor(
                     district = "Taman",
                     latitude = form.latitude,
                     longitude = form.longitude,
-                    priceMonthly = 650000,
+                    priceMonthly = finalPrice,
                     depositPrice = 200000,
                     facilities = form.facilities,
-                    rules = listOf("Batas bertamu 22.00 WIB", "Jaga kebersihan lingkungan bersama"),
+                    rules = finalRules,
                     photoUris = listOf("https://images.unsplash.com/photo-1555854877-bab0e564b8d5?w=600&auto=format&fit=crop&q=80"),
                     contactWhatsapp = form.whatsapp
                 )
@@ -517,7 +525,9 @@ class OwnerViewModel @Inject constructor(
                     val fullKos = newKos.copy(
                         propertyType = resolvedType,
                         totalRooms = targetRoomsCount,
-                        availableRooms = targetRoomsCount
+                        availableRooms = targetRoomsCount,
+                        priceIdr = finalPrice,
+                        rules = finalRules
                     )
                     _featuredProperty.value = fullKos
                     _ownerProperties.value = listOf(fullKos)
@@ -536,7 +546,7 @@ class OwnerViewModel @Inject constructor(
                             name = "Kamar $roomNumStr",
                             propertyId = fullKos.id,
                             roomCode = roomCode,
-                            priceMonthlyIdr = 650000,
+                            priceMonthlyIdr = finalPrice,
                             status = "Tersedia",
                             facilities = form.facilities
                         )
@@ -545,7 +555,7 @@ class OwnerViewModel @Inject constructor(
                             "id" to roomId,
                             "propertyId" to fullKos.id,
                             "name" to "Kamar $roomNumStr",
-                            "priceMonthlyIdr" to 650000,
+                            "priceMonthlyIdr" to finalPrice,
                             "status" to "available",
                             "roomCode" to roomCode,
                             "facilities" to form.facilities,
@@ -593,6 +603,8 @@ class OwnerViewModel @Inject constructor(
         longitude: Double,
         propertyType: String,
         totalRooms: Int,
+        priceMonthly: Int = 650000,
+        rules: List<String> = listOf("Batas jam bertamu 22.00 WIB", "Dilarang merokok di kamar", "Tamu lawan jenis di ruang tamu", "Dilarang membawa hewan peliharaan"),
         facilities: List<String>,
         photoUri: Uri?,
         onSuccess: () -> Unit
@@ -606,6 +618,9 @@ class OwnerViewModel @Inject constructor(
             }
 
             val currentUid = currentProfile.value?.id ?: firebaseAuth.currentUser?.uid ?: "usr-${System.currentTimeMillis()}"
+            val finalPrice = if (priceMonthly > 0) priceMonthly else 650000
+            val finalRules = if (rules.isNotEmpty()) rules else listOf("Batas jam bertamu 22.00 WIB", "Dilarang merokok di kamar", "Tamu lawan jenis di ruang tamu", "Dilarang membawa hewan peliharaan")
+
             val result = propertyRepository.createProperty(
                 ownerId = currentUid,
                 ownerName = currentProfile.value?.fullName ?: "Pemilik Kos",
@@ -617,10 +632,10 @@ class OwnerViewModel @Inject constructor(
                 district = "Taman",
                 latitude = latitude,
                 longitude = longitude,
-                priceMonthly = 650000,
+                priceMonthly = finalPrice,
                 depositPrice = 200000,
                 facilities = facilities,
-                rules = listOf("Batas bertamu 22.00 WIB", "Jaga kebersihan lingkungan bersama"),
+                rules = finalRules,
                 photoUris = listOf(uploadedUrl),
                 contactWhatsapp = currentProfile.value?.phone ?: "6287757771142"
             )
@@ -628,7 +643,9 @@ class OwnerViewModel @Inject constructor(
             result.onSuccess { newKos ->
                 val fullKos = newKos.copy(
                     totalRooms = totalRooms,
-                    availableRooms = totalRooms
+                    availableRooms = totalRooms,
+                    priceIdr = finalPrice,
+                    rules = finalRules
                 )
                 _ownerProperties.value = listOf(fullKos) + _ownerProperties.value.filter { it.id != fullKos.id }
                 _totalProperties.value = _ownerProperties.value.size
@@ -647,7 +664,7 @@ class OwnerViewModel @Inject constructor(
                         name = "Kamar $roomNumStr",
                         propertyId = fullKos.id,
                         roomCode = roomCode,
-                        priceMonthlyIdr = 650000,
+                        priceMonthlyIdr = finalPrice,
                         status = "Tersedia",
                         facilities = facilities
                     )
@@ -656,7 +673,7 @@ class OwnerViewModel @Inject constructor(
                         "id" to roomId,
                         "propertyId" to fullKos.id,
                         "name" to "Kamar $roomNumStr",
-                        "priceMonthlyIdr" to 650000,
+                        "priceMonthlyIdr" to finalPrice,
                         "status" to "available",
                         "roomCode" to roomCode,
                         "facilities" to facilities,
@@ -695,6 +712,8 @@ class OwnerViewModel @Inject constructor(
         longitude: Double,
         propertyType: String,
         totalRooms: Int,
+        priceMonthly: Int = 650000,
+        rules: List<String> = emptyList(),
         facilities: List<String>,
         photoUri: Uri?,
         onSuccess: () -> Unit
@@ -704,6 +723,9 @@ class OwnerViewModel @Inject constructor(
                 ImageUploadHelper.uploadImage(context, photoUri)
             } else null
 
+            val finalPrice = if (priceMonthly > 0) priceMonthly else 650000
+            val finalRules = if (rules.isNotEmpty()) rules else listOf("Batas jam bertamu 22.00 WIB", "Dilarang merokok di kamar", "Tamu lawan jenis di ruang tamu", "Dilarang membawa hewan peliharaan")
+
             try {
                 val updateData = mutableMapOf<String, Any>(
                     "name" to name,
@@ -712,6 +734,8 @@ class OwnerViewModel @Inject constructor(
                     "longitude" to longitude,
                     "propertyType" to propertyType.lowercase(),
                     "totalRooms" to totalRooms,
+                    "priceMonthlyIdr" to finalPrice,
+                    "rules" to finalRules,
                     "facilities" to facilities
                 )
                 if (uploadedUrl != null) {
@@ -734,6 +758,8 @@ class OwnerViewModel @Inject constructor(
                     longitude = longitude,
                     propertyType = propertyType.lowercase(),
                     totalRooms = totalRooms,
+                    priceIdr = finalPrice,
+                    rules = finalRules,
                     facilities = facilities,
                     imageUrl = uploadedUrl ?: existing.imageUrl
                 )
@@ -751,6 +777,8 @@ class OwnerViewModel @Inject constructor(
                     longitude = longitude,
                     propertyType = propertyType.lowercase(),
                     totalRooms = totalRooms,
+                    priceIdr = finalPrice,
+                    rules = finalRules,
                     facilities = facilities,
                     imageUrl = uploadedUrl ?: _featuredProperty.value.imageUrl
                 )

@@ -90,5 +90,6 @@ data class KosUiModel(
     val ownerPhone: String = "6287757771142",
     val primaryBadge: String? = null,
     val secondaryBadge: String? = null,
+    val rules: List<String> = listOf("Gerbang malam 23:00", "Kamar dilarang merokok", "Tamu lawan jenis di lobi", "Hewan peliharaan tidak diizinkan"),
     val rooms: List<RoomUiModel> = emptyList()
 )
