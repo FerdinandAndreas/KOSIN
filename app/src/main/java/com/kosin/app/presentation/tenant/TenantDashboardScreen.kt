@@ -3,6 +3,7 @@ package com.kosin.app.presentation.tenant
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -23,193 +24,333 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.outlined.Chat
 import androidx.compose.material.icons.filled.Bed
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.HeadsetMic
+import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.ReceiptLong
-import androidx.compose.material.icons.filled.SwapHoriz
-import androidx.compose.material.icons.filled.Wifi
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
 import com.kosin.app.core.theme.PlusJakartaSansFamily
 import com.kosin.app.presentation.owner.OwnerViewModel
 
+// Warna tema resmi Dashboard Penghuni
 private val TenantPrimaryPurple = Color(0xFF5B3CEE)
-private val TenantDarkPurple = Color(0xFF4C2DD9)
+private val TenantHeaderGradientStart = Color(0xFF5B3CEE)
+private val TenantHeaderGradientEnd = Color(0xFF6B45F3)
+private val TenantBackground = Color(0xFFF8F9FD)
 private val TextDark = Color(0xFF1B1736)
-private val TextMuted = Color(0xFF7A7694)
-private val BorderCard = Color(0xFFEDE8FF)
-private val StatusGreen = Color(0xFF10B981)
+private val TextMuted = Color(0xFF6B6785)
+private val CardBorderColor = Color(0xFFF0ECFD)
+private val SoftLavenderBg = Color(0xFFEDE9FE)
+private val QuickAccessBg = Color(0xFFF0ECFD)
+private val QuickAccessBorder = Color(0xFFE5DEFA)
+private val ActiveBadgeGreen = Color(0xFF22C55E)
+private val PendingBadgeBg = Color(0xFFFFEDD5)
+private val PendingBadgeBorder = Color(0xFFFDBA74)
+private val PendingBadgeText = Color(0xFFEA580C)
+
+/**
+ * Bentuk lengkungan gelombang organik untuk bagian bawah header ungu.
+ * Menurun lebih dalam di sisi kiri (di bawah avatar) lalu melengkung naik ke sisi kanan.
+ */
+class TenantHeaderWaveShape : Shape {
+    override fun createOutline(
+        size: Size,
+        layoutDirection: LayoutDirection,
+        density: Density
+    ): Outline {
+        val path = Path().apply {
+            val rightHeight = size.height - with(density) { 36.dp.toPx() }
+            val leftHeight = size.height - with(density) { 10.dp.toPx() }
+            val dipBottom = size.height + with(density) { 16.dp.toPx() }
+
+            moveTo(0f, 0f)
+            lineTo(size.width, 0f)
+            lineTo(size.width, rightHeight)
+            cubicTo(
+                size.width * 0.65f, rightHeight + with(density) { 8.dp.toPx() },
+                size.width * 0.28f, dipBottom,
+                0f, leftHeight
+            )
+            close()
+        }
+        return Outline.Generic(path)
+    }
+}
 
 /**
  * Layar Dashboard Penghuni Kos (Kos yang Saya Huni)
- * Catatan: Frame dasar ini telah terintegrasi dengan logika navigasi dan persistensi status sewa,
- * dan dapat langsung disesuaikan lebih lanjut saat desain frame final penghuni siap.
+ * Berdasarkan desain Figma High Fidelity (Image #2)
  */
 @Composable
 fun TenantDashboardScreen(
     viewModel: OwnerViewModel,
     onSwitchToSeekerMode: () -> Unit,
     onNavigateBack: () -> Unit,
+    onNavigateToProfile: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val currentProfile by viewModel.currentProfile.collectAsState()
 
-    val tenantName = currentProfile?.fullName?.ifBlank { "Penghuni Kos" } ?: "Penghuni Kos"
-    val kosName = currentProfile?.currentKosName?.ifBlank { "Belum ada kos terhubung" } ?: "Belum ada kos terhubung"
-    val roomName = currentProfile?.currentRoomName?.ifBlank { "-" } ?: "-"
+    // Data tampilan dengan fallback sesuai desain Image #2
+    val tenantName = currentProfile?.fullName?.ifBlank { "Kuswanto Hadi" } ?: "Kuswanto Hadi"
+    val kosName = currentProfile?.currentKosName?.ifBlank { "Kos Putra Mandiri" } ?: "Kos Putra Mandiri"
+    val roomName = currentProfile?.currentRoomName?.ifBlank { "Kamar 01" } ?: "Kamar 01"
+    val kosAddress = "Jl. Anggrek No. 12, Madiun"
+    val rentPriceText = "Rp 750.000"
+    val billAmountText = "Rp 750.000"
+    val dueDateText = "25 Nov 2026"
+    val kosPhotoAsset = "kos_putra_madiun_jaya.png"
+
+    var showProfileDialog by remember { mutableStateOf(false) }
+
+    // Dialog Pengaturan / Profil Penghuni & Navigasi Mode
+    if (showProfileDialog) {
+        AlertDialog(
+            onDismissRequest = { showProfileDialog = false },
+            title = {
+                Text(
+                    text = "Mode Penghuni Kos",
+                    fontFamily = PlusJakartaSansFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 18.sp,
+                    color = TextDark
+                )
+            },
+            text = {
+                Column {
+                    Text(
+                        text = "Masuk sebagai: $tenantName\nHunian: $kosName ($roomName)",
+                        fontFamily = PlusJakartaSansFamily,
+                        fontSize = 14.sp,
+                        color = TextMuted
+                    )
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Text(
+                        text = "Anda dapat beralih kembali ke mode pencari kos kapan saja.",
+                        fontFamily = PlusJakartaSansFamily,
+                        fontSize = 13.sp,
+                        color = TextMuted
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showProfileDialog = false
+                        onSwitchToSeekerMode()
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = TenantPrimaryPurple),
+                    shape = RoundedCornerShape(50)
+                ) {
+                    Text(
+                        text = "Mode Pencari",
+                        fontFamily = PlusJakartaSansFamily,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showProfileDialog = false }) {
+                    Text(
+                        text = "Tutup",
+                        fontFamily = PlusJakartaSansFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        color = TenantPrimaryPurple
+                    )
+                }
+            },
+            shape = RoundedCornerShape(22.dp),
+            containerColor = Color.White
+        )
+    }
 
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xFFF9F8FD)),
+            .background(TenantBackground),
         contentPadding = PaddingValues(bottom = 36.dp)
     ) {
-        // 1. Header Ungu Gradien + Navigasi Beralih Mode
+        // 1. Header Ungu Lengkung Organik
         item {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .clip(TenantHeaderWaveShape())
                     .background(
                         Brush.verticalGradient(
-                            listOf(TenantPrimaryPurple, TenantDarkPurple)
+                            listOf(TenantHeaderGradientStart, TenantHeaderGradientEnd)
                         )
                     )
                     .statusBarsPadding()
                     .padding(horizontal = 20.dp)
-                    .padding(top = 12.dp, bottom = 28.dp)
+                    .padding(top = 12.dp, bottom = 48.dp)
             ) {
-                Column {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    // Avatar & Salam
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        // Avatar Bulat Putih Bersih
+                        Box(
+                            modifier = Modifier
+                                .size(64.dp)
+                                .clip(CircleShape)
+                                .background(Color.White),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(40.dp)
-                                    .clip(CircleShape)
-                                    .background(Color.White.copy(alpha = 0.2f))
-                                    .clickable { onNavigateBack() },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                    contentDescription = "Kembali",
-                                    tint = Color.White,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-
-                            Column {
-                                Text(
-                                    text = "Mode Penghuni Kos",
-                                    fontFamily = PlusJakartaSansFamily,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = Color.White.copy(alpha = 0.85f)
-                                )
-                                Text(
-                                    text = "Kos yang Saya Huni",
-                                    fontFamily = PlusJakartaSansFamily,
-                                    fontSize = 18.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.White
+                            if (!currentProfile?.avatarUrl.isNullOrBlank()) {
+                                AsyncImage(
+                                    model = currentProfile?.avatarUrl,
+                                    contentDescription = "Foto Profil",
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .clip(CircleShape),
+                                    contentScale = ContentScale.Crop
                                 )
                             }
                         }
 
-                        // Tombol Beralih ke Mode Pencari Kos
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(20.dp))
-                                .background(Color.White)
-                                .clickable { onSwitchToSeekerMode() }
-                                .padding(horizontal = 12.dp, vertical = 7.dp)
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        Column {
+                            Text(
+                                text = "Selamat datang,",
+                                fontFamily = PlusJakartaSansFamily,
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.Normal,
+                                color = Color.White.copy(alpha = 0.9f)
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = tenantName,
+                                fontFamily = PlusJakartaSansFamily,
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White,
+                                letterSpacing = (-0.4).sp
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+
+                            // Badge Putih "Penghuni Kos"
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .background(Color.White)
+                                    .padding(horizontal = 12.dp, vertical = 4.5.dp)
                             ) {
-                                Icon(
-                                    imageVector = Icons.Default.SwapHoriz,
-                                    contentDescription = "Beralih",
-                                    tint = TenantPrimaryPurple,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Text(
-                                    text = "Mode Pencari",
-                                    fontFamily = PlusJakartaSansFamily,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = TenantPrimaryPurple
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Home,
+                                        contentDescription = null,
+                                        tint = TenantPrimaryPurple,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Text(
+                                        text = "Penghuni Kos",
+                                        fontFamily = PlusJakartaSansFamily,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = TenantPrimaryPurple
+                                    )
+                                }
                             }
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(18.dp))
-
-                    // Chip Status Penghuni Aktif
+                    // Dua Tombol Aksi Bulat di Kanan Atas (Pesan & Profil)
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
+                        // Tombol Pesan / Chat
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(StatusGreen)
-                                .padding(horizontal = 10.dp, vertical = 4.dp)
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .background(Color.White)
+                                .clickable {
+                                    val intent = Intent(
+                                        Intent.ACTION_VIEW,
+                                        Uri.parse("https://wa.me/6287757771142?text=Halo%20Pemilik%20Kos,%20saya%20penghuni%20Kamar%2001.")
+                                    )
+                                    context.startActivity(intent)
+                                },
+                            contentAlignment = Alignment.Center
                         ) {
-                            Text(
-                                text = "Penghuni Aktif",
-                                fontFamily = PlusJakartaSansFamily,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.Chat,
+                                contentDescription = "Pesan",
+                                tint = TenantPrimaryPurple,
+                                modifier = Modifier.size(20.dp)
                             )
                         }
 
-                        Text(
-                            text = "Selamat datang, $tenantName",
-                            fontFamily = PlusJakartaSansFamily,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = Color.White.copy(alpha = 0.95f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        // Tombol Profil / Menu
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .background(Color.White)
+                                .clickable { onNavigateToProfile() },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Person,
+                                contentDescription = "Profil Penghuni",
+                                tint = TenantPrimaryPurple,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -220,306 +361,624 @@ fun TenantDashboardScreen(
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp)
-                    .padding(top = 14.dp)
-                    .shadow(elevation = 4.dp, shape = RoundedCornerShape(22.dp), spotColor = Color(0x221B1736)),
+                    .padding(horizontal = 16.dp)
+                    .padding(top = 10.dp)
+                    .shadow(
+                        elevation = 3.dp,
+                        shape = RoundedCornerShape(22.dp),
+                        spotColor = Color(0x1F22185C)
+                    ),
                 shape = RoundedCornerShape(22.dp),
                 colors = CardDefaults.cardColors(containerColor = Color.White),
-                border = CardDefaults.outlinedCardBorder().copy(
-                    brush = androidx.compose.ui.graphics.SolidColor(BorderCard)
-                )
+                border = BorderStroke(1.dp, CardBorderColor)
             ) {
-                Column(
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(18.dp)
+                        .padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                    // Foto Kos dengan Badge Hijau "Aktif"
+                    Box(
+                        modifier = Modifier
+                            .size(112.dp)
+                            .clip(RoundedCornerShape(16.dp))
                     ) {
-                        Column {
-                            Text(
-                                text = kosName,
-                                fontFamily = PlusJakartaSansFamily,
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = TextDark
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                        AsyncImage(
+                            model = "file:///android_asset/$kosPhotoAsset",
+                            contentDescription = kosName,
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Crop
+                        )
+
+                        // Badge "Aktif" di Kiri Bawah Foto
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomStart)
+                                .padding(6.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(ActiveBadgeGreen)
+                                .padding(horizontal = 8.dp, vertical = 3.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
                                 Icon(
-                                    imageVector = Icons.Default.LocationOn,
+                                    imageVector = Icons.Default.CheckCircle,
                                     contentDescription = null,
-                                    tint = TenantPrimaryPurple,
-                                    modifier = Modifier.size(14.dp)
+                                    tint = Color.White,
+                                    modifier = Modifier.size(11.dp)
                                 )
-                                Spacer(modifier = Modifier.width(4.dp))
                                 Text(
-                                    text = "Jl. Anggrek No. 12, Taman, Kota Madiun",
+                                    text = "Aktif",
                                     fontFamily = PlusJakartaSansFamily,
-                                    fontSize = 12.sp,
-                                    color = TextMuted
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White
                                 )
                             }
                         }
+                    }
 
-                        Box(
-                            modifier = Modifier
-                                .size(46.dp)
-                                .clip(CircleShape)
-                                .background(Color(0xFFEDE8FF)),
-                            contentAlignment = Alignment.Center
-                        ) {
+                    Spacer(modifier = Modifier.width(14.dp))
+
+                    // Detail Kos & Kamar
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = kosName,
+                            fontFamily = PlusJakartaSansFamily,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = TextDark
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+
+                        Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
-                                imageVector = Icons.Default.Home,
+                                imageVector = Icons.Default.LocationOn,
                                 contentDescription = null,
                                 tint = TenantPrimaryPurple,
-                                modifier = Modifier.size(24.dp)
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Spacer(modifier = Modifier.width(3.dp))
+                            Text(
+                                text = kosAddress,
+                                fontFamily = PlusJakartaSansFamily,
+                                fontSize = 11.5.sp,
+                                color = TextMuted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
-                    }
 
-                    Spacer(modifier = Modifier.height(16.dp))
-                    HorizontalDivider(color = Color(0xFFF1EEFC), thickness = 1.dp)
-                    Spacer(modifier = Modifier.height(16.dp))
+                        Spacer(modifier = Modifier.height(14.dp))
 
-                    // Detail Kamar Dihuni
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        TenantDetailItem(
-                            icon = Icons.Default.Bed,
-                            label = "Unit Kamar",
-                            value = roomName
-                        )
-                        TenantDetailItem(
-                            icon = Icons.Default.CalendarMonth,
-                            label = "Jatuh Tempo",
-                            value = "10 Nov 2026"
-                        )
-                    }
+                        // Baris Informasi Kamar & Harga Sewa
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            // Nomor Kamar
+                            Column {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Bed,
+                                        contentDescription = null,
+                                        tint = TenantPrimaryPurple,
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                    Text(
+                                        text = "Nomor Kamar",
+                                        fontFamily = PlusJakartaSansFamily,
+                                        fontSize = 10.sp,
+                                        color = TextMuted
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = roomName,
+                                    fontFamily = PlusJakartaSansFamily,
+                                    fontSize = 14.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = TextDark
+                                )
+                            }
 
-                    Spacer(modifier = Modifier.height(12.dp))
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Box(
+                                modifier = Modifier
+                                    .width(1.dp)
+                                    .height(28.dp)
+                                    .background(Color(0xFFEBE8F5))
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        TenantDetailItem(
-                            icon = Icons.Default.ReceiptLong,
-                            label = "Sewa Bulanan",
-                            value = "Rp 650.000"
-                        )
-                        TenantDetailItem(
-                            icon = Icons.Default.CheckCircle,
-                            label = "Status Pembayaran",
-                            value = "Lunas (Nov 2026)",
-                            valueColor = StatusGreen
-                        )
+                            // Harga Sewa
+                            Column {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.ReceiptLong,
+                                        contentDescription = null,
+                                        tint = TenantPrimaryPurple,
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                    Text(
+                                        text = "Harga Sewa",
+                                        fontFamily = PlusJakartaSansFamily,
+                                        fontSize = 10.sp,
+                                        color = TextMuted
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Row(
+                                    verticalAlignment = Alignment.Bottom,
+                                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Text(
+                                        text = rentPriceText,
+                                        fontFamily = PlusJakartaSansFamily,
+                                        fontSize = 14.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = TextDark
+                                    )
+                                    Text(
+                                        text = "/ Bulan",
+                                        fontFamily = PlusJakartaSansFamily,
+                                        fontSize = 9.5.sp,
+                                        color = Color(0xFF9CA3AF)
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
         }
 
-        // 3. Fasilitas Kamar yang Dihuni
+        // 3. Tagihan Bulan Ini
         item {
             Spacer(modifier = Modifier.height(20.dp))
-            SectionHeader(title = "Fasilitas Kamar Saya")
+
+            // Header Bagian
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .width(4.dp)
+                            .height(18.dp)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(TenantPrimaryPurple)
+                    )
+                    Text(
+                        text = "Tagihan Bulan Ini",
+                        fontFamily = PlusJakartaSansFamily,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = TextDark
+                    )
+                }
+
+                Text(
+                    text = "Lihat semua",
+                    fontFamily = PlusJakartaSansFamily,
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = TenantPrimaryPurple,
+                    modifier = Modifier.clickable {
+                        Toast.makeText(context, "Membuka seluruh riwayat tagihan", Toast.LENGTH_SHORT).show()
+                    }
+                )
+            }
+
             Spacer(modifier = Modifier.height(10.dp))
 
+            // Kartu Tagihan
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp),
-                shape = RoundedCornerShape(18.dp),
+                    .padding(horizontal = 16.dp)
+                    .shadow(
+                        elevation = 3.dp,
+                        shape = RoundedCornerShape(22.dp),
+                        spotColor = Color(0x1F22185C)
+                    ),
+                shape = RoundedCornerShape(22.dp),
                 colors = CardDefaults.cardColors(containerColor = Color.White),
-                border = CardDefaults.outlinedCardBorder().copy(
-                    brush = androidx.compose.ui.graphics.SolidColor(BorderCard)
-                )
+                border = BorderStroke(1.dp, CardBorderColor)
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    val facilities = listOf(
-                        "Wi-Fi Kecepatan Tinggi (Password: kosinmadiun2026)",
-                        "Pendingin Ruangan (AC)",
-                        "Kamar Mandi Dalam & Kloset Duduk",
-                        "Kasur Springbed & Bantal",
-                        "Lemari Pakaian & Meja Belajar"
-                    )
-
-                    facilities.forEachIndexed { index, fac ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            modifier = Modifier.padding(vertical = 4.dp)
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.CheckCircle,
-                                contentDescription = null,
-                                tint = TenantPrimaryPurple,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Text(
-                                text = fac,
-                                fontFamily = PlusJakartaSansFamily,
-                                fontSize = 13.sp,
-                                color = TextDark
-                            )
+                            // Icon Kalender Ungu
+                            Box(
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(SoftLavenderBg),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.CalendarMonth,
+                                    contentDescription = null,
+                                    tint = TenantPrimaryPurple,
+                                    modifier = Modifier.size(26.dp)
+                                )
+                            }
+
+                            Column {
+                                Text(
+                                    text = billAmountText,
+                                    fontFamily = PlusJakartaSansFamily,
+                                    fontSize = 21.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = TextDark
+                                )
+                                Spacer(modifier = Modifier.height(3.dp))
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Schedule,
+                                        contentDescription = null,
+                                        tint = TenantPrimaryPurple,
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                    Text(
+                                        text = "Jatuh Tempo : $dueDateText",
+                                        fontFamily = PlusJakartaSansFamily,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = TenantPrimaryPurple
+                                    )
+                                }
+                            }
                         }
-                        if (index < facilities.size - 1) {
-                            Spacer(modifier = Modifier.height(6.dp))
+
+                        // Badge "Belum Dibayar" Oranye
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(PendingBadgeBg)
+                                .border(1.dp, PendingBadgeBorder, RoundedCornerShape(50))
+                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Error,
+                                    contentDescription = null,
+                                    tint = PendingBadgeText,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Text(
+                                    text = "Belum Dibayar",
+                                    fontFamily = PlusJakartaSansFamily,
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = PendingBadgeText
+                                )
+                            }
                         }
                     }
-                }
-            }
-        }
 
-        // 4. Aksi Cepat Penghuni
-        item {
-            Spacer(modifier = Modifier.height(20.dp))
-            SectionHeader(title = "Layanan Penghuni")
-            Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(16.dp))
 
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                // Hubungi Pemilik Kos
-                Button(
-                    onClick = {
-                        val intent = Intent(
-                            Intent.ACTION_VIEW,
-                            Uri.parse("https://wa.me/6287757771142?text=Halo%20Bapak%20Pemilik%20Kos,%20saya%20penghuni%20Kamar%20A2.")
-                        )
-                        context.startActivity(intent)
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(50.dp),
-                    shape = RoundedCornerShape(25.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = TenantPrimaryPurple)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    // Tombol Bayar Tagihan
+                    Button(
+                        onClick = {
+                            Toast.makeText(context, "Membuka formulir pembayaran tagihan...", Toast.LENGTH_SHORT).show()
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp),
+                        shape = RoundedCornerShape(25.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = TenantPrimaryPurple)
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.HeadsetMic,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(18.dp)
-                        )
                         Text(
-                            text = "Hubungi Pemilik Kos",
+                            text = "Bayar Tagihan",
                             fontFamily = PlusJakartaSansFamily,
-                            fontSize = 14.sp,
+                            fontSize = 14.5.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White
                         )
                     }
                 }
+            }
+        }
 
-                // Tombol Keluar dari Kos / Kembali ke Mode Pencari Kos
-                OutlinedButton(
-                    onClick = onSwitchToSeekerMode,
+        // 4. Akses Cepat (4 Menu Utama Penghuni)
+        item {
+            Spacer(modifier = Modifier.height(20.dp))
+
+            // Header Akses Cepat
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .height(50.dp),
-                    shape = RoundedCornerShape(25.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = Color.White,
-                        contentColor = TenantPrimaryPurple
-                    ),
-                    border = ButtonDefaults.outlinedButtonBorder().copy(
-                        brush = androidx.compose.ui.graphics.SolidColor(TenantPrimaryPurple)
-                    )
+                        .width(4.dp)
+                        .height(18.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(TenantPrimaryPurple)
+                )
+                Text(
+                    text = "Akses Cepat",
+                    fontFamily = PlusJakartaSansFamily,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = TextDark
+                )
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // 4 Tombol Akses Cepat
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                TenantQuickAccessCard(
+                    assetName = "tagihansaya.webp",
+                    title = "Tagihan\nSaya",
+                    onClick = {
+                        Toast.makeText(context, "Membuka menu Tagihan Saya", Toast.LENGTH_SHORT).show()
+                    },
+                    modifier = Modifier.weight(1f)
+                )
+
+                TenantQuickAccessCard(
+                    assetName = "riwayatbayar.webp",
+                    title = "Riwayat\nBayar",
+                    onClick = {
+                        Toast.makeText(context, "Membuka menu Riwayat Bayar", Toast.LENGTH_SHORT).show()
+                    },
+                    modifier = Modifier.weight(1f)
+                )
+
+                TenantQuickAccessCard(
+                    assetName = "pengaduan.webp",
+                    title = "Pengaduan\n ",
+                    onClick = {
+                        Toast.makeText(context, "Membuka menu Pengaduan Fasilitas", Toast.LENGTH_SHORT).show()
+                    },
+                    modifier = Modifier.weight(1f)
+                )
+
+                TenantQuickAccessCard(
+                    assetName = "infohunian.webp",
+                    title = "Info\nHunian",
+                    onClick = {
+                        Toast.makeText(context, "Membuka menu Info Hunian", Toast.LENGTH_SHORT).show()
+                    },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+
+        // 5. Informasi Terbaru
+        item {
+            Spacer(modifier = Modifier.height(20.dp))
+
+            // Header Informasi Terbaru
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.SwapHoriz,
-                            contentDescription = null,
-                            tint = TenantPrimaryPurple,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Text(
-                            text = "Kembali ke Dashboard Utama / Pencari Kos",
-                            fontFamily = PlusJakartaSansFamily,
-                            fontSize = 13.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = TenantPrimaryPurple
-                        )
-                    }
+                    Box(
+                        modifier = Modifier
+                            .width(4.dp)
+                            .height(18.dp)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(TenantPrimaryPurple)
+                    )
+                    Text(
+                        text = "Informasi Terbaru",
+                        fontFamily = PlusJakartaSansFamily,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = TextDark
+                    )
                 }
+
+                Text(
+                    text = "Lihat semua",
+                    fontFamily = PlusJakartaSansFamily,
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = TenantPrimaryPurple,
+                    modifier = Modifier.clickable {
+                        Toast.makeText(context, "Membuka semua pengumuman", Toast.LENGTH_SHORT).show()
+                    }
+                )
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // Daftar Kartu Informasi
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                // Kartu 1: Pengumuman dari Pemilik
+                TenantAnnouncementCard(
+                    icon = Icons.Default.Campaign,
+                    title = "Pengumuman dari Pemilik",
+                    description = "Untuk menjaga kenyamanan bersama,harap menjaga kebersihan area kos.",
+                    onClick = {
+                        Toast.makeText(context, "Membuka detail pengumuman", Toast.LENGTH_SHORT).show()
+                    }
+                )
+
+                // Kartu 2: Pengingat Pembayaran
+                TenantAnnouncementCard(
+                    icon = Icons.Default.Notifications,
+                    title = "Pengingat Pembayaran",
+                    description = "Untuk menjaga kenyamanan bersama,harap menjaga kebersihan area kos.",
+                    onClick = {
+                        Toast.makeText(context, "Membuka detail pengingat", Toast.LENGTH_SHORT).show()
+                    }
+                )
             }
         }
     }
 }
 
+/**
+ * Komponen Kartu Akses Cepat dengan Aset Gambar Asli dari Desain Figma
+ */
 @Composable
-private fun TenantDetailItem(
-    icon: ImageVector,
-    label: String,
-    value: String,
-    valueColor: Color = TextDark
+private fun TenantQuickAccessCard(
+    assetName: String,
+    title: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    Column {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(18.dp))
+            .background(QuickAccessBg)
+            .border(1.dp, QuickAccessBorder, RoundedCornerShape(18.dp))
+            .clickable { onClick() }
+            .padding(vertical = 12.dp, horizontal = 4.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = TenantPrimaryPurple,
-                modifier = Modifier.size(14.dp)
+            AsyncImage(
+                model = "file:///android_asset/$assetName",
+                contentDescription = title,
+                modifier = Modifier.size(50.dp),
+                contentScale = ContentScale.Fit
             )
+            Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = label,
+                text = title,
                 fontFamily = PlusJakartaSansFamily,
-                fontSize = 11.sp,
-                color = TextMuted
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.Bold,
+                color = TextDark,
+                textAlign = TextAlign.Center,
+                lineHeight = 14.sp
             )
         }
-        Spacer(modifier = Modifier.height(2.dp))
-        Text(
-            text = value,
-            fontFamily = PlusJakartaSansFamily,
-            fontSize = 13.5.sp,
-            fontWeight = FontWeight.Bold,
-            color = valueColor
-        )
     }
 }
 
+/**
+ * Komponen Baris Kartu Informasi / Pengumuman Pemilik Kos
+ */
 @Composable
-private fun SectionHeader(title: String) {
-    Row(
+private fun TenantAnnouncementCard(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    description: String,
+    onClick: () -> Unit
+) {
+    Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .clickable { onClick() }
+            .shadow(
+                elevation = 2.dp,
+                shape = RoundedCornerShape(18.dp),
+                spotColor = Color(0x14201658)
+            ),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        border = BorderStroke(1.dp, CardBorderColor)
     ) {
-        Box(
+        Row(
             modifier = Modifier
-                .width(4.dp)
-                .height(18.dp)
-                .clip(RoundedCornerShape(2.dp))
-                .background(TenantPrimaryPurple)
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(
-            text = title,
-            fontFamily = PlusJakartaSansFamily,
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Bold,
-            color = TextDark
-        )
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // Icon Bulat Ungu
+            Box(
+                modifier = Modifier
+                    .size(42.dp)
+                    .clip(CircleShape)
+                    .background(SoftLavenderBg),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = TenantPrimaryPurple,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+
+            Spacer(modifier = Modifier.width(12.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    fontFamily = PlusJakartaSansFamily,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = TextDark
+                )
+                Spacer(modifier = Modifier.height(3.dp))
+                Text(
+                    text = description,
+                    fontFamily = PlusJakartaSansFamily,
+                    fontSize = 11.5.sp,
+                    color = TextMuted,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    lineHeight = 15.sp
+                )
+            }
+
+            Spacer(modifier = Modifier.width(8.dp))
+
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = "Detail",
+                tint = Color(0xFF9CA3AF),
+                modifier = Modifier.size(20.dp)
+            )
+        }
     }
 }

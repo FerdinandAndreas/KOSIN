@@ -56,6 +56,7 @@ sealed class Screen(
 
     // Mode Penghuni (Kos yang Dihuni)
     object TenantDashboard : Screen("tenant_dashboard", "Dashboard Penghuni", KosinIcons.NavHome, KosinIcons.NavHomeOutlined)
+    object TenantProfile : Screen("tenant_profile", "Profil Penghuni", KosinIcons.NavProfile, KosinIcons.NavProfileOutlined)
 
     companion object {
         val bottomNavItems = listOf(Home, Catalog, Map, Favorites, Profile)

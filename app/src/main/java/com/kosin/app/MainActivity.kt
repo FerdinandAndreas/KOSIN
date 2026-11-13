@@ -48,6 +48,7 @@ import com.kosin.app.presentation.owner.OwnerRoomsScreen
 import com.kosin.app.presentation.owner.OwnerViewModel
 import com.kosin.app.presentation.profile.ProfileScreen
 import com.kosin.app.presentation.tenant.TenantDashboardScreen
+import com.kosin.app.presentation.tenant.TenantProfileScreen
 import androidx.hilt.navigation.compose.hiltViewModel
 import dagger.hilt.android.AndroidEntryPoint
 
@@ -530,6 +531,26 @@ fun MainApp() {
                                 navController.navigate(Screen.Home.route) {
                                     popUpTo(0) { inclusive = true }
                                 }
+                            }
+                        }
+                    },
+                    onNavigateToProfile = {
+                        navController.navigate(Screen.TenantProfile.route) {
+                            launchSingleTop = true
+                        }
+                    }
+                )
+            }
+
+            // 23. Profil Penghuni Kos (Figma High Fidelity Image #3)
+            composable(Screen.TenantProfile.route) {
+                TenantProfileScreen(
+                    viewModel = ownerViewModel,
+                    onNavigateBack = { navController.popBackStack() },
+                    onLogoutSuccess = {
+                        ownerViewModel.logout {
+                            navController.navigate(Screen.Home.route) {
+                                popUpTo(0) { inclusive = true }
                             }
                         }
                     }
