@@ -47,7 +47,9 @@ import com.kosin.app.presentation.owner.OwnerRegisterStep3Screen
 import com.kosin.app.presentation.owner.OwnerRoomsScreen
 import com.kosin.app.presentation.owner.OwnerViewModel
 import com.kosin.app.presentation.profile.ProfileScreen
+import com.kosin.app.presentation.tenant.TenantBillsScreen
 import com.kosin.app.presentation.tenant.TenantDashboardScreen
+import com.kosin.app.presentation.tenant.TenantInvoiceHistoryScreen
 import com.kosin.app.presentation.tenant.TenantProfileScreen
 import androidx.hilt.navigation.compose.hiltViewModel
 import dagger.hilt.android.AndroidEntryPoint
@@ -538,6 +540,16 @@ fun MainApp() {
                         navController.navigate(Screen.TenantProfile.route) {
                             launchSingleTop = true
                         }
+                    },
+                    onNavigateToInvoiceHistory = {
+                        navController.navigate(Screen.TenantInvoiceHistory.route) {
+                            launchSingleTop = true
+                        }
+                    },
+                    onNavigateToBills = {
+                        navController.navigate(Screen.TenantBills.route) {
+                            launchSingleTop = true
+                        }
                     }
                 )
             }
@@ -552,6 +564,27 @@ fun MainApp() {
                             navController.navigate(Screen.Home.route) {
                                 popUpTo(0) { inclusive = true }
                             }
+                        }
+                    }
+                )
+            }
+
+            // 24. Riwayat Tagihan Penghuni Kos (Figma High Fidelity Image #4)
+            composable(Screen.TenantInvoiceHistory.route) {
+                TenantInvoiceHistoryScreen(
+                    viewModel = ownerViewModel,
+                    onNavigateBack = { navController.popBackStack() }
+                )
+            }
+
+            // 25. Tagihan Saya Penghuni Kos (Figma High Fidelity Image #6)
+            composable(Screen.TenantBills.route) {
+                TenantBillsScreen(
+                    viewModel = ownerViewModel,
+                    onNavigateBack = { navController.popBackStack() },
+                    onNavigateToInvoiceHistory = {
+                        navController.navigate(Screen.TenantInvoiceHistory.route) {
+                            launchSingleTop = true
                         }
                     }
                 )

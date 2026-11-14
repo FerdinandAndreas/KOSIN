@@ -129,6 +129,8 @@ fun TenantDashboardScreen(
     onSwitchToSeekerMode: () -> Unit,
     onNavigateBack: () -> Unit,
     onNavigateToProfile: () -> Unit = {},
+    onNavigateToInvoiceHistory: () -> Unit = {},
+    onNavigateToBills: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -572,13 +574,13 @@ fun TenantDashboardScreen(
                 }
 
                 Text(
-                    text = "Lihat semua",
+                    text = "Lihat Detail",
                     fontFamily = PlusJakartaSansFamily,
                     fontSize = 12.5.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = TenantPrimaryPurple,
                     modifier = Modifier.clickable {
-                        Toast.makeText(context, "Membuka seluruh riwayat tagihan", Toast.LENGTH_SHORT).show()
+                        onNavigateToBills()
                     }
                 )
             }
@@ -688,22 +690,32 @@ fun TenantDashboardScreen(
 
                     // Tombol Bayar Tagihan
                     Button(
-                        onClick = {
-                            Toast.makeText(context, "Membuka formulir pembayaran tagihan...", Toast.LENGTH_SHORT).show()
-                        },
+                        onClick = onNavigateToBills,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(48.dp),
                         shape = RoundedCornerShape(25.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = TenantPrimaryPurple)
                     ) {
-                        Text(
-                            text = "Bayar Tagihan",
-                            fontFamily = PlusJakartaSansFamily,
-                            fontSize = 14.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Text(
+                                text = "Bayar Tagihan Sekarang",
+                                fontFamily = PlusJakartaSansFamily,
+                                fontSize = 14.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -749,24 +761,20 @@ fun TenantDashboardScreen(
                 TenantQuickAccessCard(
                     assetName = "tagihansaya.webp",
                     title = "Tagihan\nSaya",
-                    onClick = {
-                        Toast.makeText(context, "Membuka menu Tagihan Saya", Toast.LENGTH_SHORT).show()
-                    },
+                    onClick = onNavigateToBills,
                     modifier = Modifier.weight(1f)
                 )
 
                 TenantQuickAccessCard(
                     assetName = "riwayatbayar.webp",
-                    title = "Riwayat\nBayar",
-                    onClick = {
-                        Toast.makeText(context, "Membuka menu Riwayat Bayar", Toast.LENGTH_SHORT).show()
-                    },
+                    title = "Riwayat\nTagihan",
+                    onClick = onNavigateToInvoiceHistory,
                     modifier = Modifier.weight(1f)
                 )
 
                 TenantQuickAccessCard(
                     assetName = "pengaduan.webp",
-                    title = "Pengaduan\n ",
+                    title = "Pengaduan",
                     onClick = {
                         Toast.makeText(context, "Membuka menu Pengaduan Fasilitas", Toast.LENGTH_SHORT).show()
                     },
@@ -842,6 +850,7 @@ fun TenantDashboardScreen(
                     icon = Icons.Default.Campaign,
                     title = "Pengumuman dari Pemilik",
                     description = "Untuk menjaga kenyamanan bersama,harap menjaga kebersihan area kos.",
+                    timeText = "2 hari yang lalu",
                     onClick = {
                         Toast.makeText(context, "Membuka detail pengumuman", Toast.LENGTH_SHORT).show()
                     }
@@ -852,6 +861,7 @@ fun TenantDashboardScreen(
                     icon = Icons.Default.Notifications,
                     title = "Pengingat Pembayaran",
                     description = "Untuk menjaga kenyamanan bersama,harap menjaga kebersihan area kos.",
+                    timeText = "1 minggu yang lalu",
                     onClick = {
                         Toast.makeText(context, "Membuka detail pengingat", Toast.LENGTH_SHORT).show()
                     }
@@ -912,6 +922,7 @@ private fun TenantAnnouncementCard(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     title: String,
     description: String,
+    timeText: String? = null,
     onClick: () -> Unit
 ) {
     Card(
@@ -969,6 +980,27 @@ private fun TenantAnnouncementCard(
                     overflow = TextOverflow.Ellipsis,
                     lineHeight = 15.sp
                 )
+
+                if (!timeText.isNullOrBlank()) {
+                    Spacer(modifier = Modifier.height(5.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Schedule,
+                            contentDescription = null,
+                            tint = Color(0xFF9CA3AF),
+                            modifier = Modifier.size(12.dp)
+                        )
+                        Text(
+                            text = timeText,
+                            fontFamily = PlusJakartaSansFamily,
+                            fontSize = 10.5.sp,
+                            color = Color(0xFF9CA3AF)
+                        )
+                    }
+                }
             }
 
             Spacer(modifier = Modifier.width(8.dp))

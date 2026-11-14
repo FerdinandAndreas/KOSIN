@@ -58,6 +58,7 @@ sealed class Screen(
     object TenantDashboard : Screen("tenant_dashboard", "Dashboard Penghuni", KosinIcons.NavHome, KosinIcons.NavHomeOutlined)
     object TenantProfile : Screen("tenant_profile", "Profil Penghuni", KosinIcons.NavProfile, KosinIcons.NavProfileOutlined)
     object TenantInvoiceHistory : Screen("tenant_invoice_history", "Riwayat Tagihan", KosinIcons.PropertyApartment, KosinIcons.PropertyApartmentOutlined)
+    object TenantBills : Screen("tenant_bills", "Tagihan Saya", KosinIcons.PropertyApartment, KosinIcons.PropertyApartmentOutlined)
 
     companion object {
         val bottomNavItems = listOf(Home, Catalog, Map, Favorites, Profile)
