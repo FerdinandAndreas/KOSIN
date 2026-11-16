@@ -26,17 +26,21 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -75,7 +79,6 @@ private val ActiveGreenText = Color(0xFF16A34A)
 
 /**
  * Layar Tagihan Saya untuk Mode Penghuni Kos
- * Berdasarkan desain Figma High Fidelity (Image #6)
  */
 @Composable
 fun TenantBillsScreen(
@@ -95,14 +98,18 @@ fun TenantBillsScreen(
     val kosPhotoAsset = "kos_putra_madiun_jaya.png"
 
     var showPaymentDialog by remember { mutableStateOf(false) }
+    var currentBillStatus by remember { mutableStateOf("Belum Dibayar") } // "Belum Dibayar", "Menunggu Verifikasi", "Lunas"
+    var uploadedFileName by remember { mutableStateOf<String?>(null) }
 
-    // Dialog Pembayaran Tagihan
+    // Dialog Pembayaran Tagihan Interaktif
     if (showPaymentDialog) {
+        var selectedMethod by remember { mutableStateOf("Transfer Bank BCA") }
+
         AlertDialog(
             onDismissRequest = { showPaymentDialog = false },
             title = {
                 Text(
-                    text = "Pembayaran Tagihan Sewa",
+                    text = "Konfirmasi Pembayaran",
                     fontFamily = PlusJakartaSansFamily,
                     fontWeight = FontWeight.Bold,
                     fontSize = 18.sp,
@@ -112,40 +119,109 @@ fun TenantBillsScreen(
             text = {
                 Column {
                     Text(
-                        text = "Transfer ke Rekening Pemilik Kos:",
+                        text = "Metode Pembayaran:",
                         fontFamily = PlusJakartaSansFamily,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = TextDark
                     )
-                    Spacer(modifier = Modifier.height(6.dp))
+                    Spacer(modifier = Modifier.height(4.dp))
+
+                    listOf("Transfer Bank BCA (1234 5678 9012)", "Bank Mandiri (9876 5432 1000)", "QRIS / GoPay / ShopeePay").forEach { method ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { selectedMethod = method }
+                                .padding(vertical = 2.dp)
+                        ) {
+                            RadioButton(
+                                selected = (selectedMethod == method),
+                                onClick = { selectedMethod = method },
+                                colors = RadioButtonDefaults.colors(selectedColor = TenantPrimaryPurple)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = method,
+                                fontFamily = PlusJakartaSansFamily,
+                                fontSize = 12.5.sp,
+                                color = TextDark
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+                    HorizontalDivider(color = CardBorderColor, thickness = 1.dp)
+                    Spacer(modifier = Modifier.height(8.dp))
+
                     Text(
-                        text = "Bank BCA: 1234 5678 9012\na.n. Kosin Properti Madiun\nTotal: $billAmountText",
+                        text = "Nominal: $billAmountText",
                         fontFamily = PlusJakartaSansFamily,
                         fontSize = 14.sp,
                         color = TenantPrimaryPurple,
-                        fontWeight = FontWeight.Medium
+                        fontWeight = FontWeight.Bold
                     )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Text(
-                        text = "Setelah melakukan transfer, silakan konfirmasi dan kirimkan bukti bayar ke pemilik kos.",
-                        fontFamily = PlusJakartaSansFamily,
-                        fontSize = 12.sp,
-                        color = TextMuted
-                    )
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    // Simulasi Unggah Bukti Bayar
+                    OutlinedButton(
+                        onClick = {
+                            uploadedFileName = "Bukti_Transfer_Nopember2026.jpg"
+                            Toast.makeText(context, "Bukti transfer berhasil diunggah!", Toast.LENGTH_SHORT).show()
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, TenantPrimaryPurple)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.CloudUpload,
+                                contentDescription = null,
+                                tint = TenantPrimaryPurple,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = if (uploadedFileName != null) uploadedFileName!! else "Unggah Bukti Transfer",
+                                fontFamily = PlusJakartaSansFamily,
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = TenantPrimaryPurple
+                            )
+                        }
+                    }
+
+                    if (uploadedFileName != null) {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "✓ Bukti pembayaran siap dikirimkan.",
+                            fontFamily = PlusJakartaSansFamily,
+                            fontSize = 11.sp,
+                            color = ActiveGreenText,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
                 }
             },
             confirmButton = {
                 Button(
                     onClick = {
-                        showPaymentDialog = false
-                        Toast.makeText(context, "Permintaan pembayaran tagihan berhasil diproses!", Toast.LENGTH_SHORT).show()
+                        if (uploadedFileName == null) {
+                            Toast.makeText(context, "Silakan unggah bukti transfer terlebih dahulu.", Toast.LENGTH_SHORT).show()
+                        } else {
+                            showPaymentDialog = false
+                            currentBillStatus = "Menunggu Verifikasi"
+                            Toast.makeText(context, "Bukti pembayaran berhasil dikirim! Menunggu konfirmasi pemilik kos.", Toast.LENGTH_LONG).show()
+                        }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = TenantPrimaryPurple),
                     shape = RoundedCornerShape(50)
                 ) {
                     Text(
-                        text = "Konfirmasi Pembayaran",
+                        text = "Kirim Bukti Bayar",
                         fontFamily = PlusJakartaSansFamily,
                         fontWeight = FontWeight.Bold,
                         color = Color.White
@@ -155,7 +231,7 @@ fun TenantBillsScreen(
             dismissButton = {
                 TextButton(onClick = { showPaymentDialog = false }) {
                     Text(
-                        text = "Tutup",
+                        text = "Batal",
                         fontFamily = PlusJakartaSansFamily,
                         fontWeight = FontWeight.SemiBold,
                         color = TenantPrimaryPurple
@@ -215,7 +291,7 @@ fun TenantBillsScreen(
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = "Sampaikan keluhan atau laporan\nterkait kos Anda",
+                            text = "Kelola tagihan sewa bulanan kos Anda",
                             fontFamily = PlusJakartaSansFamily,
                             fontSize = 12.sp,
                             color = TextMuted,
@@ -287,7 +363,7 @@ fun TenantBillsScreen(
                             )
                             Spacer(modifier = Modifier.height(3.dp))
                             Text(
-                                text = billAmountText,
+                                text = if (currentBillStatus == "Lunas") "Rp 0" else billAmountText,
                                 fontFamily = PlusJakartaSansFamily,
                                 fontSize = 20.sp,
                                 fontWeight = FontWeight.Bold,
@@ -296,31 +372,87 @@ fun TenantBillsScreen(
                         }
                     }
 
-                    // Badge "Belum Dibayar" Oranye
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(PendingBadgeBg)
-                            .border(1.dp, PendingBadgeBorder, RoundedCornerShape(50))
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                    // Dynamic Status Badge
+                    if (currentBillStatus == "Belum Dibayar") {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(PendingBadgeBg)
+                                .border(1.dp, PendingBadgeBorder, RoundedCornerShape(50))
+                                .padding(horizontal = 8.dp, vertical = 4.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.Error,
-                                contentDescription = null,
-                                tint = PendingBadgeText,
-                                modifier = Modifier.size(13.dp)
-                            )
-                            Text(
-                                text = "Belum Dibayar",
-                                fontFamily = PlusJakartaSansFamily,
-                                fontSize = 10.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = PendingBadgeText
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Error,
+                                    contentDescription = null,
+                                    tint = PendingBadgeText,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Text(
+                                    text = "Belum Dibayar",
+                                    fontFamily = PlusJakartaSansFamily,
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = PendingBadgeText
+                                )
+                            }
+                        }
+                    } else if (currentBillStatus == "Menunggu Verifikasi") {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(SoftLavenderBg)
+                                .border(1.dp, Color(0xFFDDD6FE), RoundedCornerShape(50))
+                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Schedule,
+                                    contentDescription = null,
+                                    tint = TenantPrimaryPurple,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Text(
+                                    text = "Menunggu Verifikasi",
+                                    fontFamily = PlusJakartaSansFamily,
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = TenantPrimaryPurple
+                                )
+                            }
+                        }
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(ActiveGreenBg)
+                                .border(1.dp, ActiveGreenBorder, RoundedCornerShape(50))
+                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.CheckCircle,
+                                    contentDescription = null,
+                                    tint = ActiveGreenText,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Text(
+                                    text = "Lunas",
+                                    fontFamily = PlusJakartaSansFamily,
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = ActiveGreenText
+                                )
+                            }
                         }
                     }
                 }
@@ -573,16 +705,23 @@ fun TenantBillsScreen(
                     // Tombol Bayar Tagihan
                     Button(
                         onClick = { showPaymentDialog = true },
+                        enabled = (currentBillStatus != "Lunas"),
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(48.dp),
                         shape = RoundedCornerShape(25.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = TenantPrimaryPurple)
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (currentBillStatus == "Menunggu Verifikasi") Color(0xFF7C3AED) else TenantPrimaryPurple
+                        )
                     ) {
                         Text(
-                            text = "Bayar Tagihan",
+                            text = when (currentBillStatus) {
+                                "Menunggu Verifikasi" -> "Bukti Terkirim (Menunggu Verifikasi)"
+                                "Lunas" -> "Tagihan Telah Lunas"
+                                else -> "Bayar Tagihan Sekarang"
+                            },
                             fontFamily = PlusJakartaSansFamily,
-                            fontSize = 14.5.sp,
+                            fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White
                         )
@@ -635,7 +774,7 @@ fun TenantBillsScreen(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Kartu 1: Tagihan Oktober 2026 (Tertunda)
+            // Kartu Tagihan
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -643,18 +782,17 @@ fun TenantBillsScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 TenantInvoiceMiniCard(
-                    title = "Tagihan Oktober 2026",
-                    dateText = "25 Okt 2026",
+                    title = "Tagihan November 2026",
+                    dateText = "25 Nov 2026",
                     kosAndRoom = "$kosName – $roomName",
                     amountText = "Rp 750.000",
-                    isSuccess = false,
+                    isSuccess = (currentBillStatus == "Lunas"),
                     onClick = onNavigateToInvoiceHistory
                 )
 
-                // Kartu 2: Tagihan September 2026 (Berhasil)
                 TenantInvoiceMiniCard(
-                    title = "Tagihan September 2026",
-                    dateText = "25 Sep 2026",
+                    title = "Tagihan Oktober 2026",
+                    dateText = "25 Okt 2026",
                     kosAndRoom = "$kosName – $roomName",
                     amountText = "Rp 750.000",
                     isSuccess = true,

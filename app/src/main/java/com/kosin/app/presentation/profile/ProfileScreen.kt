@@ -57,6 +57,7 @@ fun ProfileScreen(
                 onLogout = { viewModel.logout() },
                 onNavigateToOwnerMode = onNavigateToOwnerMode,
                 onNavigateToOccupiedKos = onNavigateToOccupiedKos,
+                onUpdateAvatar = { url -> viewModel.updateUserAvatar(url) },
                 modifier = modifier
             )
         }

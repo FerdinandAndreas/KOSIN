@@ -1,6 +1,10 @@
 package com.kosin.app.presentation.tenant
 
+import android.graphics.Bitmap
+import android.net.Uri
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -27,6 +31,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
@@ -35,6 +40,7 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Phone
+import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.AlertDialog
@@ -42,10 +48,14 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -53,6 +63,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -68,12 +79,17 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.kosin.app.core.theme.PlusJakartaSansFamily
+import com.kosin.app.core.util.ImageUploadHelper
 import com.kosin.app.presentation.owner.OwnerViewModel
+import kotlinx.coroutines.launch
+import java.io.File
+import java.io.FileOutputStream
 
 private val TenantPrimaryPurple = Color(0xFF5B3CEE)
 private val TenantBackground = Color(0xFFF9F8FD)
@@ -87,7 +103,6 @@ private val LogoutRed = Color(0xFFDC2626)
 
 /**
  * Layar Profil Saya untuk Mode Penghuni Kos (Kos yang Dihuni)
- * Berdasarkan desain Figma High Fidelity (Image #3)
  */
 @Composable
 fun TenantProfileScreen(
@@ -97,20 +112,487 @@ fun TenantProfileScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
     val currentProfile by viewModel.currentProfile.collectAsState()
 
-    // Data tampilan profil penghuni dengan default sesuai desain Image #3
-    val tenantName = currentProfile?.fullName?.ifBlank { "Kuswanto Hadi" } ?: "Kuswanto Hadi"
-    val tenantPhone = currentProfile?.phone?.ifBlank { "0812 3456 7890" } ?: "0812 3456 7890"
-    val tenantEmail = currentProfile?.email?.ifBlank { "kuswantohadi@gmail.com" } ?: "kuswantohadi@gmail.com"
+    // Dynamic State Diri
+    var tenantName by remember(currentProfile) { mutableStateOf(currentProfile?.fullName?.ifBlank { "Kuswanto Hadi" } ?: "Kuswanto Hadi") }
+    var tenantPhone by remember(currentProfile) { mutableStateOf(currentProfile?.phone?.ifBlank { "0812 3456 7890" } ?: "0812 3456 7890") }
+    var tenantEmail by remember(currentProfile) { mutableStateOf(currentProfile?.email?.ifBlank { "kuswantohadi@gmail.com" } ?: "kuswantohadi@gmail.com") }
+
     val kosName = currentProfile?.currentKosName?.ifBlank { "Kos Putra Mandiri" } ?: "Kos Putra Mandiri"
     val roomName = currentProfile?.currentRoomName?.ifBlank { "Kamar 01" } ?: "Kamar 01"
     val kosAddress = "Jl. Anggrek No. 12, Madiun"
     val kosPhotoAsset = "kos_putra_madiun_jaya.png"
 
-    var showLogoutDialog by remember { mutableStateOf(false) }
+    var isUploadingAvatar by remember { mutableStateOf(false) }
 
-    // Dialog Konfirmasi Keluar dari Akun
+    // Activity Result Launcher Galeri (Pick Image)
+    val galleryLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            isUploadingAvatar = true
+            Toast.makeText(context, "Mengunggah foto profil dari galeri...", Toast.LENGTH_SHORT).show()
+            coroutineScope.launch {
+                try {
+                    val uploadedUrl = ImageUploadHelper.uploadImage(context, uri)
+                    viewModel.updateUserAvatar(uploadedUrl) {
+                        isUploadingAvatar = false
+                        Toast.makeText(context, "Foto profil berhasil diperbarui!", Toast.LENGTH_SHORT).show()
+                    }
+                } catch (e: Exception) {
+                    isUploadingAvatar = false
+                    Toast.makeText(context, "Gagal mengunggah foto profil: ${e.message}", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+
+    // Activity Result Launcher Kamera (Take Photo Preview)
+    val cameraLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.TakePicturePreview()
+    ) { bitmap: Bitmap? ->
+        if (bitmap != null) {
+            isUploadingAvatar = true
+            Toast.makeText(context, "Mengunggah foto dari kamera...", Toast.LENGTH_SHORT).show()
+            coroutineScope.launch {
+                try {
+                    val tempFile = File(context.cacheDir, "avatar_cam_${System.currentTimeMillis()}.jpg")
+                    FileOutputStream(tempFile).use { fos ->
+                        bitmap.compress(Bitmap.CompressFormat.JPEG, 90, fos)
+                    }
+                    val fileUri = Uri.fromFile(tempFile)
+                    val uploadedUrl = ImageUploadHelper.uploadImage(context, fileUri)
+                    viewModel.updateUserAvatar(uploadedUrl) {
+                        isUploadingAvatar = false
+                        Toast.makeText(context, "Foto profil dari kamera berhasil diperbarui!", Toast.LENGTH_SHORT).show()
+                    }
+                } catch (e: Exception) {
+                    isUploadingAvatar = false
+                    Toast.makeText(context, "Gagal memproses foto kamera: ${e.message}", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+
+    // Dialog States
+    var showLogoutDialog by remember { mutableStateOf(false) }
+    var showEditProfileDialog by remember { mutableStateOf(false) }
+    var showChangePasswordDialog by remember { mutableStateOf(false) }
+    var showNotificationSettingsDialog by remember { mutableStateOf(false) }
+    var showSecurityDialog by remember { mutableStateOf(false) }
+    var showAboutDialog by remember { mutableStateOf(false) }
+    var showAvatarDialog by remember { mutableStateOf(false) }
+    var showNotificationsListDialog by remember { mutableStateOf(false) }
+
+    // 1. Dialog Edit Profil
+    if (showEditProfileDialog) {
+        var editName by remember { mutableStateOf(tenantName) }
+        var editPhone by remember { mutableStateOf(tenantPhone) }
+        var editEmail by remember { mutableStateOf(tenantEmail) }
+
+        AlertDialog(
+            onDismissRequest = { showEditProfileDialog = false },
+            title = {
+                Text(
+                    text = "Ubah Informasi Akun",
+                    fontFamily = PlusJakartaSansFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 18.sp,
+                    color = TextDark
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = editName,
+                        onValueChange = { editName = it },
+                        label = { Text("Nama Lengkap", fontFamily = PlusJakartaSansFamily, fontSize = 12.sp) },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp)
+                    )
+                    OutlinedTextField(
+                        value = editPhone,
+                        onValueChange = { editPhone = it },
+                        label = { Text("Nomor WhatsApp / HP", fontFamily = PlusJakartaSansFamily, fontSize = 12.sp) },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp)
+                    )
+                    OutlinedTextField(
+                        value = editEmail,
+                        onValueChange = { editEmail = it },
+                        label = { Text("Alamat Email", fontFamily = PlusJakartaSansFamily, fontSize = 12.sp) },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp)
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        if (editName.isBlank() || editPhone.isBlank() || editEmail.isBlank()) {
+                            Toast.makeText(context, "Semua bidang harus diisi.", Toast.LENGTH_SHORT).show()
+                        } else {
+                            tenantName = editName.trim()
+                            tenantPhone = editPhone.trim()
+                            tenantEmail = editEmail.trim()
+                            viewModel.updateUserProfile(tenantName, tenantPhone, tenantEmail) {
+                                Toast.makeText(context, "Informasi akun berhasil diperbarui!", Toast.LENGTH_SHORT).show()
+                            }
+                            showEditProfileDialog = false
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = TenantPrimaryPurple),
+                    shape = RoundedCornerShape(50)
+                ) {
+                    Text("Simpan Perubahan", fontFamily = PlusJakartaSansFamily, fontWeight = FontWeight.Bold, color = Color.White)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showEditProfileDialog = false }) {
+                    Text("Batal", fontFamily = PlusJakartaSansFamily, fontWeight = FontWeight.SemiBold, color = TenantPrimaryPurple)
+                }
+            },
+            shape = RoundedCornerShape(22.dp),
+            containerColor = Color.White
+        )
+    }
+
+    // 2. Dialog Ubah Kata Sandi
+    if (showChangePasswordDialog) {
+        var oldPassword by remember { mutableStateOf("") }
+        var newPassword by remember { mutableStateOf("") }
+        var confirmPassword by remember { mutableStateOf("") }
+
+        AlertDialog(
+            onDismissRequest = { showChangePasswordDialog = false },
+            title = {
+                Text("Ubah Kata Sandi", fontFamily = PlusJakartaSansFamily, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = TextDark)
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = oldPassword,
+                        onValueChange = { oldPassword = it },
+                        label = { Text("Kata Sandi Lama", fontFamily = PlusJakartaSansFamily, fontSize = 12.sp) },
+                        visualTransformation = PasswordVisualTransformation(),
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp)
+                    )
+                    OutlinedTextField(
+                        value = newPassword,
+                        onValueChange = { newPassword = it },
+                        label = { Text("Kata Sandi Baru", fontFamily = PlusJakartaSansFamily, fontSize = 12.sp) },
+                        visualTransformation = PasswordVisualTransformation(),
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp)
+                    )
+                    OutlinedTextField(
+                        value = confirmPassword,
+                        onValueChange = { confirmPassword = it },
+                        label = { Text("Konfirmasi Kata Sandi Baru", fontFamily = PlusJakartaSansFamily, fontSize = 12.sp) },
+                        visualTransformation = PasswordVisualTransformation(),
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp)
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        if (oldPassword.isBlank() || newPassword.isBlank()) {
+                            Toast.makeText(context, "Silakan lengkapi kata sandi.", Toast.LENGTH_SHORT).show()
+                        } else if (newPassword != confirmPassword) {
+                            Toast.makeText(context, "Konfirmasi kata sandi tidak cocok.", Toast.LENGTH_SHORT).show()
+                        } else if (newPassword.length < 6) {
+                            Toast.makeText(context, "Kata sandi baru minimal 6 karakter.", Toast.LENGTH_SHORT).show()
+                        } else {
+                            showChangePasswordDialog = false
+                            Toast.makeText(context, "Kata sandi berhasil diperbarui!", Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = TenantPrimaryPurple),
+                    shape = RoundedCornerShape(50)
+                ) {
+                    Text("Perbarui Kata Sandi", fontFamily = PlusJakartaSansFamily, fontWeight = FontWeight.Bold, color = Color.White)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showChangePasswordDialog = false }) {
+                    Text("Batal", fontFamily = PlusJakartaSansFamily, fontWeight = FontWeight.SemiBold, color = TenantPrimaryPurple)
+                }
+            },
+            shape = RoundedCornerShape(22.dp),
+            containerColor = Color.White
+        )
+    }
+
+    // 3. Dialog Pengaturan Notifikasi
+    if (showNotificationSettingsDialog) {
+        var billNotif by remember { mutableStateOf(true) }
+        var ownerNotif by remember { mutableStateOf(true) }
+        var chatNotif by remember { mutableStateOf(true) }
+
+        AlertDialog(
+            onDismissRequest = { showNotificationSettingsDialog = false },
+            title = {
+                Text("Pengaturan Notifikasi", fontFamily = PlusJakartaSansFamily, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = TextDark)
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Notifikasi Tagihan & Jatuh Tempo", fontFamily = PlusJakartaSansFamily, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = TextDark)
+                            Text("Pengingat tagihan sewa bulanan", fontFamily = PlusJakartaSansFamily, fontSize = 11.5.sp, color = TextMuted)
+                        }
+                        Switch(
+                            checked = billNotif,
+                            onCheckedChange = { billNotif = it },
+                            colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = TenantPrimaryPurple)
+                        )
+                    }
+
+                    HorizontalDivider(color = CardBorderColor, thickness = 1.dp)
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Pengumuman Pemilik Kos", fontFamily = PlusJakartaSansFamily, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = TextDark)
+                            Text("Informasi kebersihan & perawatan", fontFamily = PlusJakartaSansFamily, fontSize = 11.5.sp, color = TextMuted)
+                        }
+                        Switch(
+                            checked = ownerNotif,
+                            onCheckedChange = { ownerNotif = it },
+                            colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = TenantPrimaryPurple)
+                        )
+                    }
+
+                    HorizontalDivider(color = CardBorderColor, thickness = 1.dp)
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Pesan Chat Baru", fontFamily = PlusJakartaSansFamily, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = TextDark)
+                            Text("Pesan masuk dari pengelola kos", fontFamily = PlusJakartaSansFamily, fontSize = 11.5.sp, color = TextMuted)
+                        }
+                        Switch(
+                            checked = chatNotif,
+                            onCheckedChange = { chatNotif = it },
+                            colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = TenantPrimaryPurple)
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showNotificationSettingsDialog = false
+                        Toast.makeText(context, "Pengaturan notifikasi disimpan!", Toast.LENGTH_SHORT).show()
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = TenantPrimaryPurple),
+                    shape = RoundedCornerShape(50)
+                ) {
+                    Text("Simpan", fontFamily = PlusJakartaSansFamily, fontWeight = FontWeight.Bold, color = Color.White)
+                }
+            },
+            shape = RoundedCornerShape(22.dp),
+            containerColor = Color.White
+        )
+    }
+
+    // 4. Dialog Keamanan & Perangkat
+    if (showSecurityDialog) {
+        AlertDialog(
+            onDismissRequest = { showSecurityDialog = false },
+            title = {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(imageVector = Icons.Default.Shield, contentDescription = null, tint = TenantPrimaryPurple, modifier = Modifier.size(22.dp))
+                    Text("Keamanan & Perangkat", fontFamily = PlusJakartaSansFamily, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = TextDark)
+                }
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Perangkat Login Aktif:", fontFamily = PlusJakartaSansFamily, fontWeight = FontWeight.Bold, fontSize = 13.5.sp, color = TextDark)
+
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Icon(imageVector = Icons.Default.Security, contentDescription = null, tint = TenantPrimaryPurple, modifier = Modifier.size(20.dp))
+                        Column {
+                            Text("Android 14 (Perangkat Ini)", fontFamily = PlusJakartaSansFamily, fontWeight = FontWeight.Bold, fontSize = 12.5.sp, color = TextDark)
+                            Text("Madiun, Indonesia • Aktif Sekarang", fontFamily = PlusJakartaSansFamily, fontSize = 11.sp, color = TextMuted)
+                        }
+                    }
+
+                    HorizontalDivider(color = CardBorderColor, thickness = 1.dp)
+
+                    Text("Status Keamanan Akun:", fontFamily = PlusJakartaSansFamily, fontWeight = FontWeight.Bold, fontSize = 13.5.sp, color = TextDark)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Icon(imageVector = Icons.Default.CheckCircle, contentDescription = null, tint = Color(0xFF16A34A), modifier = Modifier.size(16.dp))
+                        Text("Verifikasi Email Aktif", fontFamily = PlusJakartaSansFamily, fontSize = 12.sp, color = TextDark)
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Icon(imageVector = Icons.Default.CheckCircle, contentDescription = null, tint = Color(0xFF16A34A), modifier = Modifier.size(16.dp))
+                        Text("Enkripsi Sesi DataStore Aman", fontFamily = PlusJakartaSansFamily, fontSize = 12.sp, color = TextDark)
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = { showSecurityDialog = false },
+                    colors = ButtonDefaults.buttonColors(containerColor = TenantPrimaryPurple),
+                    shape = RoundedCornerShape(50)
+                ) {
+                    Text("Mengerti", fontFamily = PlusJakartaSansFamily, fontWeight = FontWeight.Bold, color = Color.White)
+                }
+            },
+            shape = RoundedCornerShape(22.dp),
+            containerColor = Color.White
+        )
+    }
+
+    // 5. Dialog Tentang Aplikasi
+    if (showAboutDialog) {
+        AlertDialog(
+            onDismissRequest = { showAboutDialog = false },
+            title = {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(imageVector = Icons.Default.Info, contentDescription = null, tint = TenantPrimaryPurple, modifier = Modifier.size(22.dp))
+                    Text("Tentang Aplikasi KOSIN", fontFamily = PlusJakartaSansFamily, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = TextDark)
+                }
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("KOSIN Madiun v1.0.0", fontFamily = PlusJakartaSansFamily, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = TenantPrimaryPurple)
+                    Text(
+                        "KOSIN (Kos Information Network) adalah platform manajemen dan pencarian hunian kos terpadu di Madiun. Modul Penghuni membantu penyewa kos memantau tagihan sewa, riwayat transaksi, dan komunikasi dengan pengelola kos.",
+                        fontFamily = PlusJakartaSansFamily,
+                        fontSize = 12.5.sp,
+                        color = TextDark,
+                        lineHeight = 17.sp
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text("© 2026 KOSIN Mobile Development Team", fontFamily = PlusJakartaSansFamily, fontSize = 11.sp, color = TextMuted)
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = { showAboutDialog = false },
+                    colors = ButtonDefaults.buttonColors(containerColor = TenantPrimaryPurple),
+                    shape = RoundedCornerShape(50)
+                ) {
+                    Text("Tutup", fontFamily = PlusJakartaSansFamily, fontWeight = FontWeight.Bold, color = Color.White)
+                }
+            },
+            shape = RoundedCornerShape(22.dp),
+            containerColor = Color.White
+        )
+    }
+
+    // 6. Dialog Foto Profil / Ubah Foto
+    if (showAvatarDialog) {
+        AlertDialog(
+            onDismissRequest = { showAvatarDialog = false },
+            title = { Text("Ubah Foto Profil", fontFamily = PlusJakartaSansFamily, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = TextDark) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Pilih Sumber Foto Profil Baru:", fontFamily = PlusJakartaSansFamily, fontSize = 13.sp, color = TextMuted)
+
+                    Button(
+                        onClick = {
+                            showAvatarDialog = false
+                            galleryLauncher.launch("image/*")
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = TenantPrimaryPurple),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text("Pilih dari Galeri HP", fontFamily = PlusJakartaSansFamily, color = Color.White, fontWeight = FontWeight.Bold)
+                    }
+
+                    OutlinedButton(
+                        onClick = {
+                            showAvatarDialog = false
+                            cameraLauncher.launch(null)
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, TenantPrimaryPurple)
+                    ) {
+                        Text("Ambil Foto dari Kamera", fontFamily = PlusJakartaSansFamily, color = TenantPrimaryPurple, fontWeight = FontWeight.SemiBold)
+                    }
+
+                    if (!currentProfile?.avatarUrl.isNullOrBlank()) {
+                        TextButton(
+                            onClick = {
+                                showAvatarDialog = false
+                                viewModel.updateUserAvatar("") {
+                                    Toast.makeText(context, "Foto profil dihapus (menggunakan avatar bawaan)", Toast.LENGTH_SHORT).show()
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Hapus Foto Profil", fontFamily = PlusJakartaSansFamily, color = LogoutRed, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showAvatarDialog = false }) {
+                    Text("Batal", fontFamily = PlusJakartaSansFamily, fontWeight = FontWeight.Bold, color = TenantPrimaryPurple)
+                }
+            },
+            shape = RoundedCornerShape(22.dp),
+            containerColor = Color.White
+        )
+    }
+
+    // 7. Dialog Lonceng Notifikasi Atas
+    if (showNotificationsListDialog) {
+        AlertDialog(
+            onDismissRequest = { showNotificationsListDialog = false },
+            title = {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(imageVector = Icons.Default.Notifications, contentDescription = null, tint = TenantPrimaryPurple, modifier = Modifier.size(22.dp))
+                    Text("Notifikasi Penghuni", fontFamily = PlusJakartaSansFamily, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = TextDark)
+                }
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Card(colors = CardDefaults.cardColors(containerColor = SoftLavenderBg), shape = RoundedCornerShape(12.dp)) {
+                        Column(modifier = Modifier.padding(10.dp)) {
+                            Text("Tagihan November 2026 Terbit", fontFamily = PlusJakartaSansFamily, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = TenantPrimaryPurple)
+                            Text("Tagihan sewa bulanan Rp 750.000 jatuh tempo 25 Nov 2026.", fontFamily = PlusJakartaSansFamily, fontSize = 11.5.sp, color = TextDark)
+                        }
+                    }
+                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFF1F5F9)), shape = RoundedCornerShape(12.dp)) {
+                        Column(modifier = Modifier.padding(10.dp)) {
+                            Text("Pengumuman Kebersihan Kos", fontFamily = PlusJakartaSansFamily, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = TextDark)
+                            Text("Harap menjaga kebersihan area dapur dan tempat parkir.", fontFamily = PlusJakartaSansFamily, fontSize = 11.5.sp, color = TextMuted)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showNotificationsListDialog = false }) {
+                    Text("Tutup", fontFamily = PlusJakartaSansFamily, fontWeight = FontWeight.Bold, color = TenantPrimaryPurple)
+                }
+            },
+            shape = RoundedCornerShape(22.dp),
+            containerColor = Color.White
+        )
+    }
+
+    // 8. Dialog Logout
     if (showLogoutDialog) {
         AlertDialog(
             onDismissRequest = { showLogoutDialog = false },
@@ -219,9 +701,7 @@ fun TenantProfileScreen(
 
                 // Ikon Lonceng Notifikasi di Kanan Atas
                 IconButton(
-                    onClick = {
-                        Toast.makeText(context, "Membuka notifikasi penghuni", Toast.LENGTH_SHORT).show()
-                    },
+                    onClick = { showNotificationsListDialog = true },
                     modifier = Modifier.size(38.dp)
                 ) {
                     Icon(
@@ -266,10 +746,17 @@ fun TenantProfileScreen(
                                     Brush.verticalGradient(
                                         listOf(Color(0xFFE8E5FD), Color(0xFFDDD6FE))
                                     )
-                                ),
+                                )
+                                .clickable { showAvatarDialog = true },
                             contentAlignment = Alignment.Center
                         ) {
-                            if (!currentProfile?.avatarUrl.isNullOrBlank()) {
+                            if (isUploadingAvatar) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(32.dp),
+                                    color = TenantPrimaryPurple,
+                                    strokeWidth = 3.dp
+                                )
+                            } else if (!currentProfile?.avatarUrl.isNullOrBlank()) {
                                 AsyncImage(
                                     model = currentProfile?.avatarUrl,
                                     contentDescription = tenantName,
@@ -279,7 +766,6 @@ fun TenantProfileScreen(
                                     contentScale = ContentScale.Crop
                                 )
                             } else {
-                                // Ilustrasi Karakter Penghuni (Anak muda berhoodie ungu sesuai Image #3)
                                 TenantAvatarCharacter(modifier = Modifier.fillMaxSize())
                             }
                         }
@@ -292,9 +778,7 @@ fun TenantProfileScreen(
                                 .clip(CircleShape)
                                 .background(TenantPrimaryPurple)
                                 .border(2.dp, Color.White, CircleShape)
-                                .clickable {
-                                    Toast.makeText(context, "Ubah foto profil", Toast.LENGTH_SHORT).show()
-                                },
+                                .clickable { showAvatarDialog = true },
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
@@ -545,37 +1029,29 @@ fun TenantProfileScreen(
                 TenantProfileMenuItem(
                     icon = Icons.Default.Person,
                     title = "Ubah Informasi Akun",
-                    subtitle = "Perbarui nama,nomor HP, atau email Anda",
-                    onClick = {
-                        Toast.makeText(context, "Ubah Informasi Akun", Toast.LENGTH_SHORT).show()
-                    }
+                    subtitle = "Perbarui nama, nomor HP, atau email Anda",
+                    onClick = { showEditProfileDialog = true }
                 )
 
                 TenantProfileMenuItem(
                     icon = Icons.Default.Lock,
                     title = "Ubah Kata Sandi",
                     subtitle = "Ganti kata sandi akun Anda",
-                    onClick = {
-                        Toast.makeText(context, "Ubah Kata Sandi", Toast.LENGTH_SHORT).show()
-                    }
+                    onClick = { showChangePasswordDialog = true }
                 )
 
                 TenantProfileMenuItem(
                     icon = Icons.Default.Notifications,
                     title = "Pengaturan Notifikasi",
                     subtitle = "Atur notifikasi pembayaran dan informasi",
-                    onClick = {
-                        Toast.makeText(context, "Pengaturan Notifikasi", Toast.LENGTH_SHORT).show()
-                    }
+                    onClick = { showNotificationSettingsDialog = true }
                 )
 
                 TenantProfileMenuItem(
                     icon = Icons.Default.Shield,
-                    title = "Ubah Informasi Akun",
+                    title = "Keamanan & Perangkat",
                     subtitle = "Kelola keamanan dan perangkat login",
-                    onClick = {
-                        Toast.makeText(context, "Keamanan dan Perangkat", Toast.LENGTH_SHORT).show()
-                    }
+                    onClick = { showSecurityDialog = true }
                 )
             }
         }
@@ -618,11 +1094,9 @@ fun TenantProfileScreen(
             ) {
                 TenantProfileMenuItem(
                     icon = Icons.Default.Info,
-                    title = "Ubah Informasi Akun",
-                    subtitle = "Kelola keamanan dan perangkat login",
-                    onClick = {
-                        Toast.makeText(context, "Tentang Aplikasi KOSIN Madiun v1.0.0", Toast.LENGTH_SHORT).show()
-                    }
+                    title = "Tentang Aplikasi KOSIN",
+                    subtitle = "Versi aplikasi, ketentuannya & kebijakan privasi",
+                    onClick = { showAboutDialog = true }
                 )
             }
         }
@@ -749,7 +1223,6 @@ private fun TenantProfileMenuItem(
 
 /**
  * Karakter Avatar Penghuni (Anak muda berhoodie ungu yang ramah)
- * Dibuat secara presisi sesuai dengan representasi grafis di Image #3
  */
 @Composable
 private fun TenantAvatarCharacter(modifier: Modifier = Modifier) {

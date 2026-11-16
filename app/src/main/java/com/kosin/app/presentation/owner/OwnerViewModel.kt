@@ -353,6 +353,50 @@ class OwnerViewModel @Inject constructor(
         }
     }
 
+    fun updateUserAvatar(avatarUrl: String, onComplete: () -> Unit = {}) {
+        viewModelScope.launch {
+            val current = sessionManager.userSession.firstOrNull() ?: UserProfile()
+            val updated = current.copy(avatarUrl = if (avatarUrl.isBlank()) null else avatarUrl)
+            sessionManager.saveSession(updated)
+            val uid = firebaseAuth.currentUser?.uid ?: current.id
+            if (uid.isNotBlank()) {
+                try {
+                    firestore.collection("users").document(uid).update("avatarUrl", avatarUrl).await()
+                } catch (e: Exception) {
+                    Log.w(TAG, "Update avatar to Firestore notice: ${e.message}")
+                }
+            }
+            onComplete()
+        }
+    }
+
+    fun updateUserProfile(fullName: String, phone: String, email: String, onComplete: () -> Unit = {}) {
+        viewModelScope.launch {
+            val current = sessionManager.userSession.firstOrNull() ?: UserProfile()
+            val updated = current.copy(
+                fullName = fullName,
+                phone = phone,
+                email = email
+            )
+            sessionManager.saveSession(updated)
+            val uid = firebaseAuth.currentUser?.uid ?: current.id
+            if (uid.isNotBlank()) {
+                try {
+                    firestore.collection("users").document(uid).update(
+                        mapOf(
+                            "fullName" to fullName,
+                            "phone" to phone,
+                            "email" to email
+                        )
+                    ).await()
+                } catch (e: Exception) {
+                    Log.w(TAG, "Update profile to Firestore notice: ${e.message}")
+                }
+            }
+            onComplete()
+        }
+    }
+
     fun logout(onSuccess: () -> Unit) {
         viewModelScope.launch {
             try {

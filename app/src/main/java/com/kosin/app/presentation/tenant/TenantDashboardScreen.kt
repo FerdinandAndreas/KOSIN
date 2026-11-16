@@ -32,17 +32,24 @@ import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -61,6 +68,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -90,9 +98,17 @@ private val PendingBadgeBg = Color(0xFFFFEDD5)
 private val PendingBadgeBorder = Color(0xFFFDBA74)
 private val PendingBadgeText = Color(0xFFEA580C)
 
+data class AnnouncementData(
+    val id: String,
+    val icon: ImageVector,
+    val title: String,
+    val description: String,
+    val timeText: String,
+    val fullContent: String
+)
+
 /**
  * Bentuk lengkungan gelombang organik untuk bagian bawah header ungu.
- * Menurun lebih dalam di sisi kiri (di bawah avatar) lalu melengkung naik ke sisi kanan.
  */
 class TenantHeaderWaveShape : Shape {
     override fun createOutline(
@@ -121,7 +137,6 @@ class TenantHeaderWaveShape : Shape {
 
 /**
  * Layar Dashboard Penghuni Kos (Kos yang Saya Huni)
- * Berdasarkan desain Figma High Fidelity (Image #2)
  */
 @Composable
 fun TenantDashboardScreen(
@@ -136,7 +151,7 @@ fun TenantDashboardScreen(
     val context = LocalContext.current
     val currentProfile by viewModel.currentProfile.collectAsState()
 
-    // Data tampilan dengan fallback sesuai desain Image #2
+    // Data tampilan dengan fallback
     val tenantName = currentProfile?.fullName?.ifBlank { "Kuswanto Hadi" } ?: "Kuswanto Hadi"
     val kosName = currentProfile?.currentKosName?.ifBlank { "Kos Putra Mandiri" } ?: "Kos Putra Mandiri"
     val roomName = currentProfile?.currentRoomName?.ifBlank { "Kamar 01" } ?: "Kamar 01"
@@ -146,9 +161,44 @@ fun TenantDashboardScreen(
     val dueDateText = "25 Nov 2026"
     val kosPhotoAsset = "kos_putra_madiun_jaya.png"
 
+    // Dialog States
     var showProfileDialog by remember { mutableStateOf(false) }
+    var showComplaintDialog by remember { mutableStateOf(false) }
+    var showHousingInfoDialog by remember { mutableStateOf(false) }
+    var selectedAnnouncement by remember { mutableStateOf<AnnouncementData?>(null) }
+    var showAllAnnouncementsDialog by remember { mutableStateOf(false) }
 
-    // Dialog Pengaturan / Profil Penghuni & Navigasi Mode
+    // Dummy pengumuman
+    val announcementsList = remember {
+        listOf(
+            AnnouncementData(
+                id = "ann-1",
+                icon = Icons.Default.Campaign,
+                title = "Pengumuman dari Pemilik",
+                description = "Untuk menjaga kenyamanan bersama, harap menjaga kebersihan area kos.",
+                timeText = "2 hari yang lalu",
+                fullContent = "Halo seluruh penghuni Kos Putra Mandiri, dimohon untuk selalu menjaga kebersihan area bersama seperti dapur, tempat jemuran, dan area parkir. Sampah harap dibuang pada tempatnya setiap pagi. Terima kasih atas kerja samanya!"
+            ),
+            AnnouncementData(
+                id = "ann-2",
+                icon = Icons.Default.Notifications,
+                title = "Pengingat Pembayaran",
+                description = "Mengingatkan tagihan sewa bulan November 2026 jatuh tempo tanggal 25 Nov.",
+                timeText = "1 minggu yang lalu",
+                fullContent = "Mengingatkan kepada seluruh penghuni bahwa tagihan sewa bulanan untuk periode November 2026 jatuh tempo pada tanggal 25 November 2026. Pembayaran dapat dilakukan melalui transfer bank yang tertera pada menu Tagihan Saya. Terima kasih."
+            ),
+            AnnouncementData(
+                id = "ann-3",
+                icon = Icons.Default.Wifi,
+                title = "Pembersihan Fasilitas & Wi-Fi",
+                description = "Pemeliharaan rutin jaringan Wi-Fi dan kebersihan tandon air.",
+                timeText = "2 minggu yang lalu",
+                fullContent = "Akan dilakukan perawatan rutin jaringan Wi-Fi kos pada hari Sabtu pukul 09.00 - 11.00 WIB. Koneksi internet mungkin akan sedikit terganggu selama proses perbaikan. Mohon maaf atas ketidaknyamanannya."
+            )
+        )
+    }
+
+    // 1. Dialog Switch Mode
     if (showProfileDialog) {
         AlertDialog(
             onDismissRequest = { showProfileDialog = false },
@@ -210,6 +260,344 @@ fun TenantDashboardScreen(
         )
     }
 
+    // 2. Dialog Pengaduan Fasilitas
+    if (showComplaintDialog) {
+        var selectedCategory by remember { mutableStateOf("Fasilitas Kamar") }
+        var complaintNotes by remember { mutableStateOf("") }
+        val categories = listOf("Fasilitas Kamar", "Air / Kran", "Listrik & Lampu", "Kebersihan", "Lainnya")
+
+        AlertDialog(
+            onDismissRequest = { showComplaintDialog = false },
+            title = {
+                Text(
+                    text = "Pengaduan Fasilitas Kos",
+                    fontFamily = PlusJakartaSansFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 18.sp,
+                    color = TextDark
+                )
+            },
+            text = {
+                Column {
+                    Text(
+                        text = "Pilih Kategori Kendala:",
+                        fontFamily = PlusJakartaSansFamily,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = TextDark
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+
+                    categories.forEach { category ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { selectedCategory = category }
+                                .padding(vertical = 2.dp)
+                        ) {
+                            RadioButton(
+                                selected = (selectedCategory == category),
+                                onClick = { selectedCategory = category },
+                                colors = RadioButtonDefaults.colors(selectedColor = TenantPrimaryPurple)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = category,
+                                fontFamily = PlusJakartaSansFamily,
+                                fontSize = 13.sp,
+                                color = TextDark
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    OutlinedTextField(
+                        value = complaintNotes,
+                        onValueChange = { complaintNotes = it },
+                        label = {
+                            Text(
+                                "Deskripsi Kendala",
+                                fontFamily = PlusJakartaSansFamily,
+                                fontSize = 12.sp
+                            )
+                        },
+                        placeholder = {
+                            Text(
+                                "Jelaskan kerusakan atau masalah yang Anda alami...",
+                                fontFamily = PlusJakartaSansFamily,
+                                fontSize = 12.sp
+                            )
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(110.dp),
+                        shape = RoundedCornerShape(12.dp)
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        if (complaintNotes.isBlank()) {
+                            Toast.makeText(context, "Silakan isi deskripsi pengaduan Anda.", Toast.LENGTH_SHORT).show()
+                        } else {
+                            showComplaintDialog = false
+                            Toast.makeText(context, "Pengaduan '$selectedCategory' berhasil terkirim ke Pemilik Kos!", Toast.LENGTH_LONG).show()
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = TenantPrimaryPurple),
+                    shape = RoundedCornerShape(50)
+                ) {
+                    Text(
+                        text = "Kirim Laporan",
+                        fontFamily = PlusJakartaSansFamily,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showComplaintDialog = false }) {
+                    Text(
+                        text = "Batal",
+                        fontFamily = PlusJakartaSansFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        color = TenantPrimaryPurple
+                    )
+                }
+            },
+            shape = RoundedCornerShape(22.dp),
+            containerColor = Color.White
+        )
+    }
+
+    // 3. Dialog Info Hunian Kos
+    if (showHousingInfoDialog) {
+        AlertDialog(
+            onDismissRequest = { showHousingInfoDialog = false },
+            title = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Home,
+                        contentDescription = null,
+                        tint = TenantPrimaryPurple,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Text(
+                        text = "Detail Info Hunian",
+                        fontFamily = PlusJakartaSansFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 18.sp,
+                        color = TextDark
+                    )
+                }
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = kosName,
+                        fontFamily = PlusJakartaSansFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp,
+                        color = TenantPrimaryPurple
+                    )
+                    Text(
+                        text = "Alamat: $kosAddress\nKamar: $roomName (Tipe Standard)\nSewa: $rentPriceText / Bulan",
+                        fontFamily = PlusJakartaSansFamily,
+                        fontSize = 13.sp,
+                        color = TextDark,
+                        lineHeight = 18.sp
+                    )
+
+                    HorizontalDivider(color = CardBorderColor, thickness = 1.dp)
+
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Default.Wifi,
+                            contentDescription = null,
+                            tint = TenantPrimaryPurple,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Wi-Fi Kos: KosMandiri_WiFi (Pass: kosmandiri2026)",
+                            fontFamily = PlusJakartaSansFamily,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = TextDark
+                        )
+                    }
+
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Default.Phone,
+                            contentDescription = null,
+                            tint = TenantPrimaryPurple,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Pemilik: Bpk. H. Supriyanto (0877-5777-1142)",
+                            fontFamily = PlusJakartaSansFamily,
+                            fontSize = 12.5.sp,
+                            color = TextDark
+                        )
+                    }
+
+                    HorizontalDivider(color = CardBorderColor, thickness = 1.dp)
+
+                    Text(
+                        text = "Peraturan Kos:\n1. Jam malam bertamu maks pkl 22.00 WIB.\n2. Wajib menjaga kebersihan dan ketertiban.\n3. Hemat penggunaan listrik & air.",
+                        fontFamily = PlusJakartaSansFamily,
+                        fontSize = 12.sp,
+                        color = TextMuted,
+                        lineHeight = 16.sp
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = { showHousingInfoDialog = false },
+                    colors = ButtonDefaults.buttonColors(containerColor = TenantPrimaryPurple),
+                    shape = RoundedCornerShape(50)
+                ) {
+                    Text(
+                        text = "Mengerti",
+                        fontFamily = PlusJakartaSansFamily,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    )
+                }
+            },
+            shape = RoundedCornerShape(22.dp),
+            containerColor = Color.White
+        )
+    }
+
+    // 4. Dialog Detail Pengumuman
+    selectedAnnouncement?.let { ann ->
+        AlertDialog(
+            onDismissRequest = { selectedAnnouncement = null },
+            title = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = ann.icon,
+                        contentDescription = null,
+                        tint = TenantPrimaryPurple,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Text(
+                        text = ann.title,
+                        fontFamily = PlusJakartaSansFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 17.sp,
+                        color = TextDark
+                    )
+                }
+            },
+            text = {
+                Column {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Schedule,
+                            contentDescription = null,
+                            tint = TextMuted,
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Text(
+                            text = ann.timeText,
+                            fontFamily = PlusJakartaSansFamily,
+                            fontSize = 11.5.sp,
+                            color = TextMuted
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = ann.fullContent,
+                        fontFamily = PlusJakartaSansFamily,
+                        fontSize = 13.5.sp,
+                        color = TextDark,
+                        lineHeight = 19.sp
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = { selectedAnnouncement = null },
+                    colors = ButtonDefaults.buttonColors(containerColor = TenantPrimaryPurple),
+                    shape = RoundedCornerShape(50)
+                ) {
+                    Text(
+                        text = "Tutup",
+                        fontFamily = PlusJakartaSansFamily,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    )
+                }
+            },
+            shape = RoundedCornerShape(22.dp),
+            containerColor = Color.White
+        )
+    }
+
+    // 5. Dialog Lihat Semua Pengumuman
+    if (showAllAnnouncementsDialog) {
+        AlertDialog(
+            onDismissRequest = { showAllAnnouncementsDialog = false },
+            title = {
+                Text(
+                    text = "Daftar Pengumuman Kos",
+                    fontFamily = PlusJakartaSansFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 18.sp,
+                    color = TextDark
+                )
+            },
+            text = {
+                Column(
+                    modifier = Modifier.height(280.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    announcementsList.forEach { ann ->
+                        TenantAnnouncementCard(
+                            icon = ann.icon,
+                            title = ann.title,
+                            description = ann.description,
+                            timeText = ann.timeText,
+                            onClick = {
+                                showAllAnnouncementsDialog = false
+                                selectedAnnouncement = ann
+                            }
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showAllAnnouncementsDialog = false }) {
+                    Text(
+                        text = "Tutup",
+                        fontFamily = PlusJakartaSansFamily,
+                        fontWeight = FontWeight.Bold,
+                        color = TenantPrimaryPurple
+                    )
+                }
+            },
+            shape = RoundedCornerShape(22.dp),
+            containerColor = Color.White
+        )
+    }
+
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
@@ -246,7 +634,8 @@ fun TenantDashboardScreen(
                             modifier = Modifier
                                 .size(64.dp)
                                 .clip(CircleShape)
-                                .background(Color.White),
+                                .background(Color.White)
+                                .clickable { showProfileDialog = true },
                             contentAlignment = Alignment.Center
                         ) {
                             if (!currentProfile?.avatarUrl.isNullOrBlank()) {
@@ -285,6 +674,7 @@ fun TenantDashboardScreen(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(50))
                                     .background(Color.White)
+                                    .clickable { showProfileDialog = true }
                                     .padding(horizontal = 12.dp, vertical = 4.5.dp)
                             ) {
                                 Row(
@@ -369,7 +759,8 @@ fun TenantDashboardScreen(
                         elevation = 3.dp,
                         shape = RoundedCornerShape(22.dp),
                         spotColor = Color(0x1F22185C)
-                    ),
+                    )
+                    .clickable { showHousingInfoDialog = true },
                 shape = RoundedCornerShape(22.dp),
                 colors = CardDefaults.cardColors(containerColor = Color.White),
                 border = BorderStroke(1.dp, CardBorderColor)
@@ -775,18 +1166,14 @@ fun TenantDashboardScreen(
                 TenantQuickAccessCard(
                     assetName = "pengaduan.webp",
                     title = "Pengaduan",
-                    onClick = {
-                        Toast.makeText(context, "Membuka menu Pengaduan Fasilitas", Toast.LENGTH_SHORT).show()
-                    },
+                    onClick = { showComplaintDialog = true },
                     modifier = Modifier.weight(1f)
                 )
 
                 TenantQuickAccessCard(
                     assetName = "infohunian.webp",
                     title = "Info\nHunian",
-                    onClick = {
-                        Toast.makeText(context, "Membuka menu Info Hunian", Toast.LENGTH_SHORT).show()
-                    },
+                    onClick = { showHousingInfoDialog = true },
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -831,7 +1218,7 @@ fun TenantDashboardScreen(
                     fontWeight = FontWeight.SemiBold,
                     color = TenantPrimaryPurple,
                     modifier = Modifier.clickable {
-                        Toast.makeText(context, "Membuka semua pengumuman", Toast.LENGTH_SHORT).show()
+                        showAllAnnouncementsDialog = true
                     }
                 )
             }
@@ -845,27 +1232,17 @@ fun TenantDashboardScreen(
                     .padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                // Kartu 1: Pengumuman dari Pemilik
-                TenantAnnouncementCard(
-                    icon = Icons.Default.Campaign,
-                    title = "Pengumuman dari Pemilik",
-                    description = "Untuk menjaga kenyamanan bersama,harap menjaga kebersihan area kos.",
-                    timeText = "2 hari yang lalu",
-                    onClick = {
-                        Toast.makeText(context, "Membuka detail pengumuman", Toast.LENGTH_SHORT).show()
-                    }
-                )
-
-                // Kartu 2: Pengingat Pembayaran
-                TenantAnnouncementCard(
-                    icon = Icons.Default.Notifications,
-                    title = "Pengingat Pembayaran",
-                    description = "Untuk menjaga kenyamanan bersama,harap menjaga kebersihan area kos.",
-                    timeText = "1 minggu yang lalu",
-                    onClick = {
-                        Toast.makeText(context, "Membuka detail pengingat", Toast.LENGTH_SHORT).show()
-                    }
-                )
+                announcementsList.take(2).forEach { ann ->
+                    TenantAnnouncementCard(
+                        icon = ann.icon,
+                        title = ann.title,
+                        description = ann.description,
+                        timeText = ann.timeText,
+                        onClick = {
+                            selectedAnnouncement = ann
+                        }
+                    )
+                }
             }
         }
     }
@@ -919,7 +1296,7 @@ private fun TenantQuickAccessCard(
  */
 @Composable
 private fun TenantAnnouncementCard(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     title: String,
     description: String,
     timeText: String? = null,

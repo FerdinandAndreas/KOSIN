@@ -59,4 +59,11 @@ class ProfileViewModel @Inject constructor(
             authRepository.signIn(email, "demo123456")
         }
     }
+
+    fun updateUserAvatar(avatarUrl: String, onComplete: () -> Unit = {}) {
+        viewModelScope.launch {
+            authRepository.updateUserAvatar(avatarUrl)
+            onComplete()
+        }
+    }
 }

@@ -10,6 +10,7 @@ import com.kosin.app.data.local.SessionManager
 import com.kosin.app.data.model.UserProfile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
@@ -218,6 +219,20 @@ class AuthRepository @Inject constructor(
             sessionManager.clearSession()
         }
         Result.success(Unit)
+    }
+
+    suspend fun updateUserAvatar(avatarUrl: String) = withContext(Dispatchers.IO) {
+        val current = currentSession.firstOrNull() ?: return@withContext
+        val updated = current.copy(avatarUrl = if (avatarUrl.isBlank()) null else avatarUrl)
+        sessionManager.saveSession(updated)
+        val uid = if (current.id.isNotBlank()) current.id else firebaseAuth.currentUser?.uid
+        if (!uid.isNullOrBlank()) {
+            try {
+                firestore.collection("users").document(uid).update("avatarUrl", avatarUrl).await()
+            } catch (e: Exception) {
+                Log.w(TAG, "Update avatar in Firestore notice: ${e.message}")
+            }
+        }
     }
 
     private suspend fun fetchProfileFromFirestore(userId: String, email: String): UserProfile {

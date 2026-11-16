@@ -1,5 +1,6 @@
 package com.kosin.app.presentation.tenant
 
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -31,12 +32,19 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Receipt
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -50,6 +58,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -106,7 +115,6 @@ data class TenantInvoiceRecord(
 
 /**
  * Layar Riwayat Tagihan / Pembayaran Penghuni Kos
- * Berdasarkan desain Figma High Fidelity (Image #4)
  */
 @Composable
 fun TenantInvoiceHistoryScreen(
@@ -114,6 +122,7 @@ fun TenantInvoiceHistoryScreen(
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val currentProfile by viewModel.currentProfile.collectAsState()
     val kosName = currentProfile?.currentKosName?.ifBlank { "Kos Putra Mandiri" } ?: "Kos Putra Mandiri"
     val roomName = currentProfile?.currentRoomName?.ifBlank { "Kamar 01" } ?: "Kamar 01"
@@ -122,8 +131,9 @@ fun TenantInvoiceHistoryScreen(
     var searchQuery by remember { mutableStateOf("") }
     val filterTabs = listOf("Semua", "Berhasil", "Gagal", "Tertunda")
     var selectedFilter by remember { mutableStateOf("Semua") }
+    var selectedInvoiceDetail by remember { mutableStateOf<TenantInvoiceRecord?>(null) }
 
-    // Dataset riwayat tagihan sesuai desain Image #4
+    // Dataset riwayat tagihan
     val initialRecords = remember(kosAndRoomDefault) {
         listOf(
             TenantInvoiceRecord(
@@ -177,7 +187,7 @@ fun TenantInvoiceHistoryScreen(
         )
     }
 
-    // Filter daftar berdasarkan chip & teks pencarian
+    // Filter daftar
     val filteredRecords = initialRecords.filter { item ->
         val matchesTab = when (selectedFilter) {
             "Semua" -> true
@@ -197,6 +207,200 @@ fun TenantInvoiceHistoryScreen(
         }
 
         matchesTab && matchesSearch
+    }
+
+    // Modal Struk Detail Tagihan
+    selectedInvoiceDetail?.let { inv ->
+        AlertDialog(
+            onDismissRequest = { selectedInvoiceDetail = null },
+            title = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Receipt,
+                        contentDescription = null,
+                        tint = TenantPrimaryPurple,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Text(
+                        text = "Struk Pembayaran Kos",
+                        fontFamily = PlusJakartaSansFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 18.sp,
+                        color = TextDark
+                    )
+                }
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "No. Transaksi",
+                            fontFamily = PlusJakartaSansFamily,
+                            fontSize = 12.sp,
+                            color = TextMuted
+                        )
+                        Text(
+                            text = "#${inv.id.uppercase()}",
+                            fontFamily = PlusJakartaSansFamily,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = TextDark
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Status Transaksi",
+                            fontFamily = PlusJakartaSansFamily,
+                            fontSize = 12.sp,
+                            color = TextMuted
+                        )
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(inv.status.bgColor)
+                                .border(1.dp, inv.status.borderColor, RoundedCornerShape(50))
+                                .padding(horizontal = 8.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                text = inv.status.label,
+                                fontFamily = PlusJakartaSansFamily,
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = inv.status.textColor
+                            )
+                        }
+                    }
+
+                    HorizontalDivider(color = CardBorderColor, thickness = 1.dp)
+
+                    Text(
+                        text = inv.title,
+                        fontFamily = PlusJakartaSansFamily,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = TextDark
+                    )
+                    Text(
+                        text = "Hunian: ${inv.kosAndRoom}\nTanggal: ${inv.dateText} • 14:20 WIB\nMetode: Transfer Bank BCA",
+                        fontFamily = PlusJakartaSansFamily,
+                        fontSize = 12.5.sp,
+                        color = TextDark,
+                        lineHeight = 17.sp
+                    )
+
+                    HorizontalDivider(color = CardBorderColor, thickness = 1.dp)
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "Biaya Sewa Kamar",
+                            fontFamily = PlusJakartaSansFamily,
+                            fontSize = 12.5.sp,
+                            color = TextMuted
+                        )
+                        Text(
+                            text = inv.amountText,
+                            fontFamily = PlusJakartaSansFamily,
+                            fontSize = 12.5.sp,
+                            color = TextDark
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "Biaya Layanan & Kebersihan",
+                            fontFamily = PlusJakartaSansFamily,
+                            fontSize = 12.5.sp,
+                            color = TextMuted
+                        )
+                        Text(
+                            text = "Rp 0",
+                            fontFamily = PlusJakartaSansFamily,
+                            fontSize = 12.5.sp,
+                            color = TextDark
+                        )
+                    }
+
+                    HorizontalDivider(color = CardBorderColor, thickness = 1.dp)
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Total Pembayaran",
+                            fontFamily = PlusJakartaSansFamily,
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = TextDark
+                        )
+                        Text(
+                            text = inv.amountText,
+                            fontFamily = PlusJakartaSansFamily,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = TenantPrimaryPurple
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        Toast.makeText(context, "Membagikan Struk Pembayaran ${inv.title}", Toast.LENGTH_SHORT).show()
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = TenantPrimaryPurple),
+                    shape = RoundedCornerShape(50)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Share,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = "Bagikan Struk",
+                            fontFamily = PlusJakartaSansFamily,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { selectedInvoiceDetail = null }) {
+                    Text(
+                        text = "Tutup",
+                        fontFamily = PlusJakartaSansFamily,
+                        fontWeight = FontWeight.Bold,
+                        color = TenantPrimaryPurple
+                    )
+                }
+            },
+            shape = RoundedCornerShape(22.dp),
+            containerColor = Color.White
+        )
     }
 
     LazyColumn(
@@ -405,7 +609,10 @@ fun TenantInvoiceHistoryScreen(
                         .fillMaxWidth()
                         .padding(horizontal = 20.dp, vertical = 6.dp)
                 ) {
-                    TenantInvoiceCardItem(item = item)
+                    TenantInvoiceCardItem(
+                        item = item,
+                        onClick = { selectedInvoiceDetail = item }
+                    )
                 }
             }
         }
@@ -467,7 +674,7 @@ fun TenantInvoiceHistoryScreen(
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = "Riwayat pembayaran hanya menampilkan transaksi yang berhasil, gagal, atau tertunda.",
+                            text = "Klik pada salah satu kartu tagihan untuk melihat struk rinci pembayaran.",
                             fontFamily = PlusJakartaSansFamily,
                             fontSize = 11.5.sp,
                             color = TenantPrimaryPurple,
@@ -484,10 +691,14 @@ fun TenantInvoiceHistoryScreen(
  * Kartu Satuan Riwayat Tagihan
  */
 @Composable
-private fun TenantInvoiceCardItem(item: TenantInvoiceRecord) {
+private fun TenantInvoiceCardItem(
+    item: TenantInvoiceRecord,
+    onClick: () -> Unit = {}
+) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
+            .clickable { onClick() }
             .shadow(
                 elevation = 2.dp,
                 shape = RoundedCornerShape(18.dp),
