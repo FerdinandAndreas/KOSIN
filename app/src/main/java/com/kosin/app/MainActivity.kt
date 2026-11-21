@@ -48,8 +48,11 @@ import com.kosin.app.presentation.owner.OwnerRoomsScreen
 import com.kosin.app.presentation.owner.OwnerViewModel
 import com.kosin.app.presentation.profile.ProfileScreen
 import com.kosin.app.presentation.tenant.TenantBillsScreen
+import com.kosin.app.presentation.tenant.TenantComplaintScreen
 import com.kosin.app.presentation.tenant.TenantDashboardScreen
+import com.kosin.app.presentation.tenant.TenantHousingInfoScreen
 import com.kosin.app.presentation.tenant.TenantInvoiceHistoryScreen
+import com.kosin.app.presentation.tenant.TenantLoginScreen
 import com.kosin.app.presentation.tenant.TenantProfileScreen
 import androidx.hilt.navigation.compose.hiltViewModel
 import dagger.hilt.android.AndroidEntryPoint
@@ -114,9 +117,17 @@ fun MainApp() {
                                     }
                                 }
                                 AppMode.TENANT -> {
-                                    navController.navigate(Screen.TenantDashboard.route) {
-                                        popUpTo(Screen.Onboarding.route) { inclusive = true }
-                                        launchSingleTop = true
+                                    val isConnected = ownerViewModel.isTenantConnected()
+                                    if (isConnected) {
+                                        navController.navigate(Screen.TenantDashboard.route) {
+                                            popUpTo(Screen.Onboarding.route) { inclusive = true }
+                                            launchSingleTop = true
+                                        }
+                                    } else {
+                                        navController.navigate(Screen.TenantLogin.route) {
+                                            popUpTo(Screen.Onboarding.route) { inclusive = true }
+                                            launchSingleTop = true
+                                        }
                                     }
                                 }
                                 else -> {
@@ -217,9 +228,18 @@ fun MainApp() {
                         )
                     },
                     onNavigateToOccupiedKos = {
-                        ownerViewModel.switchToTenantMode {
-                            navController.navigate(Screen.TenantDashboard.route) {
-                                launchSingleTop = true
+                        coroutineScope.launch {
+                            val isConnected = ownerViewModel.isTenantConnected()
+                            if (isConnected) {
+                                ownerViewModel.switchToTenantMode {
+                                    navController.navigate(Screen.TenantDashboard.route) {
+                                        launchSingleTop = true
+                                    }
+                                }
+                            } else {
+                                navController.navigate(Screen.TenantLogin.route) {
+                                    launchSingleTop = true
+                                }
                             }
                         }
                     }
@@ -514,6 +534,20 @@ fun MainApp() {
                 )
             }
 
+            // 21c. Masuk sebagai Penyewa (Hubungkan Kode Kamar Real)
+            composable(Screen.TenantLogin.route) {
+                TenantLoginScreen(
+                    viewModel = ownerViewModel,
+                    onNavigateBack = { navController.popBackStack() },
+                    onLoginSuccess = {
+                        navController.navigate(Screen.TenantDashboard.route) {
+                            popUpTo(Screen.TenantLogin.route) { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    }
+                )
+            }
+
             // 22. Dashboard Penghuni Kos (Kos yang Saya Huni)
             composable(Screen.TenantDashboard.route) {
                 TenantDashboardScreen(
@@ -548,6 +582,16 @@ fun MainApp() {
                     },
                     onNavigateToBills = {
                         navController.navigate(Screen.TenantBills.route) {
+                            launchSingleTop = true
+                        }
+                    },
+                    onNavigateToHousingInfo = {
+                        navController.navigate(Screen.TenantHousingInfo.route) {
+                            launchSingleTop = true
+                        }
+                    },
+                    onNavigateToComplaint = {
+                        navController.navigate(Screen.TenantComplaint.route) {
                             launchSingleTop = true
                         }
                     }
@@ -587,6 +631,22 @@ fun MainApp() {
                             launchSingleTop = true
                         }
                     }
+                )
+            }
+
+            // 26. Info Hunian Penghuni Kos
+            composable(Screen.TenantHousingInfo.route) {
+                TenantHousingInfoScreen(
+                    viewModel = ownerViewModel,
+                    onNavigateBack = { navController.popBackStack() }
+                )
+            }
+
+            // 27. Pengaduan Fasilitas Penghuni Kos
+            composable(Screen.TenantComplaint.route) {
+                TenantComplaintScreen(
+                    viewModel = ownerViewModel,
+                    onNavigateBack = { navController.popBackStack() }
                 )
             }
         }

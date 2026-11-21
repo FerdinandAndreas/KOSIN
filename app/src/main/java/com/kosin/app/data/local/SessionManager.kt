@@ -54,6 +54,8 @@ class SessionManager @Inject constructor(
         private val KEY_IS_ADMIN = booleanPreferencesKey("is_admin")
         private val KEY_KOS_NAME = stringPreferencesKey("kos_name")
         private val KEY_ROOM_NAME = stringPreferencesKey("room_name")
+        private val KEY_IS_TENANT_CONNECTED = booleanPreferencesKey("is_tenant_connected")
+        private val KEY_TENANT_ROOM_CODE = stringPreferencesKey("tenant_room_code")
 
         // Mode Navigasi Aktif Terakhir (Pencari Kos, Pengelola Kos, Penghuni Kos)
         private val KEY_LAST_APP_MODE = stringPreferencesKey("last_app_mode")
@@ -156,6 +158,43 @@ class SessionManager @Inject constructor(
         val isRegistered = prefs[KEY_OWNER_REGISTERED] ?: false
 
         return isOwner && isRegistered
+    }
+
+    val isTenantConnectedFlow: Flow<Boolean> = safePreferencesFlow.map { prefs ->
+        prefs[KEY_IS_TENANT_CONNECTED] ?: false
+    }
+
+    suspend fun getIsTenantConnected(): Boolean {
+        val prefs = try {
+            safePreferencesFlow.first()
+        } catch (e: Exception) {
+            emptyPreferences()
+        }
+        return prefs[KEY_IS_TENANT_CONNECTED] ?: false
+    }
+
+    suspend fun setTenantConnected(
+        connected: Boolean,
+        kosName: String = "",
+        roomName: String = "",
+        roomCode: String = "",
+        phone: String = ""
+    ) {
+        try {
+            context.dataStore.edit { prefs ->
+                prefs[KEY_IS_TENANT_CONNECTED] = connected
+                if (connected) {
+                    if (kosName.isNotBlank()) prefs[KEY_KOS_NAME] = kosName
+                    if (roomName.isNotBlank()) prefs[KEY_ROOM_NAME] = roomName
+                    if (roomCode.isNotBlank()) prefs[KEY_TENANT_ROOM_CODE] = roomCode
+                    if (phone.isNotBlank()) prefs[KEY_PHONE] = phone
+                } else {
+                    prefs.remove(KEY_TENANT_ROOM_CODE)
+                }
+            }
+        } catch (e: Exception) {
+            Log.w("SessionManager", "Gagal menyimpan status tenant: ${e.message}")
+        }
     }
 
     /**
@@ -295,6 +334,8 @@ class SessionManager @Inject constructor(
             prefs.remove(KEY_IS_ADMIN)
             prefs.remove(KEY_KOS_NAME)
             prefs.remove(KEY_ROOM_NAME)
+            prefs.remove(KEY_IS_TENANT_CONNECTED)
+            prefs.remove(KEY_TENANT_ROOM_CODE)
 
             // Kembalikan mode ke Pencari Kos / Dashboard Umum saat keluar akun
             prefs[KEY_LAST_APP_MODE] = AppMode.SEEKER.name

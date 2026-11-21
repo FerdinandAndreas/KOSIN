@@ -55,10 +55,13 @@ sealed class Screen(
     }
 
     // Mode Penghuni (Kos yang Dihuni)
+    object TenantLogin : Screen("tenant_login", "Masuk Penyewa", KosinIcons.RoomDoor, KosinIcons.RoomDoorOutlined)
     object TenantDashboard : Screen("tenant_dashboard", "Dashboard Penghuni", KosinIcons.NavHome, KosinIcons.NavHomeOutlined)
     object TenantProfile : Screen("tenant_profile", "Profil Penghuni", KosinIcons.NavProfile, KosinIcons.NavProfileOutlined)
     object TenantInvoiceHistory : Screen("tenant_invoice_history", "Riwayat Tagihan", KosinIcons.PropertyApartment, KosinIcons.PropertyApartmentOutlined)
     object TenantBills : Screen("tenant_bills", "Tagihan Saya", KosinIcons.PropertyApartment, KosinIcons.PropertyApartmentOutlined)
+    object TenantHousingInfo : Screen("tenant_housing_info", "Info Hunian", KosinIcons.PropertyApartment, KosinIcons.PropertyApartmentOutlined)
+    object TenantComplaint : Screen("tenant_complaint", "Pengaduan", KosinIcons.Search, KosinIcons.SearchOutlined)
 
     companion object {
         val bottomNavItems = listOf(Home, Catalog, Map, Favorites, Profile)

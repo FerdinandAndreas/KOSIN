@@ -125,6 +125,36 @@ class OwnerViewModel @Inject constructor(
 
     companion object {
         private const val TAG = "OwnerViewModel"
+
+        val defaultRooms = listOf(
+            OwnerRoomItem(
+                id = "room-kpm-01",
+                name = "Kamar 01",
+                propertyId = "kos-putra-mandiri",
+                roomCode = "KOS-01-JFGS",
+                priceMonthlyIdr = 750000,
+                status = "Tersedia",
+                facilities = listOf("Wi-Fi", "AC", "Kamar Mandi Dalam", "Kasur", "Lemari")
+            ),
+            OwnerRoomItem(
+                id = "room-kpm-02",
+                name = "Kamar 02",
+                propertyId = "kos-putra-mandiri",
+                roomCode = "KOS-02-MDR2",
+                priceMonthlyIdr = 750000,
+                status = "Tersedia",
+                facilities = listOf("Wi-Fi", "AC", "Kamar Mandi Dalam")
+            ),
+            OwnerRoomItem(
+                id = "room-kpm-03",
+                name = "Kamar 03",
+                propertyId = "kos-putra-mandiri",
+                roomCode = "KOS-03-PLT3",
+                priceMonthlyIdr = 800000,
+                status = "Tersedia",
+                facilities = listOf("Wi-Fi", "AC", "Kamar Mandi Dalam", "Water Heater")
+            )
+        )
     }
 
     // Shared Form Data untuk alur 3 Step Registrasi Pemilik Kos
@@ -176,7 +206,7 @@ class OwnerViewModel @Inject constructor(
     val ownerProperties: StateFlow<List<KosUiModel>> = _ownerProperties.asStateFlow()
 
     // Daftar Kamar Kos (Image #15, #16, #18)
-    private val _roomsList = MutableStateFlow<List<OwnerRoomItem>>(emptyList())
+    private val _roomsList = MutableStateFlow<List<OwnerRoomItem>>(defaultRooms)
     val roomsList: StateFlow<List<OwnerRoomItem>> = _roomsList.asStateFlow()
 
     // Daftar Tagihan Sewa (Image #19)
@@ -1100,6 +1130,152 @@ class OwnerViewModel @Inject constructor(
             onSuccess(updatedRoom)
         } else {
             onError("Kode undangan tidak valid atau belum terdaftar.")
+        }
+    }
+
+    suspend fun isTenantConnected(): Boolean {
+        return sessionManager.getIsTenantConnected()
+    }
+
+    /**
+     * Memvalidasi dan menghubungkan akun penyewa berdasarkan nomor HP dan kode kamar
+     */
+    fun connectTenantWithRoomCode(
+        phone: String,
+        roomCode: String,
+        onSuccess: (room: OwnerRoomItem, kosName: String) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        val cleanPhone = phone.trim()
+        val cleanCode = roomCode.trim().uppercase()
+
+        if (cleanPhone.length < 9) {
+            onError("Nomor HP minimal 9 digit angka.")
+            return
+        }
+
+        if (cleanCode.isBlank()) {
+            onError("Kode kamar tidak boleh kosong.")
+            return
+        }
+
+        val current = _roomsList.value.toMutableList()
+        val index = current.indexOfFirst { it.roomCode.equals(cleanCode, ignoreCase = true) }
+
+        if (index != -1) {
+            val room = current[index]
+            val propName = _ownerProperties.value.find { it.id == room.propertyId }?.name
+                ?: if (room.propertyId.contains("putra-mandiri") || room.propertyId.isBlank()) "Kos Putra Mandiri" else "Kos KOSIN"
+
+            val updatedRoom = room.copy(
+                status = "Terisi",
+                tenantName = currentProfile.value?.fullName?.ifBlank { "Penyewa" } ?: "Penyewa",
+                tenantPhone = cleanPhone
+            )
+            current[index] = updatedRoom
+            _roomsList.value = current
+            updateRoomStats()
+
+            viewModelScope.launch {
+                try {
+                    val curProfile = sessionManager.userSession.firstOrNull() ?: UserProfile()
+                    val newProfile = curProfile.copy(
+                        phone = cleanPhone,
+                        currentKosName = propName,
+                        currentRoomName = room.name
+                    )
+                    sessionManager.saveSession(newProfile)
+                    sessionManager.setTenantConnected(
+                        connected = true,
+                        kosName = propName,
+                        roomName = room.name,
+                        roomCode = room.roomCode,
+                        phone = cleanPhone
+                    )
+                    sessionManager.setLastAppMode(AppMode.TENANT)
+
+                    val propId = room.propertyId.ifBlank { _featuredProperty.value.id }
+                    if (propId.isNotBlank()) {
+                        firestore.collection("properties").document(propId)
+                            .collection("rooms").document(room.id).update(
+                                mapOf(
+                                    "status" to "occupied",
+                                    "tenantName" to newProfile.fullName,
+                                    "tenantPhone" to cleanPhone
+                                )
+                            ).await()
+                    }
+                } catch (e: Exception) {
+                    Log.w(TAG, "Sync tenant room claim notice: ${e.message}")
+                }
+            }
+
+            onSuccess(updatedRoom, propName)
+        } else {
+            // Cek juga ke Firestore apakah kode kamar ada di remote database
+            viewModelScope.launch {
+                try {
+                    val querySnap = firestore.collectionGroup("rooms")
+                        .whereEqualTo("roomCode", cleanCode)
+                        .get().await()
+
+                    if (!querySnap.isEmpty) {
+                        val doc = querySnap.documents.first()
+                        val roomName = doc.getString("name") ?: "Kamar 01"
+                        val propId = doc.getString("propertyId") ?: doc.reference.parent.parent?.id ?: ""
+                        val propName = if (propId.isNotBlank()) {
+                            try {
+                                firestore.collection("properties").document(propId).get().await().getString("name") ?: "Kos Putra Mandiri"
+                            } catch (_: Exception) {
+                                "Kos Putra Mandiri"
+                            }
+                        } else "Kos Putra Mandiri"
+
+                        val remoteRoom = OwnerRoomItem(
+                            id = doc.id,
+                            name = roomName,
+                            propertyId = propId,
+                            roomCode = cleanCode,
+                            priceMonthlyIdr = (doc.getLong("priceMonthlyIdr") ?: 750000L).toInt(),
+                            status = "Terisi",
+                            tenantName = currentProfile.value?.fullName ?: "Penyewa",
+                            tenantPhone = cleanPhone
+                        )
+
+                        _roomsList.value = listOf(remoteRoom) + _roomsList.value.filter { it.id != doc.id }
+
+                        val curProfile = sessionManager.userSession.firstOrNull() ?: UserProfile()
+                        val newProfile = curProfile.copy(
+                            phone = cleanPhone,
+                            currentKosName = propName,
+                            currentRoomName = roomName
+                        )
+                        sessionManager.saveSession(newProfile)
+                        sessionManager.setTenantConnected(
+                            connected = true,
+                            kosName = propName,
+                            roomName = roomName,
+                            roomCode = cleanCode,
+                            phone = cleanPhone
+                        )
+                        sessionManager.setLastAppMode(AppMode.TENANT)
+
+                        doc.reference.update(
+                            mapOf(
+                                "status" to "occupied",
+                                "tenantName" to newProfile.fullName,
+                                "tenantPhone" to cleanPhone
+                            )
+                        ).await()
+
+                        onSuccess(remoteRoom, propName)
+                    } else {
+                        onError("Kode kamar '$cleanCode' tidak ditemukan. Pastikan kode kamar sesuai dengan yang diberikan oleh pemilik kos.")
+                    }
+                } catch (e: Exception) {
+                    onError("Kode kamar '$cleanCode' tidak ditemukan. Pastikan kode kamar sesuai dengan yang diberikan oleh pemilik kos.")
+                }
+            }
         }
     }
 

@@ -16,13 +16,16 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.Chat
@@ -146,6 +149,8 @@ fun TenantDashboardScreen(
     onNavigateToProfile: () -> Unit = {},
     onNavigateToInvoiceHistory: () -> Unit = {},
     onNavigateToBills: () -> Unit = {},
+    onNavigateToHousingInfo: () -> Unit = {},
+    onNavigateToComplaint: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -278,7 +283,10 @@ fun TenantDashboardScreen(
                 )
             },
             text = {
-                Column {
+                val scrollState = rememberScrollState()
+                Column(
+                    modifier = Modifier.verticalScroll(scrollState)
+                ) {
                     Text(
                         text = "Pilih Kategori Kendala:",
                         fontFamily = PlusJakartaSansFamily,
@@ -398,7 +406,11 @@ fun TenantDashboardScreen(
                 }
             },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                val scrollState = rememberScrollState()
+                Column(
+                    modifier = Modifier.verticalScroll(scrollState),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                     Text(
                         text = kosName,
                         fontFamily = PlusJakartaSansFamily,
@@ -565,8 +577,11 @@ fun TenantDashboardScreen(
                 )
             },
             text = {
+                val scrollState = rememberScrollState()
                 Column(
-                    modifier = Modifier.height(280.dp),
+                    modifier = Modifier
+                        .heightIn(max = 400.dp)
+                        .verticalScroll(scrollState),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     announcementsList.forEach { ann ->
@@ -626,13 +641,14 @@ fun TenantDashboardScreen(
                 ) {
                     // Avatar & Salam
                     Row(
+                        modifier = Modifier.weight(1f),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        // Avatar Bulat Putih Bersih
+                        // Avatar Bulat
                         Box(
                             modifier = Modifier
-                                .size(64.dp)
+                                .size(62.dp)
                                 .clip(CircleShape)
                                 .background(Color.White)
                                 .clickable { showProfileDialog = true },
@@ -647,14 +663,32 @@ fun TenantDashboardScreen(
                                         .clip(CircleShape),
                                     contentScale = ContentScale.Crop
                                 )
+                            } else {
+                                val initial = tenantName.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "P"
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(3.dp)
+                                        .clip(CircleShape)
+                                        .background(SoftLavenderBg),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = initial,
+                                        fontFamily = PlusJakartaSansFamily,
+                                        fontSize = 24.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = TenantPrimaryPurple
+                                    )
+                                }
                             }
                         }
 
-                        Column {
+                        Column(modifier = Modifier.weight(1f, fill = false)) {
                             Text(
                                 text = "Selamat datang,",
                                 fontFamily = PlusJakartaSansFamily,
-                                fontSize = 13.5.sp,
+                                fontSize = 13.sp,
                                 fontWeight = FontWeight.Normal,
                                 color = Color.White.copy(alpha = 0.9f)
                             )
@@ -662,10 +696,12 @@ fun TenantDashboardScreen(
                             Text(
                                 text = tenantName,
                                 fontFamily = PlusJakartaSansFamily,
-                                fontSize = 20.sp,
+                                fontSize = 19.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color.White,
-                                letterSpacing = (-0.4).sp
+                                letterSpacing = (-0.4).sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             Spacer(modifier = Modifier.height(6.dp))
 
@@ -675,34 +711,37 @@ fun TenantDashboardScreen(
                                     .clip(RoundedCornerShape(50))
                                     .background(Color.White)
                                     .clickable { showProfileDialog = true }
-                                    .padding(horizontal = 12.dp, vertical = 4.5.dp)
+                                    .padding(horizontal = 11.dp, vertical = 4.dp)
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Home,
                                         contentDescription = null,
                                         tint = TenantPrimaryPurple,
-                                        modifier = Modifier.size(14.dp)
+                                        modifier = Modifier.size(13.dp)
                                     )
                                     Text(
                                         text = "Penghuni Kos",
                                         fontFamily = PlusJakartaSansFamily,
-                                        fontSize = 11.5.sp,
+                                        fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = TenantPrimaryPurple
+                                        color = TenantPrimaryPurple,
+                                        maxLines = 1
                                     )
                                 }
                             }
                         }
                     }
 
+                    Spacer(modifier = Modifier.width(8.dp))
+
                     // Dua Tombol Aksi Bulat di Kanan Atas (Pesan & Profil)
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         // Tombol Pesan / Chat
                         Box(
@@ -760,7 +799,7 @@ fun TenantDashboardScreen(
                         shape = RoundedCornerShape(22.dp),
                         spotColor = Color(0x1F22185C)
                     )
-                    .clickable { showHousingInfoDialog = true },
+                    .clickable { onNavigateToHousingInfo() },
                 shape = RoundedCornerShape(22.dp),
                 colors = CardDefaults.cardColors(containerColor = Color.White),
                 border = BorderStroke(1.dp, CardBorderColor)
@@ -774,7 +813,8 @@ fun TenantDashboardScreen(
                     // Foto Kos dengan Badge Hijau "Aktif"
                     Box(
                         modifier = Modifier
-                            .size(112.dp)
+                            .width(96.dp)
+                            .height(104.dp)
                             .clip(RoundedCornerShape(16.dp))
                     ) {
                         AsyncImage(
@@ -788,10 +828,10 @@ fun TenantDashboardScreen(
                         Box(
                             modifier = Modifier
                                 .align(Alignment.BottomStart)
-                                .padding(6.dp)
+                                .padding(5.dp)
                                 .clip(RoundedCornerShape(50))
                                 .background(ActiveBadgeGreen)
-                                .padding(horizontal = 8.dp, vertical = 3.dp)
+                                .padding(horizontal = 7.dp, vertical = 2.5.dp)
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -801,12 +841,12 @@ fun TenantDashboardScreen(
                                     imageVector = Icons.Default.CheckCircle,
                                     contentDescription = null,
                                     tint = Color.White,
-                                    modifier = Modifier.size(11.dp)
+                                    modifier = Modifier.size(10.dp)
                                 )
                                 Text(
                                     text = "Aktif",
                                     fontFamily = PlusJakartaSansFamily,
-                                    fontSize = 10.5.sp,
+                                    fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = Color.White
                                 )
@@ -814,43 +854,49 @@ fun TenantDashboardScreen(
                         }
                     }
 
-                    Spacer(modifier = Modifier.width(14.dp))
+                    Spacer(modifier = Modifier.width(12.dp))
 
                     // Detail Kos & Kamar
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = kosName,
                             fontFamily = PlusJakartaSansFamily,
-                            fontSize = 16.sp,
+                            fontSize = 15.5.sp,
                             fontWeight = FontWeight.Bold,
-                            color = TextDark
+                            color = TextDark,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
-                        Spacer(modifier = Modifier.height(4.dp))
+                        Spacer(modifier = Modifier.height(3.dp))
 
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
                                 imageVector = Icons.Default.LocationOn,
                                 contentDescription = null,
                                 tint = TenantPrimaryPurple,
-                                modifier = Modifier.size(14.dp)
+                                modifier = Modifier.size(13.dp)
                             )
                             Spacer(modifier = Modifier.width(3.dp))
                             Text(
                                 text = kosAddress,
                                 fontFamily = PlusJakartaSansFamily,
-                                fontSize = 11.5.sp,
+                                fontSize = 11.sp,
                                 color = TextMuted,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
 
-                        Spacer(modifier = Modifier.height(14.dp))
+                        Spacer(modifier = Modifier.height(12.dp))
 
-                        // Baris Informasi Kamar & Harga Sewa
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        // Baris Informasi Kamar & Harga Sewa yang Responsif
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
                             // Nomor Kamar
-                            Column {
+                            Column(modifier = Modifier.weight(1f)) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(3.dp)
@@ -859,36 +905,38 @@ fun TenantDashboardScreen(
                                         imageVector = Icons.Default.Bed,
                                         contentDescription = null,
                                         tint = TenantPrimaryPurple,
-                                        modifier = Modifier.size(13.dp)
+                                        modifier = Modifier.size(12.dp)
                                     )
                                     Text(
-                                        text = "Nomor Kamar",
+                                        text = "No. Kamar",
                                         fontFamily = PlusJakartaSansFamily,
                                         fontSize = 10.sp,
-                                        color = TextMuted
+                                        color = TextMuted,
+                                        maxLines = 1
                                     )
                                 }
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
                                     text = roomName,
                                     fontFamily = PlusJakartaSansFamily,
-                                    fontSize = 14.5.sp,
+                                    fontSize = 13.5.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = TextDark
+                                    color = TextDark,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
 
-                            Spacer(modifier = Modifier.width(12.dp))
                             Box(
                                 modifier = Modifier
+                                    .padding(horizontal = 6.dp)
                                     .width(1.dp)
-                                    .height(28.dp)
+                                    .height(26.dp)
                                     .background(Color(0xFFEBE8F5))
                             )
-                            Spacer(modifier = Modifier.width(12.dp))
 
                             // Harga Sewa
-                            Column {
+                            Column(modifier = Modifier.weight(1.15f)) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(3.dp)
@@ -897,13 +945,14 @@ fun TenantDashboardScreen(
                                         imageVector = Icons.Default.ReceiptLong,
                                         contentDescription = null,
                                         tint = TenantPrimaryPurple,
-                                        modifier = Modifier.size(13.dp)
+                                        modifier = Modifier.size(12.dp)
                                     )
                                     Text(
                                         text = "Harga Sewa",
                                         fontFamily = PlusJakartaSansFamily,
                                         fontSize = 10.sp,
-                                        color = TextMuted
+                                        color = TextMuted,
+                                        maxLines = 1
                                     )
                                 }
                                 Spacer(modifier = Modifier.height(2.dp))
@@ -914,15 +963,18 @@ fun TenantDashboardScreen(
                                     Text(
                                         text = rentPriceText,
                                         fontFamily = PlusJakartaSansFamily,
-                                        fontSize = 14.5.sp,
+                                        fontSize = 13.5.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = TextDark
+                                        color = TextDark,
+                                        maxLines = 1
                                     )
                                     Text(
-                                        text = "/ Bulan",
+                                        text = "/bln",
                                         fontFamily = PlusJakartaSansFamily,
-                                        fontSize = 9.5.sp,
-                                        color = Color(0xFF9CA3AF)
+                                        fontSize = 10.sp,
+                                        color = Color(0xFF9CA3AF),
+                                        maxLines = 1,
+                                        softWrap = false
                                     )
                                 }
                             }
@@ -999,14 +1051,15 @@ fun TenantDashboardScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Row(
+                            modifier = Modifier.weight(1f),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             // Icon Kalender Ungu
                             Box(
                                 modifier = Modifier
-                                    .size(48.dp)
-                                    .clip(RoundedCornerShape(14.dp))
+                                    .size(46.dp)
+                                    .clip(RoundedCornerShape(13.dp))
                                     .background(SoftLavenderBg),
                                 contentAlignment = Alignment.Center
                             ) {
@@ -1014,17 +1067,19 @@ fun TenantDashboardScreen(
                                     imageVector = Icons.Default.CalendarMonth,
                                     contentDescription = null,
                                     tint = TenantPrimaryPurple,
-                                    modifier = Modifier.size(26.dp)
+                                    modifier = Modifier.size(24.dp)
                                 )
                             }
 
-                            Column {
+                            Column(modifier = Modifier.weight(1f, fill = false)) {
                                 Text(
                                     text = billAmountText,
                                     fontFamily = PlusJakartaSansFamily,
-                                    fontSize = 21.sp,
+                                    fontSize = 19.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = TextDark
+                                    color = TextDark,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                                 Spacer(modifier = Modifier.height(3.dp))
                                 Row(
@@ -1040,13 +1095,17 @@ fun TenantDashboardScreen(
                                     Text(
                                         text = "Jatuh Tempo : $dueDateText",
                                         fontFamily = PlusJakartaSansFamily,
-                                        fontSize = 11.5.sp,
+                                        fontSize = 11.sp,
                                         fontWeight = FontWeight.Medium,
-                                        color = TenantPrimaryPurple
+                                        color = TenantPrimaryPurple,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                             }
                         }
+
+                        Spacer(modifier = Modifier.width(8.dp))
 
                         // Badge "Belum Dibayar" Oranye
                         Box(
@@ -1064,14 +1123,16 @@ fun TenantDashboardScreen(
                                     imageVector = Icons.Default.Error,
                                     contentDescription = null,
                                     tint = PendingBadgeText,
-                                    modifier = Modifier.size(13.dp)
+                                    modifier = Modifier.size(12.dp)
                                 )
                                 Text(
                                     text = "Belum Dibayar",
                                     fontFamily = PlusJakartaSansFamily,
                                     fontSize = 10.5.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = PendingBadgeText
+                                    color = PendingBadgeText,
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
                             }
                         }
@@ -1147,7 +1208,7 @@ fun TenantDashboardScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 TenantQuickAccessCard(
                     assetName = "tagihansaya.webp",
@@ -1165,15 +1226,15 @@ fun TenantDashboardScreen(
 
                 TenantQuickAccessCard(
                     assetName = "pengaduan.webp",
-                    title = "Pengaduan",
-                    onClick = { showComplaintDialog = true },
+                    title = "Pengaduan\nFasilitas",
+                    onClick = onNavigateToComplaint,
                     modifier = Modifier.weight(1f)
                 )
 
                 TenantQuickAccessCard(
                     assetName = "infohunian.webp",
                     title = "Info\nHunian",
-                    onClick = { showHousingInfoDialog = true },
+                    onClick = onNavigateToHousingInfo,
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -1264,7 +1325,7 @@ private fun TenantQuickAccessCard(
             .background(QuickAccessBg)
             .border(1.dp, QuickAccessBorder, RoundedCornerShape(18.dp))
             .clickable { onClick() }
-            .padding(vertical = 12.dp, horizontal = 4.dp),
+            .padding(vertical = 10.dp, horizontal = 4.dp),
         contentAlignment = Alignment.Center
     ) {
         Column(
@@ -1274,18 +1335,21 @@ private fun TenantQuickAccessCard(
             AsyncImage(
                 model = "file:///android_asset/$assetName",
                 contentDescription = title,
-                modifier = Modifier.size(50.dp),
+                modifier = Modifier.size(46.dp),
                 contentScale = ContentScale.Fit
             )
             Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = title,
                 fontFamily = PlusJakartaSansFamily,
-                fontSize = 11.5.sp,
+                fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 color = TextDark,
                 textAlign = TextAlign.Center,
-                lineHeight = 14.sp
+                lineHeight = 14.sp,
+                minLines = 2,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }

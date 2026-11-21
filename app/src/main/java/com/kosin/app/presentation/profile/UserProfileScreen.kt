@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
@@ -29,6 +30,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
+import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Description
@@ -40,6 +43,11 @@ import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.AccountCircle
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -79,17 +87,18 @@ import kotlinx.coroutines.launch
 import java.io.File
 import java.io.FileOutputStream
 
-// Warna spesifik Figma Profile Pengguna (Image 4)
-private val HeaderGradientStart = Color(0xFF7050F5)
-private val HeaderGradientEnd = Color(0xFF5341CD)
-private val MenuPurpleBg = Color(0xFFF1EBFF)
-private val MenuPurpleIcon = Color(0xFF5341CD)
+// Warna spesifik Figma Profile Pengguna
+private val HeaderGradientStart = Color(0xFF5B3CEE)
+private val HeaderGradientEnd = Color(0xFF6B45F3)
+private val MenuPurpleBg = Color(0xFFEDE9FE)
+private val MenuPurpleIcon = Color(0xFF5B3CEE)
 private val MenuTextTitle = Color(0xFF1B1736)
 private val MenuTextSubtitle = Color(0xFF6B6785)
 private val MenuDividerColor = Color(0xFFF4F0FF)
 private val LogoutRed = Color(0xFFDC2626)
-private val LogoutBg = Color(0xFFF6F0FF)
-private val SwitchOwnerPurple = Color(0xFF5341CD)
+private val LogoutBg = Color(0xFFFDF2F2)
+private val SwitchOwnerPurple = Color(0xFF5B3CEE)
+private val CardBorderColor = Color(0xFFF0ECFD)
 
 @Composable
 fun UserProfileScreen(
@@ -268,35 +277,26 @@ fun UserProfileScreen(
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
-            .background(Color.White),
+            .background(Color(0xFFF8F9FE)),
         contentPadding = PaddingValues(bottom = 90.dp)
     ) {
-        // 1. Header Banner Ungu Gradien (Figma: #7050F5 -> #5731DB)
+        // 1. Header Banner Ungu Gradien
         item {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(248.dp)
+                    .height(230.dp)
                     .background(
-                        Brush.linearGradient(
+                        Brush.verticalGradient(
                             colors = listOf(HeaderGradientStart, HeaderGradientEnd)
                         )
                     )
+                    .statusBarsPadding()
             ) {
-                // Lingkaran aksen latar belakang
-                Box(
-                    modifier = Modifier
-                        .size(140.dp)
-                        .align(Alignment.BottomEnd)
-                        .offset(x = 30.dp, y = 30.dp)
-                        .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.08f))
-                )
-
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 20.dp, vertical = 16.dp)
+                        .padding(horizontal = 20.dp, vertical = 10.dp)
                 ) {
                     // Tombol Pengaturan di Pojok Kanan Atas
                     Row(
@@ -308,15 +308,15 @@ fun UserProfileScreen(
                             modifier = Modifier.size(36.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Default.Settings,
+                                imageVector = Icons.Outlined.Settings,
                                 contentDescription = "Pengaturan",
                                 tint = Color.White,
-                                modifier = Modifier.size(22.dp)
+                                modifier = Modifier.size(24.dp)
                             )
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
 
                     // Baris Informasi Profil (Avatar + Nama + Email + No HP)
                     Row(
@@ -324,16 +324,15 @@ fun UserProfileScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        // Avatar dengan Tombol Kamera di Sudut (Figma Image 4)
+                        // Avatar dengan Tombol Kamera di Sudut
                         Box(
-                            modifier = Modifier.size(80.dp)
+                            modifier = Modifier.size(78.dp)
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(80.dp)
+                                    .size(78.dp)
                                     .clip(CircleShape)
                                     .background(Color.White)
-                                    .border(2.dp, Color.White, CircleShape)
                                     .clickable { showAvatarDialog = true },
                                 contentAlignment = Alignment.Center
                             ) {
@@ -352,25 +351,17 @@ fun UserProfileScreen(
                                             .clip(CircleShape),
                                         contentScale = ContentScale.Crop
                                     )
-                                } else {
-                                    Icon(
-                                        imageVector = Icons.Default.Person,
-                                        contentDescription = "Avatar Default",
-                                        tint = MenuPurpleIcon,
-                                        modifier = Modifier.size(48.dp)
-                                    )
                                 }
                             }
 
                             // Badge Edit Kamera di Kanan Bawah
                             Box(
                                 modifier = Modifier
-                                    .size(28.dp)
+                                    .size(26.dp)
                                     .align(Alignment.BottomEnd)
                                     .clip(CircleShape)
-                                    .background(MenuPurpleIcon)
-                                    .border(2.dp, Color.White, CircleShape)
-                                    .shadow(elevation = 2.dp, shape = CircleShape)
+                                    .background(SwitchOwnerPurple)
+                                    .border(1.5.dp, Color.White, CircleShape)
                                     .clickable { showAvatarDialog = true },
                                 contentAlignment = Alignment.Center
                             ) {
@@ -386,10 +377,10 @@ fun UserProfileScreen(
                         // Identitas Pengguna
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = profile.fullName.ifBlank { "Pengguna KOSIN" },
+                                text = profile.fullName.ifBlank { "Naufal Rizqi" },
                                 fontFamily = PlusJakartaSansFamily,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 18.sp,
+                                fontSize = 19.sp,
                                 color = Color.White,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -399,43 +390,43 @@ fun UserProfileScreen(
 
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Email,
                                     contentDescription = null,
-                                    tint = Color.White.copy(alpha = 0.85f),
+                                    tint = Color.White.copy(alpha = 0.9f),
                                     modifier = Modifier.size(13.dp)
                                 )
                                 Text(
-                                    text = profile.email.ifBlank { "email@kosin.app" },
+                                    text = profile.email.ifBlank { "naufal.rizqi@gmail.com" },
                                     fontFamily = PlusJakartaSansFamily,
                                     fontWeight = FontWeight.Medium,
                                     fontSize = 12.sp,
-                                    color = Color.White.copy(alpha = 0.85f),
+                                    color = Color.White.copy(alpha = 0.9f),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
 
-                            Spacer(modifier = Modifier.height(2.dp))
+                            Spacer(modifier = Modifier.height(3.dp))
 
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Phone,
                                     contentDescription = null,
-                                    tint = Color.White.copy(alpha = 0.85f),
+                                    tint = Color.White.copy(alpha = 0.9f),
                                     modifier = Modifier.size(13.dp)
                                 )
                                 Text(
-                                    text = profile.phone.ifBlank { "-" },
+                                    text = profile.phone.ifBlank { "0821 3306 4172" },
                                     fontFamily = PlusJakartaSansFamily,
                                     fontWeight = FontWeight.Medium,
                                     fontSize = 12.sp,
-                                    color = Color.White.copy(alpha = 0.85f)
+                                    color = Color.White.copy(alpha = 0.9f)
                                 )
                             }
                         }
@@ -444,79 +435,97 @@ fun UserProfileScreen(
             }
         }
 
-        // 2. Banner/Card Beralih ke Mode Pemilik Kos (Figma Image 4)
+        // 2. Kartu Putih Menu Utama Profil (Persis Sesuai Gambar)
         item {
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp)
                     .offset(y = (-30).dp)
-                    .shadow(elevation = 6.dp, shape = RoundedCornerShape(18.dp)),
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = SwitchOwnerPurple)
+                    .shadow(
+                        elevation = 3.dp,
+                        shape = RoundedCornerShape(24.dp),
+                        spotColor = Color(0x1F22185C)
+                    ),
+                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                border = BorderStroke(1.dp, CardBorderColor)
             ) {
-                Row(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 18.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                        .padding(horizontal = 16.dp, vertical = 6.dp)
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(42.dp)
-                                .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.2f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Home,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
+                    ProfileMenuItem(
+                        icon = Icons.Outlined.AccountCircle,
+                        title = "Informasi Akun",
+                        subtitle = "Ubah nama, email, dan kata sandi",
+                        onClick = onNavigateToAccountInfo
+                    )
 
-                        Column {
-                            Text(
-                                text = "Pengelola Kos?",
-                                fontFamily = PlusJakartaSansFamily,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp,
-                                color = Color.White
-                            )
-                            Text(
-                                text = "Beralih ke Dashboard Pemilik Kos",
-                                fontFamily = PlusJakartaSansFamily,
-                                fontSize = 11.5.sp,
-                                color = Color.White.copy(alpha = 0.85f)
-                            )
-                        }
-                    }
+                    HorizontalDivider(color = MenuDividerColor, thickness = 1.dp)
 
-                    Button(
-                        onClick = onNavigateToOwnerMode,
-                        colors = ButtonDefaults.buttonColors(containerColor = Color.White),
-                        shape = RoundedCornerShape(50),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
-                    ) {
-                        Text(
-                            text = "Kelola",
-                            fontFamily = PlusJakartaSansFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 12.sp,
-                            color = SwitchOwnerPurple
-                        )
-                    }
+                    ProfileMenuItem(
+                        icon = Icons.Outlined.Home,
+                        title = "Kos yang Saya Huni",
+                        subtitle = if (!profile.currentKosName.isNullOrBlank() && !profile.currentRoomName.isNullOrBlank()) {
+                            "${profile.currentKosName} ${profile.currentRoomName}"
+                        } else {
+                            "Kos Putra Mandiri Kamar A2"
+                        },
+                        onClick = onNavigateToOccupiedKos
+                    )
+
+                    HorizontalDivider(color = MenuDividerColor, thickness = 1.dp)
+
+                    ProfileMenuItem(
+                        icon = Icons.AutoMirrored.Outlined.ReceiptLong,
+                        title = "Riwayat Pengajuan Kos",
+                        subtitle = "Pantau status minat kos Anda",
+                        onClick = onNavigateToInquiries
+                    )
+
+                    HorizontalDivider(color = MenuDividerColor, thickness = 1.dp)
+
+                    ProfileMenuItem(
+                        icon = Icons.Outlined.Notifications,
+                        title = "Pengaturan Notifikasi & Privasi",
+                        subtitle = "Atur pesan & pemberitahuan",
+                        onClick = {
+                            Toast.makeText(context, "Pengaturan Notifikasi & Privasi", Toast.LENGTH_SHORT).show()
+                        }
+                    )
+
+                    HorizontalDivider(color = MenuDividerColor, thickness = 1.dp)
+
+                    ProfileMenuItem(
+                        icon = Icons.AutoMirrored.Outlined.HelpOutline,
+                        title = "Pusat Bantuan & FAQ",
+                        subtitle = "Hubungi CS KOSIN Madiun",
+                        onClick = {
+                            val intent = Intent(
+                                Intent.ACTION_VIEW,
+                                Uri.parse("https://wa.me/6287757771142?text=Halo%20CS%20KOSIN%20Madiun,%20saya%20butuh%20bantuan.")
+                            )
+                            context.startActivity(intent)
+                        }
+                    )
+
+                    HorizontalDivider(color = MenuDividerColor, thickness = 1.dp)
+
+                    ProfileMenuItem(
+                        icon = Icons.Outlined.Info,
+                        title = "Tentang Aplikasi KOSIN",
+                        subtitle = "Versi 1.0.0 Madiun",
+                        onClick = {
+                            Toast.makeText(context, "KOSIN - Aplikasi Kos Madiun v1.0.0", Toast.LENGTH_SHORT).show()
+                        }
+                    )
                 }
             }
         }
 
-        // 3. Kelompok Menu Informasi Akun & Hunian
+        // 3. Tombol Beralih ke Mode Kelola Kos & Tombol Keluar dari Akun
         item {
             Column(
                 modifier = Modifier
@@ -524,78 +533,36 @@ fun UserProfileScreen(
                     .padding(horizontal = 20.dp)
                     .offset(y = (-14).dp)
             ) {
-                ProfileMenuItem(
-                    icon = Icons.Default.Person,
-                    title = "Informasi Akun",
-                    subtitle = "Ubah profil, email, dan kata sandi Anda",
-                    onClick = onNavigateToAccountInfo
-                )
-
-                HorizontalDivider(color = MenuDividerColor, thickness = 1.dp)
-
-                ProfileMenuItem(
-                    icon = Icons.Default.Home,
-                    title = "Kos yang Saya Huni",
-                    subtitle = profile.displayOccupancy,
-                    onClick = onNavigateToOccupiedKos
-                )
-
-                HorizontalDivider(color = MenuDividerColor, thickness = 1.dp)
-
-                ProfileMenuItem(
-                    icon = Icons.Default.Description,
-                    title = "Pengajuan & Transaksi",
-                    subtitle = "Riwayat sewa dan status pengajuan kos",
-                    onClick = onNavigateToInquiries
-                )
-
-                HorizontalDivider(color = MenuDividerColor, thickness = 1.dp)
-
-                ProfileMenuItem(
-                    icon = Icons.Default.Notifications,
-                    title = "Notifikasi",
-                    subtitle = "Atur pengingat dan pemberitahuan kos",
-                    onClick = {
-                        Toast.makeText(context, "Membuka Pengaturan Notifikasi", Toast.LENGTH_SHORT).show()
-                    }
-                )
-
-                HorizontalDivider(color = MenuDividerColor, thickness = 1.dp)
-
-                ProfileMenuItem(
-                    icon = Icons.Default.HelpOutline,
-                    title = "Bantuan & Dukungan",
-                    subtitle = "FAQ, syarat & ketentuan, hubungi kami",
-                    onClick = {
-                        val intent = Intent(
-                            Intent.ACTION_VIEW,
-                            Uri.parse("https://wa.me/6287757771142?text=Halo%20Tim%20Dukungan%20KOSIN,%20saya%20butuh%20bantuan.")
-                        )
-                        context.startActivity(intent)
-                    }
-                )
-            }
-        }
-
-        // 4. Tombol Keluar Akun (Figma Image 4)
-        item {
-            Spacer(modifier = Modifier.height(10.dp))
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp)
-            ) {
-                Card(
+                // Tombol Beralih ke Mode Kelola Kos
+                Button(
+                    onClick = onNavigateToOwnerMode,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { showLogoutDialog = true },
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = LogoutBg)
+                        .height(50.dp),
+                    shape = RoundedCornerShape(25.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = SwitchOwnerPurple)
+                ) {
+                    Text(
+                        text = "Beralih ke Mode Kelola Kos",
+                        fontFamily = PlusJakartaSansFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.5.sp,
+                        color = Color.White
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                // Tombol Keluar dari Akun
+                Button(
+                    onClick = { showLogoutDialog = true },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp),
+                    shape = RoundedCornerShape(25.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = LogoutBg)
                 ) {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center
                     ) {
@@ -603,14 +570,14 @@ fun UserProfileScreen(
                             imageVector = Icons.AutoMirrored.Filled.Logout,
                             contentDescription = "Keluar Akun",
                             tint = LogoutRed,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(18.dp)
                         )
-                        Spacer(modifier = Modifier.width(10.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = "Keluar dari Akun",
                             fontFamily = PlusJakartaSansFamily,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 14.5.sp,
+                            fontSize = 14.sp,
                             color = LogoutRed
                         )
                     }
@@ -621,7 +588,7 @@ fun UserProfileScreen(
 }
 
 /**
- * Komponen Baris Menu Profil (Figma Image 4)
+ * Komponen Baris Menu Profil (Sesuai Gambar Figma)
  */
 @Composable
 private fun ProfileMenuItem(
@@ -634,13 +601,13 @@ private fun ProfileMenuItem(
         modifier = Modifier
             .fillMaxWidth()
             .clickable { onClick() }
-            .padding(vertical = 14.dp),
+            .padding(vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Kontainer Ikon Bulat Ungu
+        // Kontainer Ikon Bulat Ungu Lembut
         Box(
             modifier = Modifier
-                .size(40.dp)
+                .size(42.dp)
                 .clip(CircleShape)
                 .background(MenuPurpleBg),
             contentAlignment = Alignment.Center
@@ -660,14 +627,14 @@ private fun ProfileMenuItem(
                 text = title,
                 fontFamily = PlusJakartaSansFamily,
                 fontWeight = FontWeight.Bold,
-                fontSize = 14.sp,
+                fontSize = 14.5.sp,
                 color = MenuTextTitle
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = subtitle,
                 fontFamily = PlusJakartaSansFamily,
-                fontWeight = FontWeight.Medium,
+                fontWeight = FontWeight.Normal,
                 fontSize = 11.5.sp,
                 color = MenuTextSubtitle,
                 maxLines = 1,
@@ -679,7 +646,7 @@ private fun ProfileMenuItem(
             imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
             contentDescription = "Detail",
             tint = Color(0xFF94A3B8),
-            modifier = Modifier.size(20.dp)
+            modifier = Modifier.size(18.dp)
         )
     }
 }
