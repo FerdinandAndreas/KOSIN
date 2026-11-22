@@ -127,7 +127,14 @@ fun TenantBillsScreen(
                     )
                     Spacer(modifier = Modifier.height(4.dp))
 
-                    listOf("Transfer Bank BCA (1234 5678 9012)", "Bank Mandiri (9876 5432 1000)", "QRIS / GoPay / ShopeePay").forEach { method ->
+                    val methods = listOf(
+                        "Transfer Bank BCA (1234 5678 9012)",
+                        "Bank Mandiri (9876 5432 1000)",
+                        "QRIS / GoPay / ShopeePay",
+                        "Tunai (Bayar Langsung ke Pengelola Kos)"
+                    )
+
+                    methods.forEach { method ->
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
@@ -150,6 +157,38 @@ fun TenantBillsScreen(
                         }
                     }
 
+                    val isCash = selectedMethod.contains("Tunai", ignoreCase = true)
+
+                    if (isCash) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(10.dp),
+                            colors = CardDefaults.cardColors(containerColor = Color(0xFFFEF3C7)),
+                            border = BorderStroke(1.dp, Color(0xFFFDE68A))
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(10.dp),
+                                verticalAlignment = Alignment.Top,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Info,
+                                    contentDescription = null,
+                                    tint = Color(0xFFD97706),
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = "Pembayaran Tunai: Serahkan uang tunai langsung ke pemilik/pengelola kos, lalu unggah foto nota/kwitansi tanda terima sebagai verifikasi.",
+                                    fontFamily = PlusJakartaSansFamily,
+                                    fontSize = 11.sp,
+                                    color = Color(0xFF92400E),
+                                    lineHeight = 15.sp
+                                )
+                            }
+                        }
+                    }
+
                     Spacer(modifier = Modifier.height(8.dp))
                     HorizontalDivider(color = CardBorderColor, thickness = 1.dp)
                     Spacer(modifier = Modifier.height(8.dp))
@@ -164,11 +203,12 @@ fun TenantBillsScreen(
 
                     Spacer(modifier = Modifier.height(10.dp))
 
-                    // Simulasi Unggah Bukti Bayar
+                    // Unggah Bukti Bayar / Nota Kwitansi
                     OutlinedButton(
                         onClick = {
-                            uploadedFileName = "Bukti_Transfer_Nopember2026.jpg"
-                            Toast.makeText(context, "Bukti transfer berhasil diunggah!", Toast.LENGTH_SHORT).show()
+                            uploadedFileName = if (isCash) "Nota_Kwitansi_Tunai_Nov2026.jpg" else "Bukti_Transfer_Nopember2026.jpg"
+                            val toastMsg = if (isCash) "Foto nota/kwitansi berhasil diunggah!" else "Bukti transfer berhasil diunggah!"
+                            Toast.makeText(context, toastMsg, Toast.LENGTH_SHORT).show()
                         },
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp),
@@ -185,7 +225,13 @@ fun TenantBillsScreen(
                                 modifier = Modifier.size(18.dp)
                             )
                             Text(
-                                text = if (uploadedFileName != null) uploadedFileName!! else "Unggah Bukti Transfer",
+                                text = if (uploadedFileName != null) {
+                                    uploadedFileName!!
+                                } else if (isCash) {
+                                    "Unggah Foto Nota / Kwitansi"
+                                } else {
+                                    "Unggah Bukti Transfer"
+                                },
                                 fontFamily = PlusJakartaSansFamily,
                                 fontSize = 12.5.sp,
                                 fontWeight = FontWeight.SemiBold,
@@ -197,7 +243,7 @@ fun TenantBillsScreen(
                     if (uploadedFileName != null) {
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "✓ Bukti pembayaran siap dikirimkan.",
+                            text = if (isCash) "✓ Foto nota pembayaran tunai siap dikirimkan." else "✓ Bukti pembayaran transfer siap dikirimkan.",
                             fontFamily = PlusJakartaSansFamily,
                             fontSize = 11.sp,
                             color = ActiveGreenText,
@@ -210,11 +256,17 @@ fun TenantBillsScreen(
                 Button(
                     onClick = {
                         if (uploadedFileName == null) {
-                            Toast.makeText(context, "Silakan unggah bukti transfer terlebih dahulu.", Toast.LENGTH_SHORT).show()
+                            val alertMsg = if (isCash) "Silakan unggah foto nota/kwitansi pembayaran tunai terlebih dahulu." else "Silakan unggah bukti transfer terlebih dahulu."
+                            Toast.makeText(context, alertMsg, Toast.LENGTH_SHORT).show()
                         } else {
                             showPaymentDialog = false
                             currentBillStatus = "Menunggu Verifikasi"
-                            Toast.makeText(context, "Bukti pembayaran berhasil dikirim! Menunggu konfirmasi pemilik kos.", Toast.LENGTH_LONG).show()
+                            val successMsg = if (isCash) {
+                                "Bukti nota pembayaran tunai berhasil dikirim! Menunggu konfirmasi pemilik kos."
+                            } else {
+                                "Bukti pembayaran berhasil dikirim! Menunggu konfirmasi pemilik kos."
+                            }
+                            Toast.makeText(context, successMsg, Toast.LENGTH_LONG).show()
                         }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = TenantPrimaryPurple),

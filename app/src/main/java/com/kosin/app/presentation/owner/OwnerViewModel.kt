@@ -293,14 +293,20 @@ class OwnerViewModel @Inject constructor(
                                     facilities = facilities
                                 )
                             }
-                            _roomsList.value = rooms
+                            _roomsList.value = rooms.ifEmpty { defaultPresetRooms }
                             updateRoomStats()
                         } else {
+                            if (_roomsList.value.isEmpty()) {
+                                _roomsList.value = defaultPresetRooms
+                            }
                             _availableRooms.value = featured.availableRooms
                             _occupiedRooms.value = (featured.totalRooms - featured.availableRooms).coerceAtLeast(0)
                         }
                     } catch (e: Exception) {
                         Log.w(TAG, "Load rooms from Firestore notice: ${e.message}")
+                        if (_roomsList.value.isEmpty()) {
+                            _roomsList.value = defaultPresetRooms
+                        }
                         _availableRooms.value = featured.availableRooms
                         _occupiedRooms.value = (featured.totalRooms - featured.availableRooms).coerceAtLeast(0)
                     }
@@ -361,6 +367,24 @@ class OwnerViewModel @Inject constructor(
     fun switchToTenantMode(onDone: () -> Unit) {
         viewModelScope.launch {
             sessionManager.setLastAppMode(AppMode.TENANT)
+            onDone()
+        }
+    }
+
+    /**
+     * Keluar dari Mode Penghuni (Logout Akun Penyewa Saja)
+     * Mengembalikan status ke Mode Pencari Kos (Mode Umum) tanpa sign-out akun Google/Firebase.
+     */
+    fun logoutTenantMode(onDone: () -> Unit) {
+        viewModelScope.launch {
+            sessionManager.setTenantConnected(false)
+            sessionManager.setLastAppMode(AppMode.SEEKER)
+            val current = sessionManager.userSession.firstOrNull() ?: UserProfile()
+            val updated = current.copy(
+                currentKosName = "",
+                currentRoomName = ""
+            )
+            sessionManager.saveSession(updated)
             onDone()
         }
     }

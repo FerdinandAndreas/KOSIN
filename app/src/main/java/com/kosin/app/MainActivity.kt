@@ -603,6 +603,13 @@ fun MainApp() {
                 TenantProfileScreen(
                     viewModel = ownerViewModel,
                     onNavigateBack = { navController.popBackStack() },
+                    onSwitchToSeekerMode = {
+                        ownerViewModel.switchToSeekerMode {
+                            navController.navigate(Screen.Home.route) {
+                                popUpTo(0) { inclusive = true }
+                            }
+                        }
+                    },
                     onLogoutSuccess = {
                         ownerViewModel.logout {
                             navController.navigate(Screen.Home.route) {

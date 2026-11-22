@@ -42,6 +42,7 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -108,6 +109,7 @@ private val LogoutRed = Color(0xFFDC2626)
 fun TenantProfileScreen(
     viewModel: OwnerViewModel,
     onNavigateBack: () -> Unit,
+    onSwitchToSeekerMode: () -> Unit = {},
     onLogoutSuccess: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -177,6 +179,7 @@ fun TenantProfileScreen(
     }
 
     // Dialog States
+    var showSwitchModeDialog by remember { mutableStateOf(false) }
     var showLogoutDialog by remember { mutableStateOf(false) }
     var showEditProfileDialog by remember { mutableStateOf(false) }
     var showChangePasswordDialog by remember { mutableStateOf(false) }
@@ -592,13 +595,13 @@ fun TenantProfileScreen(
         )
     }
 
-    // 8. Dialog Logout
-    if (showLogoutDialog) {
+    // 8. Dialog Kembali ke Mode Umum
+    if (showSwitchModeDialog) {
         AlertDialog(
-            onDismissRequest = { showLogoutDialog = false },
+            onDismissRequest = { showSwitchModeDialog = false },
             title = {
                 Text(
-                    text = "Keluar dari Akun?",
+                    text = "Kembali ke Mode Umum?",
                     fontFamily = PlusJakartaSansFamily,
                     fontWeight = FontWeight.Bold,
                     fontSize = 18.sp,
@@ -607,7 +610,7 @@ fun TenantProfileScreen(
             },
             text = {
                 Text(
-                    text = "Apakah Anda yakin ingin keluar dari akun KOSIN? Anda dapat masuk kembali kapan saja.",
+                    text = "Anda akan kembali ke mode pencari kos. Seluruh data hunian dan riwayat tagihan kos Anda tetap tersimpan dan dapat diakses kembali kapan saja.",
                     fontFamily = PlusJakartaSansFamily,
                     fontSize = 14.sp,
                     color = TextMuted
@@ -616,14 +619,14 @@ fun TenantProfileScreen(
             confirmButton = {
                 Button(
                     onClick = {
-                        showLogoutDialog = false
-                        onLogoutSuccess()
+                        showSwitchModeDialog = false
+                        onSwitchToSeekerMode()
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = LogoutRed),
+                    colors = ButtonDefaults.buttonColors(containerColor = TenantPrimaryPurple),
                     shape = RoundedCornerShape(50)
                 ) {
                     Text(
-                        text = "Keluar",
+                        text = "Ya, Kembali",
                         fontFamily = PlusJakartaSansFamily,
                         fontWeight = FontWeight.Bold,
                         color = Color.White
@@ -631,13 +634,94 @@ fun TenantProfileScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showLogoutDialog = false }) {
+                TextButton(onClick = { showSwitchModeDialog = false }) {
                     Text(
                         text = "Batal",
                         fontFamily = PlusJakartaSansFamily,
                         fontWeight = FontWeight.SemiBold,
                         color = TenantPrimaryPurple
                     )
+                }
+            },
+            shape = RoundedCornerShape(22.dp),
+            containerColor = Color.White
+        )
+    }
+
+    // 9. Dialog Keluar Mode Penghuni
+    if (showLogoutDialog) {
+        AlertDialog(
+            onDismissRequest = { showLogoutDialog = false },
+            title = {
+                Text(
+                    text = "Keluar dari Mode Penghuni?",
+                    fontFamily = PlusJakartaSansFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 18.sp,
+                    color = TextDark
+                )
+            },
+            text = {
+                Column {
+                    Text(
+                        text = "Apakah Anda ingin keluar dari mode penghuni dan kembali ke mode pencari kos (Mode Umum)? Akun Anda akan tetap aktif.",
+                        fontFamily = PlusJakartaSansFamily,
+                        fontSize = 14.sp,
+                        color = TextMuted
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = "Ingin keluar akun aplikasi sepenuhnya?",
+                        fontFamily = PlusJakartaSansFamily,
+                        fontSize = 12.sp,
+                        color = Color(0xFF94A3B8)
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showLogoutDialog = false
+                        viewModel.logoutTenantMode {
+                            onSwitchToSeekerMode()
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = TenantPrimaryPurple),
+                    shape = RoundedCornerShape(50)
+                ) {
+                    Text(
+                        text = "Keluar Mode Penghuni",
+                        fontFamily = PlusJakartaSansFamily,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    )
+                }
+            },
+            dismissButton = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(
+                        onClick = {
+                            showLogoutDialog = false
+                            onLogoutSuccess()
+                        }
+                    ) {
+                        Text(
+                            text = "Keluar Akun",
+                            fontFamily = PlusJakartaSansFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            color = LogoutRed,
+                            fontSize = 13.sp
+                        )
+                    }
+                    TextButton(onClick = { showLogoutDialog = false }) {
+                        Text(
+                            text = "Batal",
+                            fontFamily = PlusJakartaSansFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            color = TextMuted,
+                            fontSize = 13.sp
+                        )
+                    }
                 }
             },
             shape = RoundedCornerShape(22.dp),
@@ -989,6 +1073,72 @@ fun TenantProfileScreen(
             }
         }
 
+        // 3.5. Banner Beralih ke Mode Umum / Pencari Kos
+        item {
+            Spacer(modifier = Modifier.height(14.dp))
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .clickable { showSwitchModeDialog = true }
+                    .shadow(
+                        elevation = 2.dp,
+                        shape = RoundedCornerShape(20.dp),
+                        spotColor = Color(0x1F6B4EFF)
+                    ),
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF6B4EFF))
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 18.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(42.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.2f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.SwapHoriz,
+                            contentDescription = "Beralih Mode",
+                            tint = Color.White,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.width(14.dp))
+
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Kembali ke Mode Umum",
+                            fontFamily = PlusJakartaSansFamily,
+                            fontSize = 14.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = "Eksplorasi dan cari kos-kosan lainnya",
+                            fontFamily = PlusJakartaSansFamily,
+                            fontSize = 11.5.sp,
+                            color = Color.White.copy(alpha = 0.85f)
+                        )
+                    }
+
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+        }
+
         // 4. Bagian "Pengaturan Akun"
         item {
             Spacer(modifier = Modifier.height(22.dp))
@@ -1117,7 +1267,7 @@ fun TenantProfileScreen(
                         .height(50.dp),
                     shape = RoundedCornerShape(25.dp),
                     colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White),
-                    border = BorderStroke(1.5.dp, TenantPrimaryPurple)
+                    border = BorderStroke(1.5.dp, LogoutRed)
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -1125,16 +1275,16 @@ fun TenantProfileScreen(
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.Logout,
-                            contentDescription = "Keluar Akun",
+                            contentDescription = "Keluar Mode Penghuni",
                             tint = LogoutRed,
                             modifier = Modifier.size(19.dp)
                         )
                         Text(
-                            text = "Keluar Akun",
+                            text = "Keluar dari Mode Penghuni",
                             fontFamily = PlusJakartaSansFamily,
-                            fontSize = 15.sp,
+                            fontSize = 14.5.sp,
                             fontWeight = FontWeight.Bold,
-                            color = TenantPrimaryPurple
+                            color = LogoutRed
                         )
                     }
                 }
