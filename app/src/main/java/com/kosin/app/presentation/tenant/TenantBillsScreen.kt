@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.AlertDialog
@@ -104,6 +105,7 @@ fun TenantBillsScreen(
     // Dialog Pembayaran Tagihan Interaktif
     if (showPaymentDialog) {
         var selectedMethod by remember { mutableStateOf("Transfer Bank BCA") }
+        val isCash = selectedMethod.contains("Tunai", ignoreCase = true)
 
         AlertDialog(
             onDismissRequest = { showPaymentDialog = false },
@@ -156,8 +158,6 @@ fun TenantBillsScreen(
                             )
                         }
                     }
-
-                    val isCash = selectedMethod.contains("Tunai", ignoreCase = true)
 
                     if (isCash) {
                         Spacer(modifier = Modifier.height(6.dp))

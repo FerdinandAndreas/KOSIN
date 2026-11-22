@@ -293,11 +293,11 @@ class OwnerViewModel @Inject constructor(
                                     facilities = facilities
                                 )
                             }
-                            _roomsList.value = rooms.ifEmpty { defaultPresetRooms }
+                            _roomsList.value = rooms.ifEmpty { defaultRooms }
                             updateRoomStats()
                         } else {
                             if (_roomsList.value.isEmpty()) {
-                                _roomsList.value = defaultPresetRooms
+                                _roomsList.value = defaultRooms
                             }
                             _availableRooms.value = featured.availableRooms
                             _occupiedRooms.value = (featured.totalRooms - featured.availableRooms).coerceAtLeast(0)
@@ -305,7 +305,7 @@ class OwnerViewModel @Inject constructor(
                     } catch (e: Exception) {
                         Log.w(TAG, "Load rooms from Firestore notice: ${e.message}")
                         if (_roomsList.value.isEmpty()) {
-                            _roomsList.value = defaultPresetRooms
+                            _roomsList.value = defaultRooms
                         }
                         _availableRooms.value = featured.availableRooms
                         _occupiedRooms.value = (featured.totalRooms - featured.availableRooms).coerceAtLeast(0)
