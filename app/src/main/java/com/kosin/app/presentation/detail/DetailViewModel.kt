@@ -22,6 +22,16 @@ class DetailViewModel @Inject constructor(
     private val _isLoading = MutableStateFlow(true)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
+    init {
+        viewModelScope.launch {
+            propertyRepository.favoriteIds.collect { favIds ->
+                _kos.value?.let { current ->
+                    _kos.value = current.copy(isFavorite = favIds.contains(current.id))
+                }
+            }
+        }
+    }
+
     fun loadKosDetail(kosId: String) {
         viewModelScope.launch {
             _isLoading.value = true

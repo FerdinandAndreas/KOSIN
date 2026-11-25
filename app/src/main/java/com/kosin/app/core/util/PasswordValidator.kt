@@ -31,13 +31,14 @@ object PasswordValidator {
         val hasDigit = password.any { it.isDigit() }
         val hasSpecialChar = SPECIAL_CHAR_REGEX.containsMatchIn(password)
 
-        val isValid = hasMinLength && hasUppercase && hasDigit && hasSpecialChar
+        val isValid = hasMinLength && hasUppercase && hasLowercase && hasDigit && hasSpecialChar
 
         val errorMessage = when {
             !hasMinLength -> "Kata sandi minimal 8 karakter."
-            !hasUppercase -> "Kata sandi harus mengandung huruf besar."
-            !hasDigit -> "Kata sandi harus mengandung angka."
-            !hasSpecialChar -> "Kata sandi harus mengandung karakter khusus."
+            !hasUppercase -> "Kata sandi harus mengandung huruf besar (A-Z)."
+            !hasLowercase -> "Kata sandi harus mengandung huruf kecil (a-z)."
+            !hasDigit -> "Kata sandi harus mengandung angka (0-9)."
+            !hasSpecialChar -> "Kata sandi harus mengandung karakter khusus (!@#\$%^&*)."
             else -> null
         }
 

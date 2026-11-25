@@ -12,6 +12,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.kosin.app.data.model.UserProfile
+import com.kosin.app.data.remote.dto.KosUiModel
 import com.kosin.app.presentation.owner.OwnerRoomItem
 import com.kosin.app.presentation.owner.model.OwnerRegistrationData
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -647,6 +648,164 @@ class SessionManager @Inject constructor(
             result
         } catch (e: Exception) {
             Log.w("SessionManager", "Gagal memuat daftar kamar persisten: ${e.message}")
+            emptyList()
+        }
+    }
+
+    private fun favoriteIdsKey(scopeKey: String) = stringPreferencesKey("favorite_ids_${scopeKey.ifBlank { "guest" }}")
+    private fun favoriteDirtyKey(scopeKey: String) = booleanPreferencesKey("favorite_ids_dirty_${scopeKey.ifBlank { "guest" }}")
+    private fun favoriteSnapshotsKey(scopeKey: String) = stringPreferencesKey("favorite_snapshots_${scopeKey.ifBlank { "guest" }}")
+
+    private fun parseJsonStringList(array: JSONArray?): List<String> {
+        if (array == null) return emptyList()
+        val list = mutableListOf<String>()
+        for (i in 0 until array.length()) {
+            val value = array.optString(i, "")
+            if (value.isNotBlank()) list.add(value)
+        }
+        return list
+    }
+
+    /**
+     * Menentukan kunci pemilik daftar favorit saat ini (ID pengguna aktif atau "guest").
+     */
+    suspend fun getCurrentFavoriteScopeKey(): String {
+        val prefs = try {
+            safePreferencesFlow.first()
+        } catch (e: Exception) {
+            emptyPreferences()
+        }
+        val isLoggedIn = prefs[KEY_IS_LOGGED_IN] ?: false
+        if (!isLoggedIn) return "guest"
+        val uid = prefs[KEY_USER_ID]?.trim().orEmpty()
+        if (uid.isNotBlank()) return uid
+        val email = prefs[KEY_EMAIL]?.trim()?.lowercase().orEmpty()
+        return email.ifBlank { "guest" }
+    }
+
+    suspend fun getFavoriteIds(scopeKey: String): Set<String> {
+        return try {
+            val prefs = safePreferencesFlow.first()
+            val raw = prefs[favoriteIdsKey(scopeKey)] ?: return emptySet()
+            parseJsonStringList(JSONArray(raw)).toSet()
+        } catch (e: Exception) {
+            Log.w("SessionManager", "Gagal membaca daftar favorit lokal: ${e.message}")
+            emptySet()
+        }
+    }
+
+    suspend fun saveFavoriteIds(scopeKey: String, ids: Set<String>, isDirty: Boolean) {
+        try {
+            val json = JSONArray().apply { ids.forEach { put(it) } }.toString()
+            context.dataStore.edit { prefs ->
+                prefs[favoriteIdsKey(scopeKey)] = json
+                prefs[favoriteDirtyKey(scopeKey)] = isDirty
+            }
+        } catch (e: Exception) {
+            Log.w("SessionManager", "Gagal menyimpan daftar favorit lokal: ${e.message}")
+        }
+    }
+
+    suspend fun isFavoritesDirty(scopeKey: String): Boolean {
+        return try {
+            val prefs = safePreferencesFlow.first()
+            prefs[favoriteDirtyKey(scopeKey)] ?: false
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    suspend fun setFavoritesDirty(scopeKey: String, isDirty: Boolean) {
+        try {
+            context.dataStore.edit { prefs ->
+                prefs[favoriteDirtyKey(scopeKey)] = isDirty
+            }
+        } catch (e: Exception) {
+            Log.w("SessionManager", "Gagal memperbarui status sinkronisasi favorit: ${e.message}")
+        }
+    }
+
+    /**
+     * Menyimpan salinan lokal metadata kos favorit agar tetap tampil saat offline maupun setelah restart.
+     */
+    suspend fun saveFavoriteSnapshots(scopeKey: String, properties: List<KosUiModel>) {
+        try {
+            val array = JSONArray()
+            properties.forEach { kos ->
+                val obj = JSONObject().apply {
+                    put("id", kos.id)
+                    put("name", kos.name)
+                    put("propertyType", kos.propertyType)
+                    put("district", kos.district)
+                    put("address", kos.address)
+                    put("latitude", kos.latitude)
+                    put("longitude", kos.longitude)
+                    put("priceIdr", kos.priceIdr)
+                    put("imageUrl", kos.imageUrl)
+                    put("additionalImages", JSONArray(kos.additionalImages))
+                    put("availableRooms", kos.availableRooms)
+                    put("totalRooms", kos.totalRooms)
+                    put("rating", kos.rating.toDouble())
+                    put("reviewCount", kos.reviewCount)
+                    put("facilities", JSONArray(kos.facilities))
+                    put("description", kos.description)
+                    put("ownerName", kos.ownerName)
+                    put("ownerPhone", kos.ownerPhone)
+                    put("primaryBadge", kos.primaryBadge ?: "")
+                    put("secondaryBadge", kos.secondaryBadge ?: "")
+                    put("rules", JSONArray(kos.rules))
+                }
+                array.put(obj)
+            }
+            context.dataStore.edit { prefs ->
+                prefs[favoriteSnapshotsKey(scopeKey)] = array.toString()
+            }
+        } catch (e: Exception) {
+            Log.w("SessionManager", "Gagal menyimpan snapshot kos favorit: ${e.message}")
+        }
+    }
+
+    suspend fun getFavoriteSnapshots(scopeKey: String): List<KosUiModel> {
+        return try {
+            val prefs = safePreferencesFlow.first()
+            val raw = prefs[favoriteSnapshotsKey(scopeKey)] ?: return emptyList()
+            val array = JSONArray(raw)
+            val result = mutableListOf<KosUiModel>()
+            for (i in 0 until array.length()) {
+                val obj = array.getJSONObject(i)
+                val facilities = parseJsonStringList(obj.optJSONArray("facilities"))
+                val rules = parseJsonStringList(obj.optJSONArray("rules"))
+                val additionalImages = parseJsonStringList(obj.optJSONArray("additionalImages"))
+                result.add(
+                    KosUiModel(
+                        id = obj.optString("id", ""),
+                        name = obj.optString("name", "Kos Madiun"),
+                        propertyType = obj.optString("propertyType", "campur"),
+                        district = obj.optString("district", "Taman"),
+                        address = obj.optString("address", "Kota Madiun"),
+                        latitude = obj.optDouble("latitude", -7.6298),
+                        longitude = obj.optDouble("longitude", 111.5239),
+                        priceIdr = obj.optInt("priceIdr", 650000),
+                        imageUrl = obj.optString("imageUrl", "file:///android_asset/kos_putra_madiun_jaya.png"),
+                        additionalImages = additionalImages,
+                        availableRooms = obj.optInt("availableRooms", 1),
+                        totalRooms = obj.optInt("totalRooms", 4),
+                        isFavorite = true,
+                        rating = obj.optDouble("rating", 4.8).toFloat(),
+                        reviewCount = obj.optInt("reviewCount", 18),
+                        facilities = if (facilities.isNotEmpty()) facilities else listOf("WiFi", "AC", "KM Dalam"),
+                        description = obj.optString("description", "Kos nyaman di Kota Madiun."),
+                        ownerName = obj.optString("ownerName", "Pemilik Kos Madiun"),
+                        ownerPhone = obj.optString("ownerPhone", "6287757771142"),
+                        primaryBadge = obj.optString("primaryBadge", "").ifBlank { null },
+                        secondaryBadge = obj.optString("secondaryBadge", "").ifBlank { null },
+                        rules = rules
+                    )
+                )
+            }
+            result
+        } catch (e: Exception) {
+            Log.w("SessionManager", "Gagal memuat snapshot kos favorit: ${e.message}")
             emptyList()
         }
     }

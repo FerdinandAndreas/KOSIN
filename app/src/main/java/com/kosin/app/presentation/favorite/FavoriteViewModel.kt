@@ -8,6 +8,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -44,22 +45,35 @@ class FavoriteViewModel @Inject constructor(
 
     private fun observeFavorites() {
         viewModelScope.launch {
-            propertyRepository.favoriteIds.collect { favIds ->
-                try {
-                    val allProps = propertyRepository.getPublishedProperties()
-                    cachedFavorites = allProps.filter { favIds.contains(it.id) }.map {
-                        it.copy(isFavorite = true)
-                    }
-                    applyFilters()
-                } catch (e: Exception) {
-                    val fallback = propertyRepository.getFallbackMadiunProperties()
-                        .filter { favIds.contains(it.id) }
-                        .map { it.copy(isFavorite = true) }
-                    cachedFavorites = fallback
-                    applyFilters()
+            propertyRepository.ensureFavoritesLoaded()
+            combine(
+                propertyRepository.favoriteIds,
+                propertyRepository.createdProperties
+            ) { favIds, _ -> favIds }
+                .collect { favIds ->
+                    loadFavoriteItems(favIds)
                 }
+        }
+    }
+
+    fun refreshFavorites() {
+        viewModelScope.launch {
+            propertyRepository.refreshFavoritesFromCloud()
+            if (_uiState.value is FavoriteUiState.Success) {
+                loadFavoriteItems(propertyRepository.favoriteIds.value)
             }
         }
+    }
+
+    private suspend fun loadFavoriteItems(favIds: Set<String>) {
+        try {
+            cachedFavorites = propertyRepository.getFavoriteProperties(favIds)
+        } catch (_: Exception) {
+            cachedFavorites = propertyRepository.getFallbackMadiunProperties()
+                .filter { favIds.contains(it.id) }
+                .map { it.copy(isFavorite = true) }
+        }
+        applyFilters()
     }
 
     fun onStatusFilterChange(status: String) {

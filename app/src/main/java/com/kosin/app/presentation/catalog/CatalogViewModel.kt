@@ -136,6 +136,11 @@ class CatalogViewModel @Inject constructor(
         applyFilter()
     }
 
+    fun onFacilitiesChange(facilities: Set<String>) {
+        _selectedFacilities.value = facilities.toSet()
+        applyFilter()
+    }
+
     fun toggleFacility(facility: String) {
         val current = _selectedFacilities.value.toMutableSet()
         if (current.contains(facility)) {
@@ -189,7 +194,7 @@ class CatalogViewModel @Inject constructor(
 
                 val matchesDistrict = district == "Semua" || kos.district.equals(district, ignoreCase = true)
                 val matchesType = type == "Semua" || kos.propertyType.equals(type, ignoreCase = true)
-                val matchesPrice = kos.priceIdr in minP..maxP
+                val matchesPrice = if (maxP >= 3500000) kos.priceIdr >= minP else kos.priceIdr in minP..maxP
                 val matchesFacilities = facs.isEmpty() || facs.any { targetFac ->
                     kos.facilities.any { it.contains(targetFac, ignoreCase = true) }
                 }

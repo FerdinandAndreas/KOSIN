@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kosin.app.core.theme.PlusJakartaSansFamily
 import com.kosin.app.core.util.CurrencyUtils
+import kotlin.math.roundToInt
 
 // Warna spesifik Figma Prominent Rounded Filter Bottom Sheet (Node: 367:8442)
 private val FilterPurplePrimary = Color(0xFF5341CD)
@@ -68,6 +69,30 @@ private val FilterBoxUnselected = Color(0xFFF7F1FF)
 private val FilterTextDark = Color(0xFF1B1736)
 private val FilterTextMuted = Color(0xFF474554)
 private val FilterGreenMadiun = Color(0xFF006641)
+
+private const val SLIDER_MIN_PRICE = 350_000f
+private const val SLIDER_MID_PRICE = 2_000_000f
+private const val SLIDER_MAX_PRICE = 3_500_000f
+private const val SLIDER_STEP = 50_000f
+
+private fun priceToSliderFraction(price: Float): Float {
+    val clamped = price.coerceIn(SLIDER_MIN_PRICE, SLIDER_MAX_PRICE)
+    return if (clamped <= SLIDER_MID_PRICE) {
+        0.5f * (clamped - SLIDER_MIN_PRICE) / (SLIDER_MID_PRICE - SLIDER_MIN_PRICE)
+    } else {
+        0.5f + 0.5f * (clamped - SLIDER_MID_PRICE) / (SLIDER_MAX_PRICE - SLIDER_MID_PRICE)
+    }
+}
+
+private fun sliderFractionToPrice(fraction: Float): Float {
+    val clamped = fraction.coerceIn(0f, 1f)
+    val raw = if (clamped <= 0.5f) {
+        SLIDER_MIN_PRICE + (clamped / 0.5f) * (SLIDER_MID_PRICE - SLIDER_MIN_PRICE)
+    } else {
+        SLIDER_MID_PRICE + ((clamped - 0.5f) / 0.5f) * (SLIDER_MAX_PRICE - SLIDER_MID_PRICE)
+    }
+    return ((raw / SLIDER_STEP).roundToInt() * SLIDER_STEP).coerceIn(SLIDER_MIN_PRICE, SLIDER_MAX_PRICE)
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -292,14 +317,17 @@ fun FilterBottomSheet(
                         }
                     }
 
-                    // Dual Slider Visual (RangeSlider Material 3)
+                    // Dual Slider Visual (RangeSlider Material 3 - Titik Tengah Akurat di Rp 2 jt)
+                    val sliderRange = priceToSliderFraction(localMinPrice)..priceToSliderFraction(localMaxPrice)
                     RangeSlider(
-                        value = localMinPrice..localMaxPrice,
+                        value = sliderRange,
                         onValueChange = { range ->
-                            localMinPrice = (range.start / 50000).toInt() * 50000f
-                            localMaxPrice = (range.endInclusive / 50000).toInt() * 50000f
+                            val newMin = sliderFractionToPrice(range.start)
+                            val newMax = sliderFractionToPrice(range.endInclusive)
+                            localMinPrice = newMin.coerceAtMost(newMax)
+                            localMaxPrice = newMax.coerceAtLeast(newMin)
                         },
-                        valueRange = 350000f..3500000f,
+                        valueRange = 0f..1f,
                         colors = SliderDefaults.colors(
                             thumbColor = FilterPurplePrimary,
                             activeTrackColor = FilterPurpleAccent,
@@ -320,7 +348,7 @@ fun FilterBottomSheet(
                             color = FilterTextMuted
                         )
                         Text(
-                            text = "Rp 1,5 jt",
+                            text = "Rp 2 jt",
                             fontFamily = PlusJakartaSansFamily,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,

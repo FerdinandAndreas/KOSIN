@@ -1,14 +1,24 @@
 package com.kosin.app.data.repository
 
 import android.util.Log
+import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.SetOptions
+import com.kosin.app.data.local.SessionManager
+import com.kosin.app.data.model.UserProfile
 import com.kosin.app.data.remote.dto.KosUiModel
 import com.kosin.app.data.remote.dto.RoomUiModel
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import java.util.UUID
@@ -17,7 +27,9 @@ import javax.inject.Singleton
 
 @Singleton
 class PropertyRepository @Inject constructor(
-    private val firestore: FirebaseFirestore
+    private val firestore: FirebaseFirestore,
+    private val firebaseAuth: FirebaseAuth,
+    private val sessionManager: SessionManager
 ) {
     companion object {
         private const val TAG = "PropertyRepository"
@@ -35,22 +47,205 @@ class PropertyRepository @Inject constructor(
         )
     }
 
+    private val repositoryScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val favoritesMutex = Mutex()
+    private val initialFavoritesReady = CompletableDeferred<Unit>()
+    private var currentFavoriteScopeKey: String? = null
+
+    // Cache properti terbaru di memori agar snapshot favorit selalu lengkap
+    private val _knownProperties = MutableStateFlow<List<KosUiModel>>(emptyList())
+
     // Properti kos baru yang didaftarkan pemilik di aplikasi
     private val _createdProperties = MutableStateFlow<List<KosUiModel>>(emptyList())
     val createdProperties: StateFlow<List<KosUiModel>> = _createdProperties.asStateFlow()
 
-    // Set ID favorit aktif
+    // Set ID favorit aktif (tersinkronisasi ke DataStore lokal & Firebase Firestore)
     private val _favoriteIds = MutableStateFlow<Set<String>>(emptySet())
     val favoriteIds: StateFlow<Set<String>> = _favoriteIds.asStateFlow()
 
-    fun toggleFavorite(propertyId: String) {
-        val current = _favoriteIds.value.toMutableSet()
-        if (current.contains(propertyId)) {
-            current.remove(propertyId)
-        } else {
-            current.add(propertyId)
+    init {
+        repositoryScope.launch {
+            val initialScope = resolveCurrentScopeKey()
+            loadLocalFavoritesForScope(initialScope)
+            if (!initialFavoritesReady.isCompleted) {
+                initialFavoritesReady.complete(Unit)
+            }
+            if (initialScope != "guest") {
+                syncFavoritesWithFirestore(initialScope)
+            }
+
+            sessionManager.userSession.collect { session ->
+                val nextScope = resolveScopeKeyFromProfile(session)
+                if (nextScope != currentFavoriteScopeKey) {
+                    loadLocalFavoritesForScope(nextScope)
+                    if (nextScope != "guest") {
+                        syncFavoritesWithFirestore(nextScope)
+                    }
+                }
+            }
         }
-        _favoriteIds.value = current
+    }
+
+    private fun resolveScopeKeyFromProfile(profile: UserProfile?): String {
+        if (profile == null) {
+            return firebaseAuth.currentUser?.uid ?: "guest"
+        }
+        val uid = profile.id.trim()
+        if (uid.isNotBlank()) return uid
+        val firebaseUid = firebaseAuth.currentUser?.uid.orEmpty()
+        if (firebaseUid.isNotBlank()) return firebaseUid
+        val email = profile.email.trim().lowercase()
+        return email.ifBlank { "guest" }
+    }
+
+    private suspend fun resolveCurrentScopeKey(): String {
+        val localScope = sessionManager.getCurrentFavoriteScopeKey()
+        if (localScope != "guest") return localScope
+        return firebaseAuth.currentUser?.uid ?: "guest"
+    }
+
+    private suspend fun loadLocalFavoritesForScope(scopeKey: String) {
+        favoritesMutex.withLock {
+            currentFavoriteScopeKey = scopeKey
+            val localIds = sessionManager.getFavoriteIds(scopeKey)
+            _favoriteIds.value = localIds
+        }
+    }
+
+    /**
+     * Memastikan daftar favorit persisten lokal telah selesai dimuat sebelum dipakai layar lain.
+     */
+    suspend fun ensureFavoritesLoaded() {
+        initialFavoritesReady.await()
+    }
+
+    /**
+     * Menyegarkan data favorit dari Firestore jika pengguna terautentikasi.
+     */
+    suspend fun refreshFavoritesFromCloud() = withContext(Dispatchers.IO) {
+        ensureFavoritesLoaded()
+        val scopeKey = favoritesMutex.withLock {
+            currentFavoriteScopeKey ?: resolveCurrentScopeKey().also {
+                currentFavoriteScopeKey = it
+            }
+        }
+        if (scopeKey != "guest") {
+            syncFavoritesWithFirestore(scopeKey)
+        }
+    }
+
+    private suspend fun syncFavoritesWithFirestore(scopeKey: String) {
+        try {
+            val doc = firestore.collection("users").document(scopeKey).get().await()
+            val hasRemoteField = doc.exists() && doc.contains("favoriteIds")
+            val remoteIds = if (hasRemoteField) {
+                (doc.get("favoriteIds") as? List<*>)?.mapNotNull { it?.toString() }?.toSet() ?: emptySet()
+            } else {
+                null
+            }
+
+            var pendingPush: Set<String>? = null
+            favoritesMutex.withLock {
+                if (currentFavoriteScopeKey != scopeKey) return
+
+                val isDirty = sessionManager.isFavoritesDirty(scopeKey)
+                val currentLocal = sessionManager.getFavoriteIds(scopeKey)
+
+                if (isDirty) {
+                    _favoriteIds.value = currentLocal
+                    pendingPush = currentLocal
+                } else if (remoteIds != null) {
+                    if (remoteIds != currentLocal) {
+                        _favoriteIds.value = remoteIds
+                        sessionManager.saveFavoriteIds(scopeKey, remoteIds, isDirty = false)
+                    }
+                } else if (currentLocal.isNotEmpty()) {
+                    pendingPush = currentLocal
+                }
+            }
+
+            pendingPush?.let { pushFavoritesToFirestore(scopeKey, it) }
+        } catch (e: Exception) {
+            Log.w(TAG, "Sinkronisasi favorit dari Firestore tertunda (offline/akses): ${e.message}")
+        }
+    }
+
+    private suspend fun pushFavoritesToFirestore(scopeKey: String, ids: Set<String>) {
+        if (scopeKey == "guest") return
+        try {
+            firestore.collection("users").document(scopeKey)
+                .set(
+                    mapOf(
+                        "id" to scopeKey,
+                        "favoriteIds" to ids.toList(),
+                        "favoritesUpdatedAt" to System.currentTimeMillis()
+                    ),
+                    SetOptions.merge()
+                )
+                .await()
+
+            favoritesMutex.withLock {
+                if (currentFavoriteScopeKey == scopeKey && _favoriteIds.value == ids) {
+                    sessionManager.setFavoritesDirty(scopeKey, false)
+                }
+            }
+            Log.d(TAG, "Berhasil menyimpan ${ids.size} favorit ke Firestore untuk $scopeKey")
+        } catch (e: Exception) {
+            Log.w(TAG, "Gagal sinkronisasi favorit ke Firestore (tersimpan di lokal): ${e.message}")
+        }
+    }
+
+    private suspend fun updateFavoriteSnapshotsLocked(scopeKey: String, activeFavIds: Set<String>) {
+        if (activeFavIds.isEmpty()) {
+            sessionManager.saveFavoriteSnapshots(scopeKey, emptyList())
+            return
+        }
+        val existingSnapshots = sessionManager.getFavoriteSnapshots(scopeKey).associateBy { it.id }
+        val knownMap = (_createdProperties.value + _knownProperties.value).associateBy { it.id }
+        val updatedSnapshots = activeFavIds.mapNotNull { id ->
+            knownMap[id]?.copy(isFavorite = true) ?: existingSnapshots[id]?.copy(isFavorite = true)
+        }
+        sessionManager.saveFavoriteSnapshots(scopeKey, updatedSnapshots)
+    }
+
+    fun toggleFavorite(propertyId: String) {
+        val optimistic = _favoriteIds.value.toMutableSet()
+        val added = if (optimistic.contains(propertyId)) {
+            optimistic.remove(propertyId)
+            false
+        } else {
+            optimistic.add(propertyId)
+            true
+        }
+        _favoriteIds.value = optimistic
+
+        repositoryScope.launch {
+            ensureFavoritesLoaded()
+            var scopeToSync: String? = null
+            var setToSync: Set<String> = emptySet()
+
+            favoritesMutex.withLock {
+                val scopeKey = currentFavoriteScopeKey ?: resolveCurrentScopeKey().also {
+                    currentFavoriteScopeKey = it
+                }
+                val updated = sessionManager.getFavoriteIds(scopeKey).toMutableSet()
+                if (added) {
+                    updated.add(propertyId)
+                } else {
+                    updated.remove(propertyId)
+                }
+                _favoriteIds.value = updated
+                sessionManager.saveFavoriteIds(scopeKey, updated, isDirty = scopeKey != "guest")
+                updateFavoriteSnapshotsLocked(scopeKey, updated)
+                scopeToSync = scopeKey
+                setToSync = updated
+            }
+
+            val targetScope = scopeToSync
+            if (targetScope != null && targetScope != "guest") {
+                pushFavoritesToFirestore(targetScope, setToSync)
+            }
+        }
     }
 
     fun isFavorite(propertyId: String): Boolean {
@@ -58,11 +253,67 @@ class PropertyRepository @Inject constructor(
     }
 
     /**
+     * Mengambil daftar kos favorit lengkap dengan fallback snapshot lokal bila sedang offline.
+     */
+    suspend fun getFavoriteProperties(favIds: Set<String>): List<KosUiModel> = withContext(Dispatchers.IO) {
+        ensureFavoritesLoaded()
+        if (favIds.isEmpty()) return@withContext emptyList()
+
+        val published = getPublishedProperties()
+        val publishedMap = published.associateBy { it.id }
+
+        val result = mutableListOf<KosUiModel>()
+        val missingIds = mutableListOf<String>()
+
+        for (id in favIds) {
+            val found = publishedMap[id]
+            if (found != null) {
+                result.add(found.copy(isFavorite = true))
+            } else {
+                missingIds.add(id)
+            }
+        }
+
+        if (missingIds.isNotEmpty()) {
+            val scopeKey = currentFavoriteScopeKey ?: resolveCurrentScopeKey()
+            val snapshotsMap = sessionManager.getFavoriteSnapshots(scopeKey).associateBy { it.id }
+            val knownMap = _knownProperties.value.associateBy { it.id }
+
+            for (missingId in missingIds) {
+                val recovered = try {
+                    if (missingId !in DUMMY_KOS_IDS) {
+                        val doc = firestore.collection("properties").document(missingId).get().await()
+                        if (doc.exists()) mapDocumentToUiModel(doc).copy(isFavorite = true) else null
+                    } else null
+                } catch (_: Exception) {
+                    null
+                } ?: knownMap[missingId]?.copy(isFavorite = true)
+                    ?: snapshotsMap[missingId]?.copy(isFavorite = true)
+
+                if (recovered != null) {
+                    result.add(recovered)
+                }
+            }
+        }
+
+        val scopeKey = currentFavoriteScopeKey ?: resolveCurrentScopeKey()
+        if (result.isNotEmpty()) {
+            sessionManager.saveFavoriteSnapshots(scopeKey, result)
+        }
+
+        result
+    }
+
+    /**
      * Mengambil daftar kos yang sudah terbit (published) langsung dari Firebase Firestore.
      * Hanya menampilkan kos asli yang didaftarkan pemilik dan membersihkan sisa data dummy.
      */
     suspend fun getPublishedProperties(): List<KosUiModel> = withContext(Dispatchers.IO) {
-        val created = _createdProperties.value.filter { it.id !in DUMMY_KOS_IDS }
+        ensureFavoritesLoaded()
+        val favSet = _favoriteIds.value
+        val created = _createdProperties.value
+            .filter { it.id !in DUMMY_KOS_IDS }
+            .map { it.copy(isFavorite = favSet.contains(it.id)) }
         try {
             Log.d(TAG, "Fetching properties from Firebase Firestore...")
             val snapshot = firestore.collection("properties")
@@ -88,8 +339,11 @@ class PropertyRepository @Inject constructor(
                         )
                     }
                 val createdIds = created.map { it.id }.toSet()
-                return@withContext created + remoteList.filter { it.id !in createdIds }
+                val combined = created + remoteList.filter { it.id !in createdIds }
+                _knownProperties.value = combined
+                return@withContext combined
             } else {
+                _knownProperties.value = created
                 return@withContext created
             }
         } catch (e: Exception) {
@@ -102,7 +356,11 @@ class PropertyRepository @Inject constructor(
      * Mengambil daftar kos yang dimiliki oleh pemilik tertentu dari Firestore.
      */
     suspend fun getOwnerProperties(ownerId: String): List<KosUiModel> = withContext(Dispatchers.IO) {
-        val created = _createdProperties.value.filter { it.id !in DUMMY_KOS_IDS }
+        ensureFavoritesLoaded()
+        val favSet = _favoriteIds.value
+        val created = _createdProperties.value
+            .filter { it.id !in DUMMY_KOS_IDS }
+            .map { it.copy(isFavorite = favSet.contains(it.id)) }
         if (ownerId.isNotBlank()) {
             try {
                 val snapshot = firestore.collection("properties")
@@ -166,7 +424,7 @@ class PropertyRepository @Inject constructor(
             additionalImages = photoUris,
             availableRooms = 4,
             totalRooms = 4,
-            isFavorite = false,
+            isFavorite = _favoriteIds.value.contains(newId),
             rating = 5.0f,
             reviewCount = 0,
             facilities = if (facilities.isNotEmpty()) facilities else listOf("WiFi", "Parkir Motor", "Dapur Bersama"),
@@ -226,19 +484,25 @@ class PropertyRepository @Inject constructor(
      * Mengambil detail lengkap kos berdasarkan ID (beserta daftar unit kamar).
      */
     suspend fun getPropertyDetail(kosId: String): KosUiModel? = withContext(Dispatchers.IO) {
+        ensureFavoritesLoaded()
         if (kosId in DUMMY_KOS_IDS) return@withContext null
+        val isFav = _favoriteIds.value.contains(kosId)
         try {
             val doc = firestore.collection("properties").document(kosId).get().await()
             if (doc.exists()) {
-                val kos = mapDocumentToUiModel(doc)
-                return@withContext kos.copy(isFavorite = _favoriteIds.value.contains(kosId))
+                val kos = mapDocumentToUiModel(doc).copy(isFavorite = isFav)
+                _knownProperties.value = listOf(kos) + _knownProperties.value.filter { it.id != kos.id }
+                return@withContext kos
             }
         } catch (e: Exception) {
             Log.e(TAG, "Error fetching property detail from Firestore: ${e.message}", e)
         }
 
-        // Cari di daftar properti lokal yang baru dibuat
-        return@withContext _createdProperties.value.find { it.id == kosId }
+        val scopeKey = currentFavoriteScopeKey ?: resolveCurrentScopeKey()
+        val localMatch = _createdProperties.value.find { it.id == kosId }
+            ?: _knownProperties.value.find { it.id == kosId }
+            ?: sessionManager.getFavoriteSnapshots(scopeKey).find { it.id == kosId }
+        return@withContext localMatch?.copy(isFavorite = isFav)
     }
 
     private fun mapDocumentToUiModel(doc: DocumentSnapshot): KosUiModel {

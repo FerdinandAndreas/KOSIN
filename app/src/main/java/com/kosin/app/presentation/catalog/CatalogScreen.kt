@@ -173,12 +173,7 @@ fun CatalogScreen(
                 viewModel.onPriceRangeChange(newMin, newMax)
                 viewModel.onTypeChange(newType)
                 viewModel.onDistrictChange(newDistrict)
-                newFacs.forEach { fac ->
-                    if (!selectedFacilities.contains(fac)) {
-                        viewModel.toggleFacility(fac)
-                    }
-                }
-                viewModel.applyFilter()
+                viewModel.onFacilitiesChange(newFacs)
             },
             onResetFilter = {
                 viewModel.resetFilters()
@@ -289,9 +284,9 @@ fun CatalogScreen(
                 }
 
                 item {
-                    val isPriceFiltered = minPrice > 350000 || maxPrice < 2500000
+                    val isPriceFiltered = minPrice > 350000 || maxPrice != 2000000
                     DropdownFilterPill(
-                        label = if (isPriceFiltered) "${CurrencyUtils.formatRupiah(minPrice)}" else "Harga",
+                        label = if (isPriceFiltered) "${CurrencyUtils.formatRupiah(minPrice)} - ${CurrencyUtils.formatRupiah(maxPrice)}" else "Harga",
                         isActive = isPriceFiltered,
                         onClick = { showFilterSheet = true }
                     )

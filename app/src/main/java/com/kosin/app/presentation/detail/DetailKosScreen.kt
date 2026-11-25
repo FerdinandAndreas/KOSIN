@@ -144,7 +144,7 @@ fun DetailKosScreen(
             ),
             availableRooms = 2,
             totalRooms = 6,
-            isFavorite = true,
+            isFavorite = false,
             rating = 4.7f,
             reviewCount = 32,
             facilities = listOf("WiFi Cepat", "AC Dingin", "KM Dalam", "Parkir Motor"),

@@ -26,6 +26,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Lock
@@ -72,6 +73,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.kosin.app.core.components.KosinLogo
 import com.kosin.app.core.theme.PlusJakartaSansFamily
+import com.kosin.app.core.util.PasswordValidator
 
 // Warna spesifik Figma Auth
 private val AuthPurplePrimary = Color(0xFF5341CD)
@@ -423,6 +425,10 @@ fun AuthScreen(
                     passwordVisible = passwordVisible,
                     onTogglePasswordVisible = { passwordVisible = !passwordVisible }
                 )
+
+                // Panduan & Validasi Real-Time Ketentuan Kata Sandi
+                val passwordCheck = remember(password) { PasswordValidator.validate(password) }
+                PasswordRequirementsSection(validation = passwordCheck)
 
                 // Pesan Validasi saat Daftar jika ada ketentuan yang belum terpenuhi
                 if (uiState is AuthUiState.Error) {
@@ -846,6 +852,105 @@ private fun AuthFormField(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun PasswordRequirementsSection(
+    validation: PasswordValidator.ValidationResult
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 2.dp, vertical = 2.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(
+            text = "Kata sandi harus terdiri dari:",
+            fontFamily = PlusJakartaSansFamily,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+            color = AuthTextDark
+        )
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.Top
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                PasswordRequirementItem(
+                    text = "Minimal 8 karakter",
+                    isMet = validation.hasMinLength
+                )
+                PasswordRequirementItem(
+                    text = "Menggunakan huruf kapital (A-Z)",
+                    isMet = validation.hasUppercase
+                )
+                PasswordRequirementItem(
+                    text = "Menggunakan huruf kecil (a-z)",
+                    isMet = validation.hasLowercase
+                )
+            }
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                PasswordRequirementItem(
+                    text = "Menggunakan angka (0-9)",
+                    isMet = validation.hasDigit
+                )
+                PasswordRequirementItem(
+                    text = "Menggunakan karakter khusus (!@#$%^&*)",
+                    isMet = validation.hasSpecialChar
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PasswordRequirementItem(
+    text: String,
+    isMet: Boolean
+) {
+    val badgeColor = if (isMet) Color(0xFF0FA958) else Color(0xFFCBD5E1)
+    val textColor = if (isMet) AuthTextDark else AuthTextMuted
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.Top,
+        horizontalArrangement = Arrangement.spacedBy(7.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .padding(top = 1.dp)
+                .size(16.dp)
+                .clip(CircleShape)
+                .background(badgeColor),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Default.Check,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(11.dp)
+            )
+        }
+
+        Text(
+            text = text,
+            fontFamily = PlusJakartaSansFamily,
+            fontSize = 11.sp,
+            fontWeight = if (isMet) FontWeight.Medium else FontWeight.Normal,
+            color = textColor,
+            lineHeight = 15.sp,
+            modifier = Modifier.weight(1f)
+        )
     }
 }
 
