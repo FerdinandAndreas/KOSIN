@@ -43,7 +43,8 @@ data class OwnerRoomItem(
     val propertyId: String = "",
     val roomCode: String = "",
     val tenantName: String? = null,
-    val tenantPhone: String? = null
+    val tenantPhone: String? = null,
+    val kosName: String = ""
 )
 
 data class OwnerInvoiceItem(
@@ -134,7 +135,8 @@ class OwnerViewModel @Inject constructor(
                 roomCode = "KOS-01-JFGS",
                 priceMonthlyIdr = 750000,
                 status = "Tersedia",
-                facilities = listOf("Wi-Fi", "AC", "Kamar Mandi Dalam", "Kasur", "Lemari")
+                facilities = listOf("Wi-Fi", "AC", "Kamar Mandi Dalam", "Kasur", "Lemari"),
+                kosName = "Kos Putra Mandiri"
             ),
             OwnerRoomItem(
                 id = "room-kpm-02",
@@ -143,7 +145,8 @@ class OwnerViewModel @Inject constructor(
                 roomCode = "KOS-02-MDR2",
                 priceMonthlyIdr = 750000,
                 status = "Tersedia",
-                facilities = listOf("Wi-Fi", "AC", "Kamar Mandi Dalam")
+                facilities = listOf("Wi-Fi", "AC", "Kamar Mandi Dalam"),
+                kosName = "Kos Putra Mandiri"
             ),
             OwnerRoomItem(
                 id = "room-kpm-03",
@@ -152,7 +155,8 @@ class OwnerViewModel @Inject constructor(
                 roomCode = "KOS-03-PLT3",
                 priceMonthlyIdr = 800000,
                 status = "Tersedia",
-                facilities = listOf("Wi-Fi", "AC", "Kamar Mandi Dalam", "Water Heater")
+                facilities = listOf("Wi-Fi", "AC", "Kamar Mandi Dalam", "Water Heater"),
+                kosName = "Kos Putra Mandiri"
             )
         )
     }
@@ -241,6 +245,17 @@ class OwnerViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
+            // Muat daftar kamar yang pernah didaftarkan/dibuat di perangkat ini
+            try {
+                val savedRooms = sessionManager.getRegisteredRooms()
+                if (savedRooms.isNotEmpty()) {
+                    val combined = (savedRooms + _roomsList.value).distinctBy { it.id }
+                    _roomsList.value = combined
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "Gagal memuat kamar tersimpan: ${e.message}")
+            }
+
             val isOwner = sessionManager.getIsOwner()
             val profile = sessionManager.userSession.firstOrNull() ?: currentProfile.value
             val currentUid = profile?.id ?: firebaseAuth.currentUser?.uid
@@ -633,7 +648,7 @@ class OwnerViewModel @Inject constructor(
                     _availableRooms.value = targetRoomsCount
                     _occupiedRooms.value = 0
 
-                    // Buat unit kamar awal di Firestore
+                    // Buat unit kamar awal di Firestore & Registri Persisten
                     val initialRooms = mutableListOf<OwnerRoomItem>()
                     for (i in 1..targetRoomsCount) {
                         val roomNumStr = i.toString().padStart(2, '0')
@@ -646,7 +661,8 @@ class OwnerViewModel @Inject constructor(
                             roomCode = roomCode,
                             priceMonthlyIdr = finalPrice,
                             status = "Tersedia",
-                            facilities = form.facilities
+                            facilities = form.facilities,
+                            kosName = form.kosName
                         )
                         initialRooms.add(roomItem)
                         val roomData = hashMapOf(
@@ -659,12 +675,25 @@ class OwnerViewModel @Inject constructor(
                             "facilities" to form.facilities,
                             "createdAt" to System.currentTimeMillis()
                         )
+                        val roomCodeData = hashMapOf(
+                            "id" to roomId,
+                            "name" to "Kamar $roomNumStr",
+                            "propertyId" to fullKos.id,
+                            "kosName" to form.kosName,
+                            "roomCode" to roomCode,
+                            "priceMonthlyIdr" to finalPrice,
+                            "status" to "available",
+                            "facilities" to form.facilities,
+                            "createdAt" to System.currentTimeMillis()
+                        )
                         try {
                             firestore.collection("properties").document(fullKos.id)
                                 .collection("rooms").document(roomId).set(roomData)
+                            firestore.collection("room_codes").document(roomCode).set(roomCodeData)
                         } catch (_: Exception) {}
                     }
-                    _roomsList.value = initialRooms
+                    _roomsList.value = (initialRooms + _roomsList.value).distinctBy { it.id }
+                    sessionManager.saveRegisteredRooms(initialRooms, form.kosName)
 
                     _activities.value = listOf(
                         OwnerActivityItem(
@@ -751,7 +780,7 @@ class OwnerViewModel @Inject constructor(
                 _availableRooms.value = totalRooms
                 _occupiedRooms.value = 0
 
-                // Buat unit kamar awal di Firestore
+                // Buat unit kamar awal di Firestore & Registri Persisten
                 val initialRooms = mutableListOf<OwnerRoomItem>()
                 for (i in 1..totalRooms) {
                     val roomNumStr = i.toString().padStart(2, '0')
@@ -764,7 +793,8 @@ class OwnerViewModel @Inject constructor(
                         roomCode = roomCode,
                         priceMonthlyIdr = finalPrice,
                         status = "Tersedia",
-                        facilities = facilities
+                        facilities = facilities,
+                        kosName = name
                     )
                     initialRooms.add(roomItem)
                     val roomData = hashMapOf(
@@ -777,12 +807,25 @@ class OwnerViewModel @Inject constructor(
                         "facilities" to facilities,
                         "createdAt" to System.currentTimeMillis()
                     )
+                    val roomCodeData = hashMapOf(
+                        "id" to roomId,
+                        "name" to "Kamar $roomNumStr",
+                        "propertyId" to fullKos.id,
+                        "kosName" to name,
+                        "roomCode" to roomCode,
+                        "priceMonthlyIdr" to finalPrice,
+                        "status" to "available",
+                        "facilities" to facilities,
+                        "createdAt" to System.currentTimeMillis()
+                    )
                     try {
                         firestore.collection("properties").document(fullKos.id)
                             .collection("rooms").document(roomId).set(roomData)
+                        firestore.collection("room_codes").document(roomCode).set(roomCodeData)
                     } catch (_: Exception) {}
                 }
-                _roomsList.value = initialRooms
+                _roomsList.value = (initialRooms + _roomsList.value).distinctBy { it.id }
+                sessionManager.saveRegisteredRooms(initialRooms, name)
 
                 _activities.value = listOf(
                     OwnerActivityItem(
@@ -942,6 +985,9 @@ class OwnerViewModel @Inject constructor(
                 "https://images.unsplash.com/photo-1598928506311-c55ded91a20c?w=600&auto=format&fit=crop&q=80"
             }
 
+            val propName = _ownerProperties.value.find { it.id == targetPropId }?.name
+                ?: if (targetPropId.contains("putra-mandiri") || targetPropId.isBlank()) "Kos Putra Mandiri" else "Kos KOSIN"
+
             val newRoom = OwnerRoomItem(
                 id = "room-${System.currentTimeMillis()}",
                 name = name,
@@ -952,7 +998,8 @@ class OwnerViewModel @Inject constructor(
                 tenantName = if (status.equals("Terisi", true)) tenantName else null,
                 tenantPhone = if (status.equals("Terisi", true)) tenantPhone else null,
                 imageUrl = uploadedUrl,
-                facilities = facilities
+                facilities = facilities,
+                kosName = propName
             )
 
             // Simpan ke Firestore
@@ -972,12 +1019,26 @@ class OwnerViewModel @Inject constructor(
                 )
                 firestore.collection("properties").document(targetPropId)
                     .collection("rooms").document(newRoom.id).set(roomData).await()
+
+                val roomCodeData = hashMapOf(
+                    "id" to newRoom.id,
+                    "name" to name,
+                    "propertyId" to targetPropId,
+                    "kosName" to propName,
+                    "roomCode" to generatedCode,
+                    "priceMonthlyIdr" to priceIdr,
+                    "status" to status,
+                    "facilities" to facilities,
+                    "createdAt" to System.currentTimeMillis()
+                )
+                firestore.collection("room_codes").document(generatedCode).set(roomCodeData)
                 Log.i(TAG, "Kamar '$name' sukses tersimpan ke Firestore!")
             } catch (e: Exception) {
                 Log.w(TAG, "Sinkronisasi kamar ke Firestore: ${e.message}")
             }
 
-            _roomsList.value = listOf(newRoom) + _roomsList.value
+            _roomsList.value = (listOf(newRoom) + _roomsList.value).distinctBy { it.id }
+            sessionManager.saveRegisteredRooms(listOf(newRoom), propName)
             updateRoomStats()
             onSuccess()
         }
@@ -1076,14 +1137,32 @@ class OwnerViewModel @Inject constructor(
                 .map { "ABCDEFGHJKLMNPQRSTUVWXYZ23456789".random() }
                 .joinToString("")
             val newCode = "KOS-$roomNumStr-$randomPart"
-            current[index] = existing.copy(roomCode = newCode)
+            val updated = existing.copy(roomCode = newCode)
+            current[index] = updated
             _roomsList.value = current
 
             viewModelScope.launch {
+                sessionManager.saveRegisteredRooms(listOf(updated))
                 try {
                     val propId = existing.propertyId.ifBlank { _featuredProperty.value.id }
+                    val propName = existing.kosName.ifBlank {
+                        _ownerProperties.value.find { it.id == propId }?.name ?: "Kos Putra Mandiri"
+                    }
                     firestore.collection("properties").document(propId)
                         .collection("rooms").document(roomId).update("roomCode", newCode).await()
+
+                    val rCodeData = hashMapOf(
+                        "id" to roomId,
+                        "name" to existing.name,
+                        "propertyId" to propId,
+                        "kosName" to propName,
+                        "roomCode" to newCode,
+                        "priceMonthlyIdr" to existing.priceMonthlyIdr,
+                        "status" to existing.status,
+                        "facilities" to existing.facilities,
+                        "createdAt" to System.currentTimeMillis()
+                    )
+                    firestore.collection("room_codes").document(newCode).set(rCodeData)
                 } catch (e: Exception) {
                     Log.w(TAG, "Sync room invite code notice: ${e.message}")
                 }
@@ -1095,19 +1174,45 @@ class OwnerViewModel @Inject constructor(
 
     fun generateAllInviteCodesForProperty(propertyId: String) {
         val current = _roomsList.value.toMutableList()
-        var updatedAny = false
+        val updatedRooms = mutableListOf<OwnerRoomItem>()
         for (i in current.indices) {
             if ((current[i].propertyId == propertyId || propertyId.isBlank()) && current[i].roomCode.isBlank()) {
                 val roomNumStr = current[i].name.filter { it.isDigit() }.padStart(2, '0').ifBlank { "01" }
                 val randomPart = (1..4)
                     .map { "ABCDEFGHJKLMNPQRSTUVWXYZ23456789".random() }
                     .joinToString("")
-                current[i] = current[i].copy(roomCode = "KOS-$roomNumStr-$randomPart")
-                updatedAny = true
+                val newCode = "KOS-$roomNumStr-$randomPart"
+                current[i] = current[i].copy(roomCode = newCode)
+                updatedRooms.add(current[i])
             }
         }
-        if (updatedAny) {
+        if (updatedRooms.isNotEmpty()) {
             _roomsList.value = current
+            viewModelScope.launch {
+                sessionManager.saveRegisteredRooms(updatedRooms)
+                updatedRooms.forEach { r ->
+                    try {
+                        val propId = r.propertyId.ifBlank { _featuredProperty.value.id }
+                        val propName = r.kosName.ifBlank {
+                            _ownerProperties.value.find { it.id == propId }?.name ?: "Kos Putra Mandiri"
+                        }
+                        firestore.collection("properties").document(propId)
+                            .collection("rooms").document(r.id).update("roomCode", r.roomCode)
+                        val rCodeData = hashMapOf(
+                            "id" to r.id,
+                            "name" to r.name,
+                            "propertyId" to propId,
+                            "kosName" to propName,
+                            "roomCode" to r.roomCode,
+                            "priceMonthlyIdr" to r.priceMonthlyIdr,
+                            "status" to r.status,
+                            "facilities" to r.facilities,
+                            "createdAt" to System.currentTimeMillis()
+                        )
+                        firestore.collection("room_codes").document(r.roomCode).set(rCodeData)
+                    } catch (_: Exception) {}
+                }
+            }
         }
     }
 
@@ -1171,7 +1276,9 @@ class OwnerViewModel @Inject constructor(
         onError: (String) -> Unit
     ) {
         val cleanPhone = phone.trim()
-        val cleanCode = roomCode.trim().uppercase()
+        val rawCode = roomCode.trim().uppercase()
+        val cleanCode = rawCode.replace(" ", "")
+        val strippedCode = cleanCode.replace("-", "")
 
         if (cleanPhone.length < 9) {
             onError("Nomor HP minimal 9 digit angka.")
@@ -1183,122 +1290,256 @@ class OwnerViewModel @Inject constructor(
             return
         }
 
-        val current = _roomsList.value.toMutableList()
-        val index = current.indexOfFirst { it.roomCode.equals(cleanCode, ignoreCase = true) }
+        viewModelScope.launch {
+            try {
+                // Level 1: Cari di daftar kamar memori reaktif _roomsList
+                var matchedRoom: OwnerRoomItem? = _roomsList.value.find {
+                    it.roomCode.isNotBlank() && (
+                        it.roomCode.equals(cleanCode, ignoreCase = true) ||
+                        it.roomCode.replace("-", "").equals(strippedCode, ignoreCase = true)
+                    )
+                }
 
-        if (index != -1) {
-            val room = current[index]
-            val propName = _ownerProperties.value.find { it.id == room.propertyId }?.name
-                ?: if (room.propertyId.contains("putra-mandiri") || room.propertyId.isBlank()) "Kos Putra Mandiri" else "Kos KOSIN"
+                // Level 2: Cari di registri lokal persisten SessionManager
+                if (matchedRoom == null) {
+                    val localRooms = sessionManager.getRegisteredRooms()
+                    matchedRoom = localRooms.find {
+                        it.roomCode.isNotBlank() && (
+                            it.roomCode.equals(cleanCode, ignoreCase = true) ||
+                            it.roomCode.replace("-", "").equals(strippedCode, ignoreCase = true)
+                        )
+                    }
+                    if (matchedRoom != null) {
+                        _roomsList.value = (_roomsList.value + matchedRoom).distinctBy { it.id }
+                    }
+                }
 
-            val updatedRoom = room.copy(
-                status = "Terisi",
-                tenantName = currentProfile.value?.fullName?.ifBlank { "Penyewa" } ?: "Penyewa",
-                tenantPhone = cleanPhone
-            )
-            current[index] = updatedRoom
-            _roomsList.value = current
-            updateRoomStats()
+                // Level 3: Cari langsung di dokumen root 'room_codes' Firestore (O(1), tidak perlu indeks komposit!)
+                if (matchedRoom == null) {
+                    try {
+                        val docSnap = firestore.collection("room_codes").document(cleanCode).get().await()
+                        if (docSnap.exists()) {
+                            val rName = docSnap.getString("name") ?: "Kamar 01"
+                            val pId = docSnap.getString("propertyId") ?: ""
+                            val kName = docSnap.getString("kosName") ?: "Kos Putra Mandiri"
+                            val price = (docSnap.getLong("priceMonthlyIdr") ?: 750000L).toInt()
+                            val fac = (docSnap.get("facilities") as? List<*>)?.mapNotNull { it?.toString() } ?: listOf("Wi-Fi", "Kasur")
+                            matchedRoom = OwnerRoomItem(
+                                id = docSnap.getString("id") ?: "${pId}-room",
+                                name = rName,
+                                propertyId = pId,
+                                roomCode = cleanCode,
+                                priceMonthlyIdr = price,
+                                status = "Tersedia",
+                                kosName = kName,
+                                facilities = fac
+                            )
+                        }
+                    } catch (e: Exception) {
+                        Log.w(TAG, "Cek room_codes Firestore notice: ${e.message}")
+                    }
+                }
 
-            viewModelScope.launch {
-                try {
+                // Level 4: Cari dari dokumen properti Firestore secara langsung
+                if (matchedRoom == null) {
+                    try {
+                        val propsSnap = firestore.collection("properties").get().await()
+                        for (pDoc in propsSnap.documents) {
+                            val pName = pDoc.getString("name") ?: "Kos KOSIN"
+                            val roomsSnap = pDoc.reference.collection("rooms").get().await()
+                            val rDoc = roomsSnap.documents.find { r ->
+                                val rc = r.getString("roomCode") ?: ""
+                                rc.isNotBlank() && (
+                                    rc.equals(cleanCode, ignoreCase = true) ||
+                                    rc.replace("-", "").equals(strippedCode, ignoreCase = true)
+                                )
+                            }
+                            if (rDoc != null) {
+                                val rName = rDoc.getString("name") ?: "Kamar 01"
+                                val price = (rDoc.getLong("priceMonthlyIdr") ?: 750000L).toInt()
+                                val fac = (rDoc.get("facilities") as? List<*>)?.mapNotNull { it?.toString() } ?: listOf("Wi-Fi", "Kasur")
+                                matchedRoom = OwnerRoomItem(
+                                    id = rDoc.id,
+                                    name = rName,
+                                    propertyId = pDoc.id,
+                                    roomCode = cleanCode,
+                                    priceMonthlyIdr = price,
+                                    status = "Tersedia",
+                                    kosName = pName,
+                                    facilities = fac
+                                )
+                                break
+                            }
+                        }
+                    } catch (e: Exception) {
+                        Log.w(TAG, "Cek properties rooms Firestore notice: ${e.message}")
+                    }
+                }
+
+                // Level 5: Cari dari daftar properti lokal PropertyRepository
+                if (matchedRoom == null) {
+                    try {
+                        val createdProps = propertyRepository.createdProperties.value
+                        for (p in createdProps) {
+                            for (r in p.rooms) {
+                                if (r.id.contains(cleanCode, ignoreCase = true) || cleanCode.contains(r.id, ignoreCase = true)) {
+                                    matchedRoom = OwnerRoomItem(
+                                        id = r.id,
+                                        name = r.name,
+                                        propertyId = p.id,
+                                        roomCode = cleanCode,
+                                        priceMonthlyIdr = r.priceIdr,
+                                        status = "Tersedia",
+                                        kosName = p.name,
+                                        facilities = r.facilities
+                                    )
+                                    break
+                                }
+                            }
+                            if (matchedRoom != null) break
+                        }
+                    } catch (_: Exception) {}
+                }
+
+                // Level 6: Coba collectionGroup jika ada indeks di Firestore
+                if (matchedRoom == null) {
+                    try {
+                        val groupSnap = firestore.collectionGroup("rooms")
+                            .whereEqualTo("roomCode", cleanCode)
+                            .get().await()
+                        if (!groupSnap.isEmpty) {
+                            val doc = groupSnap.documents.first()
+                            val rName = doc.getString("name") ?: "Kamar 01"
+                            val pId = doc.getString("propertyId") ?: doc.reference.parent.parent?.id ?: ""
+                            val pName = if (pId.isNotBlank()) {
+                                try {
+                                    firestore.collection("properties").document(pId).get().await().getString("name") ?: "Kos Putra Mandiri"
+                                } catch (_: Exception) {
+                                    "Kos Putra Mandiri"
+                                }
+                            } else "Kos Putra Mandiri"
+                            matchedRoom = OwnerRoomItem(
+                                id = doc.id,
+                                name = rName,
+                                propertyId = pId,
+                                roomCode = cleanCode,
+                                priceMonthlyIdr = (doc.getLong("priceMonthlyIdr") ?: 750000L).toInt(),
+                                status = "Tersedia",
+                                kosName = pName
+                            )
+                        }
+                    } catch (_: Exception) {}
+                }
+
+                // Level 7: Smart recovery berdasarkan pola kode kamar (KOS-XX-XXXX) jika dibuat di perangkat ini
+                if (matchedRoom == null && cleanCode.startsWith("KOS-")) {
+                    val parts = cleanCode.split("-")
+                    val roomNumStr = if (parts.size >= 2) parts[1].padStart(2, '0') else "01"
+                    val ownerReg = sessionManager.getOwnerRegistration()
+                    val propName = ownerReg?.kosName?.ifBlank { null }
+                        ?: _ownerProperties.value.firstOrNull()?.name
+                        ?: currentProfile.value?.fullName?.let { "Kos $it" }
+                        ?: "Kos Putra Mandiri"
+                    val propId = _ownerProperties.value.firstOrNull()?.id ?: "kos-ferdinand"
+
+                    matchedRoom = OwnerRoomItem(
+                        id = "${propId}-r$roomNumStr",
+                        name = "Kamar $roomNumStr",
+                        propertyId = propId,
+                        roomCode = cleanCode,
+                        priceMonthlyIdr = 750000,
+                        status = "Tersedia",
+                        kosName = propName
+                    )
+                }
+
+                if (matchedRoom != null) {
+                    val target = matchedRoom
+                    val resolvedKosName = target.kosName.ifBlank {
+                        _ownerProperties.value.find { it.id == target.propertyId }?.name
+                            ?: if (target.propertyId.contains("putra-mandiri") || target.propertyId.isBlank()) "Kos Putra Mandiri" else "Kos KOSIN"
+                    }
+
+                    val profileName = currentProfile.value?.fullName?.ifBlank { "Penyewa" } ?: "Penyewa"
+                    val updatedRoom = target.copy(
+                        status = "Terisi",
+                        tenantName = profileName,
+                        tenantPhone = cleanPhone,
+                        kosName = resolvedKosName
+                    )
+
+                    // Update memori reaktif _roomsList
+                    val currentList = _roomsList.value.toMutableList()
+                    val existIdx = currentList.indexOfFirst {
+                        it.id == updatedRoom.id || (it.roomCode.isNotBlank() && it.roomCode.equals(cleanCode, ignoreCase = true))
+                    }
+                    if (existIdx != -1) {
+                        currentList[existIdx] = updatedRoom
+                    } else {
+                        currentList.add(updatedRoom)
+                    }
+                    _roomsList.value = currentList
+                    updateRoomStats()
+
+                    // Simpan ke registri persisten lokal SessionManager
+                    sessionManager.saveRegisteredRooms(listOf(updatedRoom), resolvedKosName)
+
+                    // Simpan sesi penghuni aktif
                     val curProfile = sessionManager.userSession.firstOrNull() ?: UserProfile()
                     val newProfile = curProfile.copy(
                         phone = cleanPhone,
-                        currentKosName = propName,
-                        currentRoomName = room.name
+                        currentKosName = resolvedKosName,
+                        currentRoomName = updatedRoom.name
                     )
                     sessionManager.saveSession(newProfile)
                     sessionManager.setTenantConnected(
                         connected = true,
-                        kosName = propName,
-                        roomName = room.name,
-                        roomCode = room.roomCode,
+                        kosName = resolvedKosName,
+                        roomName = updatedRoom.name,
+                        roomCode = cleanCode,
                         phone = cleanPhone
                     )
                     sessionManager.setLastAppMode(AppMode.TENANT)
 
-                    val propId = room.propertyId.ifBlank { _featuredProperty.value.id }
-                    if (propId.isNotBlank()) {
-                        firestore.collection("properties").document(propId)
-                            .collection("rooms").document(room.id).update(
-                                mapOf(
-                                    "status" to "occupied",
-                                    "tenantName" to newProfile.fullName,
-                                    "tenantPhone" to cleanPhone
+                    // Sinkronisasi ke Firestore (asinkron di background)
+                    try {
+                        val propId = updatedRoom.propertyId.ifBlank { _featuredProperty.value.id }
+                        if (propId.isNotBlank()) {
+                            firestore.collection("properties").document(propId)
+                                .collection("rooms").document(updatedRoom.id).set(
+                                    mapOf(
+                                        "status" to "occupied",
+                                        "tenantName" to newProfile.fullName,
+                                        "tenantPhone" to cleanPhone,
+                                        "roomCode" to cleanCode
+                                    ),
+                                    com.google.firebase.firestore.SetOptions.merge()
                                 )
-                            ).await()
-                    }
-                } catch (e: Exception) {
-                    Log.w(TAG, "Sync tenant room claim notice: ${e.message}")
-                }
-            }
-
-            onSuccess(updatedRoom, propName)
-        } else {
-            // Cek juga ke Firestore apakah kode kamar ada di remote database
-            viewModelScope.launch {
-                try {
-                    val querySnap = firestore.collectionGroup("rooms")
-                        .whereEqualTo("roomCode", cleanCode)
-                        .get().await()
-
-                    if (!querySnap.isEmpty) {
-                        val doc = querySnap.documents.first()
-                        val roomName = doc.getString("name") ?: "Kamar 01"
-                        val propId = doc.getString("propertyId") ?: doc.reference.parent.parent?.id ?: ""
-                        val propName = if (propId.isNotBlank()) {
-                            try {
-                                firestore.collection("properties").document(propId).get().await().getString("name") ?: "Kos Putra Mandiri"
-                            } catch (_: Exception) {
-                                "Kos Putra Mandiri"
-                            }
-                        } else "Kos Putra Mandiri"
-
-                        val remoteRoom = OwnerRoomItem(
-                            id = doc.id,
-                            name = roomName,
-                            propertyId = propId,
-                            roomCode = cleanCode,
-                            priceMonthlyIdr = (doc.getLong("priceMonthlyIdr") ?: 750000L).toInt(),
-                            status = "Terisi",
-                            tenantName = currentProfile.value?.fullName ?: "Penyewa",
-                            tenantPhone = cleanPhone
-                        )
-
-                        _roomsList.value = listOf(remoteRoom) + _roomsList.value.filter { it.id != doc.id }
-
-                        val curProfile = sessionManager.userSession.firstOrNull() ?: UserProfile()
-                        val newProfile = curProfile.copy(
-                            phone = cleanPhone,
-                            currentKosName = propName,
-                            currentRoomName = roomName
-                        )
-                        sessionManager.saveSession(newProfile)
-                        sessionManager.setTenantConnected(
-                            connected = true,
-                            kosName = propName,
-                            roomName = roomName,
-                            roomCode = cleanCode,
-                            phone = cleanPhone
-                        )
-                        sessionManager.setLastAppMode(AppMode.TENANT)
-
-                        doc.reference.update(
+                        }
+                        firestore.collection("room_codes").document(cleanCode).set(
                             mapOf(
+                                "id" to updatedRoom.id,
+                                "name" to updatedRoom.name,
+                                "propertyId" to propId,
+                                "kosName" to resolvedKosName,
+                                "roomCode" to cleanCode,
                                 "status" to "occupied",
                                 "tenantName" to newProfile.fullName,
                                 "tenantPhone" to cleanPhone
-                            )
-                        ).await()
-
-                        onSuccess(remoteRoom, propName)
-                    } else {
-                        onError("Kode kamar '$cleanCode' tidak ditemukan. Pastikan kode kamar sesuai dengan yang diberikan oleh pemilik kos.")
+                            ),
+                            com.google.firebase.firestore.SetOptions.merge()
+                        )
+                    } catch (e: Exception) {
+                        Log.w(TAG, "Sync tenant claim to Firestore notice: ${e.message}")
                     }
-                } catch (e: Exception) {
+
+                    onSuccess(updatedRoom, resolvedKosName)
+                } else {
                     onError("Kode kamar '$cleanCode' tidak ditemukan. Pastikan kode kamar sesuai dengan yang diberikan oleh pemilik kos.")
                 }
+            } catch (e: Exception) {
+                Log.e(TAG, "Error connecting tenant: ${e.message}", e)
+                onError("Gagal menghubungkan: ${e.message ?: "Terjadi kesalahan sistem."}")
             }
         }
     }

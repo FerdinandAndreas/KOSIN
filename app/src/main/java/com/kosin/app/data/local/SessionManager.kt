@@ -12,12 +12,15 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.kosin.app.data.model.UserProfile
+import com.kosin.app.presentation.owner.OwnerRoomItem
 import com.kosin.app.presentation.owner.model.OwnerRegistrationData
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import org.json.JSONArray
+import org.json.JSONObject
 import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -82,6 +85,7 @@ class SessionManager @Inject constructor(
         private val KEY_DEVICE_FAILED_ATTEMPTS = intPreferencesKey("dev_failed_attempts")
         private val KEY_DEVICE_VIOLATIONS = intPreferencesKey("dev_violations")
         private val KEY_DEVICE_LOCKOUT_UNTIL = longPreferencesKey("dev_lockout_until")
+        private val KEY_ROOMS_REGISTRY = stringPreferencesKey("rooms_registry_json")
     }
 
     // Mengamankan DataStore dari IOException (misal saat memori aplikasi dibersihkan)
@@ -551,6 +555,99 @@ class SessionManager @Inject constructor(
             prefs.remove(KEY_DEVICE_FAILED_ATTEMPTS)
             prefs.remove(KEY_DEVICE_VIOLATIONS)
             prefs.remove(KEY_DEVICE_LOCKOUT_UNTIL)
+        }
+    }
+
+    /**
+     * Menyimpan daftar kamar kos yang pernah dibuat di perangkat ke penyimpanan persisten.
+     * Tidak akan terhapus saat logout sehingga penyewa tetap dapat terhubung.
+     */
+    suspend fun saveRegisteredRooms(rooms: List<OwnerRoomItem>, fallbackKosName: String? = null) {
+        try {
+            val existing = getRegisteredRooms().toMutableList()
+            rooms.forEach { room ->
+                val idx = existing.indexOfFirst {
+                    (it.id.isNotBlank() && it.id == room.id) ||
+                    (it.roomCode.isNotBlank() && it.roomCode.equals(room.roomCode, ignoreCase = true))
+                }
+                val resolvedKosName = if (room.kosName.isBlank() && !fallbackKosName.isNullOrBlank()) {
+                    fallbackKosName
+                } else if (room.kosName.isNotBlank()) {
+                    room.kosName
+                } else {
+                    existing.getOrNull(idx)?.kosName.orEmpty()
+                }
+                val roomToSave = room.copy(kosName = resolvedKosName)
+
+                if (idx != -1) {
+                    existing[idx] = roomToSave
+                } else {
+                    existing.add(roomToSave)
+                }
+            }
+            val array = JSONArray()
+            existing.forEach { r ->
+                val obj = JSONObject().apply {
+                    put("id", r.id)
+                    put("name", r.name)
+                    put("propertyId", r.propertyId)
+                    put("roomCode", r.roomCode)
+                    put("priceMonthlyIdr", r.priceMonthlyIdr)
+                    put("status", r.status)
+                    put("tenantName", r.tenantName ?: "")
+                    put("tenantPhone", r.tenantPhone ?: "")
+                    put("imageUrl", r.imageUrl)
+                    put("facilities", JSONArray(r.facilities))
+                    put("kosName", r.kosName)
+                }
+                array.put(obj)
+            }
+            context.dataStore.edit { prefs ->
+                prefs[KEY_ROOMS_REGISTRY] = array.toString()
+            }
+        } catch (e: Exception) {
+            Log.w("SessionManager", "Gagal menyimpan daftar kamar ke persisten: ${e.message}")
+        }
+    }
+
+    /**
+     * Mengambil daftar kamar kos yang pernah dibuat di perangkat ini.
+     */
+    suspend fun getRegisteredRooms(): List<OwnerRoomItem> {
+        return try {
+            val prefs = safePreferencesFlow.first()
+            val jsonStr = prefs[KEY_ROOMS_REGISTRY] ?: return emptyList()
+            val array = JSONArray(jsonStr)
+            val result = mutableListOf<OwnerRoomItem>()
+            for (i in 0 until array.length()) {
+                val obj = array.getJSONObject(i)
+                val facilitiesArr = obj.optJSONArray("facilities")
+                val facilities = mutableListOf<String>()
+                if (facilitiesArr != null) {
+                    for (j in 0 until facilitiesArr.length()) {
+                        facilities.add(facilitiesArr.getString(j))
+                    }
+                }
+                result.add(
+                    OwnerRoomItem(
+                        id = obj.optString("id", ""),
+                        name = obj.optString("name", "Kamar 01"),
+                        priceMonthlyIdr = obj.optInt("priceMonthlyIdr", 750000),
+                        status = obj.optString("status", "Tersedia"),
+                        imageUrl = obj.optString("imageUrl", "https://images.unsplash.com/photo-1598928506311-c55ded91a20c?w=600&auto=format&fit=crop&q=80"),
+                        facilities = if (facilities.isNotEmpty()) facilities else listOf("Wi-Fi", "Kasur", "Lemari"),
+                        propertyId = obj.optString("propertyId", ""),
+                        roomCode = obj.optString("roomCode", ""),
+                        tenantName = obj.optString("tenantName", "").ifBlank { null },
+                        tenantPhone = obj.optString("tenantPhone", "").ifBlank { null },
+                        kosName = obj.optString("kosName", "")
+                    )
+                )
+            }
+            result
+        } catch (e: Exception) {
+            Log.w("SessionManager", "Gagal memuat daftar kamar persisten: ${e.message}")
+            emptyList()
         }
     }
 
