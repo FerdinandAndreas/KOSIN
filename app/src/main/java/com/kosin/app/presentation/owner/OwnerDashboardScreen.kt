@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -120,6 +121,7 @@ fun OwnerDashboardScreen(
     onNavigateToRooms: () -> Unit = {},
     onNavigateToAddRoom: () -> Unit = {},
     onNavigateToInvoices: () -> Unit = {},
+    onNavigateToComplaints: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -505,32 +507,41 @@ fun OwnerDashboardScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp),
+                        .padding(horizontal = 20.dp)
+                        .height(IntrinsicSize.Max),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     QuickActionCard(
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight(),
                         title = "Kelola\nProperti",
                         assetName = "kelolaproperti.webp",
                         onClick = onNavigateToProperties
                     )
                     QuickActionCard(
-                        modifier = Modifier.weight(1f),
-                        title = "Tambah\nKamar",
-                        assetName = "tambahkamar.webp",
-                        onClick = onNavigateToAddRoom
-                    )
-                    QuickActionCard(
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight(),
                         title = "Kelola\nKamar",
                         assetName = "kelola kamar.webp",
                         onClick = onNavigateToRooms
                     )
                     QuickActionCard(
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight(),
                         title = "Kelola\nTagihan",
                         assetName = "kelolatagihan.webp",
                         onClick = onNavigateToInvoices
+                    )
+                    QuickActionCard(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight(),
+                        title = "Pengaduan",
+                        assetName = "icondiframepengaduan.png",
+                        onClick = onNavigateToComplaints
                     )
                 }
             }
@@ -1706,15 +1717,15 @@ private fun QuickActionCard(
             .clickable { onClick() }
             .border(1.dp, Color(0xFFEDE8FF), RoundedCornerShape(16.dp)),
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFFF9F7FF)),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFFF5F1FF)),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column(
             modifier = Modifier
-                .fillMaxWidth()
+                .fillMaxSize()
                 .padding(vertical = 12.dp, horizontal = 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+            verticalArrangement = Arrangement.Top
         ) {
             AsyncImage(
                 model = ImageRequest.Builder(context)
@@ -1726,15 +1737,20 @@ private fun QuickActionCard(
                 modifier = Modifier.size(46.dp)
             )
             Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = title,
-                fontFamily = PlusJakartaSansFamily,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color(0xFF2C225B),
-                textAlign = TextAlign.Center,
-                lineHeight = 14.sp
-            )
+            Box(
+                modifier = Modifier.defaultMinSize(minHeight = 28.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = title,
+                    fontFamily = PlusJakartaSansFamily,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF2C225B),
+                    textAlign = TextAlign.Center,
+                    lineHeight = 14.sp
+                )
+            }
         }
     }
 }

@@ -9,12 +9,16 @@ import com.kosin.app.core.util.CurrencyUtils
 import com.kosin.app.core.util.ImageUploadHelper
 import com.kosin.app.data.local.AppMode
 import com.kosin.app.data.local.SessionManager
+import com.kosin.app.data.local.TenantHousingContext
 import com.kosin.app.data.model.UserProfile
 import com.kosin.app.data.remote.dto.KosUiModel
 import com.kosin.app.data.repository.PropertyRepository
 import com.kosin.app.presentation.owner.model.OwnerRegistrationData
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.ListenerRegistration
+import com.google.firebase.firestore.SetOptions
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -114,6 +118,43 @@ enum class ActivityType {
     ROOM_ADDED,
     APPLICATION_APPROVED
 }
+
+enum class ComplaintStatus(val label: String) {
+    BARU("Baru"),
+    DIPROSES("Diproses"),
+    SELESAI("Selesai");
+
+    companion object {
+        fun fromRaw(raw: String?): ComplaintStatus {
+            return when (raw?.trim()?.lowercase()) {
+                "diproses", "in_progress", "processing" -> DIPROSES
+                "selesai", "resolved", "done", "completed" -> SELESAI
+                else -> BARU
+            }
+        }
+    }
+}
+
+data class OwnerComplaintItem(
+    val id: String,
+    val propertyId: String = "",
+    val ownerId: String = "",
+    val kosName: String = "",
+    val kosAddress: String = "",
+    val kosImageUrl: String = "",
+    val kosType: String = "campur",
+    val roomId: String = "",
+    val roomName: String = "",
+    val tenantUid: String = "",
+    val tenantName: String = "",
+    val tenantPhone: String = "",
+    val title: String = "",
+    val description: String = "",
+    val imageUrl: String? = null,
+    val status: ComplaintStatus = ComplaintStatus.BARU,
+    val createdAt: Long = System.currentTimeMillis(),
+    val updatedAt: Long = System.currentTimeMillis()
+)
 
 @HiltViewModel
 class OwnerViewModel @Inject constructor(
@@ -241,6 +282,24 @@ class OwnerViewModel @Inject constructor(
     private val _activities = MutableStateFlow<List<OwnerActivityItem>>(emptyList())
     val activities: List<OwnerActivityItem> get() = _activities.value
 
+    private val _complaintsList = MutableStateFlow<List<OwnerComplaintItem>>(emptyList())
+    val complaintsList: StateFlow<List<OwnerComplaintItem>> = _complaintsList.asStateFlow()
+
+    private val _tenantComplaintsList = MutableStateFlow<List<OwnerComplaintItem>>(emptyList())
+    val tenantComplaintsList: StateFlow<List<OwnerComplaintItem>> = _tenantComplaintsList.asStateFlow()
+
+    private val _isComplaintSubmitting = MutableStateFlow(false)
+    val isComplaintSubmitting: StateFlow<Boolean> = _isComplaintSubmitting.asStateFlow()
+
+    val tenantHousingContext: StateFlow<TenantHousingContext> = sessionManager.tenantHousingContext
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), TenantHousingContext())
+
+    private var ownerComplaintsByOwnerListener: ListenerRegistration? = null
+    private var ownerComplaintsByPropListener: ListenerRegistration? = null
+    private var tenantComplaintsListener: ListenerRegistration? = null
+    private var ownerSourceComplaints: Map<String, OwnerComplaintItem> = emptyMap()
+    private var propSourceComplaints: Map<String, OwnerComplaintItem> = emptyMap()
+
     val lastAppMode = sessionManager.lastAppMode
 
     init {
@@ -331,8 +390,10 @@ class OwnerViewModel @Inject constructor(
                     _availableRooms.value = 0
                     _occupiedRooms.value = 0
                 }
+                observeOwnerComplaints(ownerId, remoteProps.map { it.id })
             } catch (e: Exception) {
                 Log.w(TAG, "Load owner data notice: ${e.message}")
+                observeOwnerComplaints(ownerId, _ownerProperties.value.map { it.id })
             }
         }
     }
@@ -392,6 +453,9 @@ class OwnerViewModel @Inject constructor(
      */
     fun logoutTenantMode(onDone: () -> Unit) {
         viewModelScope.launch {
+            tenantComplaintsListener?.remove()
+            tenantComplaintsListener = null
+            _tenantComplaintsList.value = emptyList()
             sessionManager.setTenantConnected(false)
             sessionManager.setLastAppMode(AppMode.SEEKER)
             val current = sessionManager.userSession.firstOrNull() ?: UserProfile()
@@ -468,6 +532,14 @@ class OwnerViewModel @Inject constructor(
 
     fun logout(onSuccess: () -> Unit) {
         viewModelScope.launch {
+            ownerComplaintsByOwnerListener?.remove()
+            ownerComplaintsByOwnerListener = null
+            ownerComplaintsByPropListener?.remove()
+            ownerComplaintsByPropListener = null
+            ownerSourceComplaints = emptyMap()
+            propSourceComplaints = emptyMap()
+            tenantComplaintsListener?.remove()
+            tenantComplaintsListener = null
             try {
                 firebaseAuth.signOut()
             } catch (e: Exception) {
@@ -480,6 +552,8 @@ class OwnerViewModel @Inject constructor(
             _registrationData.value = OwnerRegistrationData()
             _ownerProperties.value = emptyList()
             _totalProperties.value = 0
+            _complaintsList.value = emptyList()
+            _tenantComplaintsList.value = emptyList()
 
             onSuccess()
         }
@@ -1484,20 +1558,34 @@ class OwnerViewModel @Inject constructor(
                     // Simpan ke registri persisten lokal SessionManager
                     sessionManager.saveRegisteredRooms(listOf(updatedRoom), resolvedKosName)
 
+                    val propId = updatedRoom.propertyId.ifBlank { _featuredProperty.value.id }
+                    val resolvedMeta = resolvePropertyMetadata(
+                        propertyId = propId,
+                        roomCode = cleanCode,
+                        fallbackKosName = resolvedKosName
+                    )
+                    val effectiveKosName = resolvedMeta.kosName.ifBlank { resolvedKosName }
+
                     // Simpan sesi penghuni aktif
                     val curProfile = sessionManager.userSession.firstOrNull() ?: UserProfile()
                     val newProfile = curProfile.copy(
                         phone = cleanPhone,
-                        currentKosName = resolvedKosName,
+                        currentKosName = effectiveKosName,
                         currentRoomName = updatedRoom.name
                     )
                     sessionManager.saveSession(newProfile)
                     sessionManager.setTenantConnected(
                         connected = true,
-                        kosName = resolvedKosName,
+                        kosName = effectiveKosName,
                         roomName = updatedRoom.name,
                         roomCode = cleanCode,
-                        phone = cleanPhone
+                        phone = cleanPhone,
+                        propertyId = resolvedMeta.propertyId,
+                        ownerId = resolvedMeta.ownerId,
+                        roomId = updatedRoom.id,
+                        kosAddress = resolvedMeta.kosAddress,
+                        kosImageUrl = resolvedMeta.kosImageUrl,
+                        kosType = resolvedMeta.kosType
                     )
                     sessionManager.setLastAppMode(AppMode.TENANT)
 
@@ -1767,5 +1855,396 @@ class OwnerViewModel @Inject constructor(
                 Log.w(TAG, "Kirim chat ke Firestore: ${e.message}")
             }
         }
+    }
+
+    // =========================================================================
+    // PENGADUAN PENGHUNI & TINDAK LANJUT PEMILIK KOS (REAL FIRESTORE SYNC)
+    // =========================================================================
+
+    private data class ResolvedPropertyMeta(
+        val propertyId: String = "",
+        val ownerId: String = "",
+        val kosName: String = "",
+        val kosAddress: String = "",
+        val kosImageUrl: String = "",
+        val kosType: String = "campur"
+    )
+
+    private suspend fun resolvePropertyMetadata(
+        propertyId: String,
+        roomCode: String,
+        fallbackKosName: String
+    ): ResolvedPropertyMeta {
+        var resolvedPropId = propertyId
+        var resolvedOwnerId = ""
+        var resolvedKosName = fallbackKosName
+        var resolvedAddress = ""
+        var resolvedImageUrl = ""
+        var resolvedType = "campur"
+
+        val localProp = _ownerProperties.value.find {
+            (resolvedPropId.isNotBlank() && it.id == resolvedPropId) ||
+                (fallbackKosName.isNotBlank() && it.name.equals(fallbackKosName, ignoreCase = true))
+        }
+        if (localProp != null) {
+            resolvedPropId = localProp.id
+            resolvedKosName = localProp.name
+            resolvedAddress = localProp.address
+            resolvedImageUrl = localProp.imageUrl
+            resolvedType = localProp.propertyType
+        }
+
+        if (resolvedPropId.isBlank() && roomCode.isNotBlank()) {
+            try {
+                val codeDoc = firestore.collection("room_codes").document(roomCode.trim().uppercase()).get().await()
+                if (codeDoc.exists()) {
+                    resolvedPropId = codeDoc.getString("propertyId") ?: resolvedPropId
+                    resolvedKosName = codeDoc.getString("kosName") ?: resolvedKosName
+                }
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+            }
+        }
+
+        try {
+            val propDoc = when {
+                resolvedPropId.isNotBlank() -> {
+                    firestore.collection("properties").document(resolvedPropId).get().await()
+                }
+                fallbackKosName.isNotBlank() -> {
+                    firestore.collection("properties")
+                        .whereEqualTo("name", fallbackKosName)
+                        .limit(1)
+                        .get()
+                        .await()
+                        .documents
+                        .firstOrNull()
+                }
+                else -> null
+            }
+
+            if (propDoc != null && propDoc.exists()) {
+                resolvedPropId = propDoc.id
+                resolvedOwnerId = propDoc.getString("ownerId").orEmpty()
+                resolvedKosName = propDoc.getString("name").orEmpty().ifBlank { resolvedKosName }
+                resolvedAddress = propDoc.getString("address").orEmpty().ifBlank { resolvedAddress }
+                resolvedImageUrl = propDoc.getString("imageUrl").orEmpty().ifBlank { resolvedImageUrl }
+                resolvedType = propDoc.getString("propertyType").orEmpty().ifBlank { resolvedType }
+            }
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            Log.w(TAG, "Gagal melengkapi metadata properti untuk pengaduan: ${e.message}")
+        }
+
+        if (resolvedOwnerId.isBlank() && resolvedPropId.isNotBlank()) {
+            val isOwnedByCurrent = _ownerProperties.value.any { it.id == resolvedPropId } ||
+                _featuredProperty.value.id == resolvedPropId
+            if (isOwnedByCurrent) {
+                resolvedOwnerId = currentProfile.value?.id
+                    ?: firebaseAuth.currentUser?.uid
+                    ?: ""
+            }
+        }
+
+        return ResolvedPropertyMeta(
+            propertyId = resolvedPropId,
+            ownerId = resolvedOwnerId,
+            kosName = resolvedKosName,
+            kosAddress = resolvedAddress,
+            kosImageUrl = resolvedImageUrl,
+            kosType = resolvedType
+        )
+    }
+
+    fun loadOwnerComplaints() {
+        viewModelScope.launch {
+            val profile = currentProfile.value ?: sessionManager.userSession.firstOrNull()
+            val ownerId = profile?.id?.takeIf { it.isNotBlank() }
+                ?: firebaseAuth.currentUser?.uid
+                ?: return@launch
+
+            val props = if (_ownerProperties.value.isNotEmpty()) {
+                _ownerProperties.value
+            } else {
+                try {
+                    propertyRepository.getOwnerProperties(ownerId).also { fetched ->
+                        if (fetched.isNotEmpty()) {
+                            _ownerProperties.value = fetched
+                            _totalProperties.value = fetched.size
+                        }
+                    }
+                } catch (_: Exception) {
+                    emptyList()
+                }
+            }
+            observeOwnerComplaints(ownerId, props.map { it.id })
+        }
+    }
+
+    private fun observeOwnerComplaints(ownerId: String, propertyIds: List<String>) {
+        ownerComplaintsByOwnerListener?.remove()
+        ownerComplaintsByPropListener?.remove()
+        ownerComplaintsByPropListener = null
+
+        if (ownerId.isBlank()) return
+
+        ownerComplaintsByOwnerListener = firestore.collection("complaints")
+            .whereEqualTo("ownerId", ownerId)
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    Log.w(TAG, "Listener pengaduan owner notice: ${error.message}")
+                    return@addSnapshotListener
+                }
+                if (snapshot != null) {
+                    ownerSourceComplaints = snapshot.documents
+                        .mapNotNull { it.toOwnerComplaintItem() }
+                        .associateBy { it.id }
+                    publishMergedOwnerComplaints()
+                }
+            }
+
+        val distinctPropIds = propertyIds.filter { it.isNotBlank() }.distinct().take(10)
+        if (distinctPropIds.isNotEmpty()) {
+            ownerComplaintsByPropListener = firestore.collection("complaints")
+                .whereIn("propertyId", distinctPropIds)
+                .addSnapshotListener { snapshot, error ->
+                    if (error != null) {
+                        Log.w(TAG, "Listener pengaduan properti notice: ${error.message}")
+                        return@addSnapshotListener
+                    }
+                    if (snapshot != null) {
+                        propSourceComplaints = snapshot.documents
+                            .mapNotNull { it.toOwnerComplaintItem() }
+                            .associateBy { it.id }
+                        publishMergedOwnerComplaints()
+                    }
+                }
+        }
+    }
+
+    private fun publishMergedOwnerComplaints() {
+        val merged = (propSourceComplaints + ownerSourceComplaints).values
+            .sortedByDescending { it.createdAt }
+        _complaintsList.value = merged
+    }
+
+    fun loadTenantComplaints() {
+        viewModelScope.launch {
+            val profile = currentProfile.value ?: sessionManager.userSession.firstOrNull()
+            val uid = firebaseAuth.currentUser?.uid
+                ?: profile?.id?.takeIf { it.isNotBlank() }
+                ?: return@launch
+
+            tenantComplaintsListener?.remove()
+            tenantComplaintsListener = firestore.collection("complaints")
+                .whereEqualTo("tenantUid", uid)
+                .addSnapshotListener { snapshot, error ->
+                    if (error != null) {
+                        Log.w(TAG, "Listener pengaduan penghuni notice: ${error.message}")
+                        return@addSnapshotListener
+                    }
+                    if (snapshot != null) {
+                        _tenantComplaintsList.value = snapshot.documents
+                            .mapNotNull { it.toOwnerComplaintItem() }
+                            .sortedByDescending { it.createdAt }
+                    }
+                }
+        }
+    }
+
+    fun submitTenantComplaint(
+        title: String,
+        description: String,
+        photoUri: Uri? = null,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        val cleanTitle = title.trim()
+        val cleanDesc = description.trim()
+        if (cleanTitle.isBlank() || cleanDesc.isBlank()) {
+            onError("Judul dan deskripsi pengaduan wajib diisi.")
+            return
+        }
+
+        viewModelScope.launch {
+            _isComplaintSubmitting.value = true
+            try {
+                val profile = sessionManager.userSession.firstOrNull() ?: currentProfile.value
+                val housing = sessionManager.getTenantHousingContext()
+                val tenantUid = firebaseAuth.currentUser?.uid
+                    ?: profile?.id?.takeIf { it.isNotBlank() }
+                    ?: ""
+                if (tenantUid.isBlank()) {
+                    onError("Silakan masuk ke akun Anda terlebih dahulu untuk mengirim pengaduan.")
+                    return@launch
+                }
+
+                val meta = resolvePropertyMetadata(
+                    propertyId = housing.propertyId,
+                    roomCode = housing.roomCode,
+                    fallbackKosName = housing.kosName.ifBlank { profile?.currentKosName.orEmpty() }
+                )
+
+                val uploadedImageUrl = if (photoUri != null) {
+                    ImageUploadHelper.uploadImage(context, photoUri).takeIf { it.isNotBlank() }
+                } else null
+
+                val now = System.currentTimeMillis()
+                val docRef = firestore.collection("complaints").document()
+                val complaintItem = OwnerComplaintItem(
+                    id = docRef.id,
+                    propertyId = meta.propertyId,
+                    ownerId = meta.ownerId,
+                    kosName = meta.kosName.ifBlank { housing.kosName.ifBlank { profile?.currentKosName.orEmpty() } },
+                    kosAddress = meta.kosAddress.ifBlank { housing.kosAddress },
+                    kosImageUrl = meta.kosImageUrl.ifBlank { housing.kosImageUrl },
+                    kosType = meta.kosType.ifBlank { housing.kosType.ifBlank { "campur" } },
+                    roomId = housing.roomId,
+                    roomName = housing.roomName.ifBlank { profile?.currentRoomName.orEmpty() },
+                    tenantUid = tenantUid,
+                    tenantName = profile?.fullName?.ifBlank { "Penghuni" } ?: "Penghuni",
+                    tenantPhone = housing.tenantPhone.ifBlank { profile?.phone.orEmpty() },
+                    title = cleanTitle,
+                    description = cleanDesc,
+                    imageUrl = uploadedImageUrl,
+                    status = ComplaintStatus.BARU,
+                    createdAt = now,
+                    updatedAt = now
+                )
+
+                val payload = hashMapOf(
+                    "id" to complaintItem.id,
+                    "propertyId" to complaintItem.propertyId,
+                    "ownerId" to complaintItem.ownerId,
+                    "kosName" to complaintItem.kosName,
+                    "kosAddress" to complaintItem.kosAddress,
+                    "kosImageUrl" to complaintItem.kosImageUrl,
+                    "kosType" to complaintItem.kosType,
+                    "roomId" to complaintItem.roomId,
+                    "roomName" to complaintItem.roomName,
+                    "tenantUid" to complaintItem.tenantUid,
+                    "tenantName" to complaintItem.tenantName,
+                    "tenantPhone" to complaintItem.tenantPhone,
+                    "title" to complaintItem.title,
+                    "description" to complaintItem.description,
+                    "imageUrl" to (complaintItem.imageUrl ?: ""),
+                    "status" to complaintItem.status.label,
+                    "createdAt" to complaintItem.createdAt,
+                    "updatedAt" to complaintItem.updatedAt
+                )
+
+                docRef.set(payload).await()
+
+                _tenantComplaintsList.value = (listOf(complaintItem) + _tenantComplaintsList.value)
+                    .distinctBy { it.id }
+                    .sortedByDescending { it.createdAt }
+                if (complaintItem.ownerId.isNotBlank() && complaintItem.ownerId == (currentProfile.value?.id ?: firebaseAuth.currentUser?.uid)) {
+                    ownerSourceComplaints = ownerSourceComplaints + (complaintItem.id to complaintItem)
+                    publishMergedOwnerComplaints()
+                }
+                onSuccess()
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                Log.e(TAG, "Gagal mengirim pengaduan ke Firestore: ${e.message}", e)
+                onError("Gagal mengirim pengaduan: ${e.localizedMessage ?: "Periksa koneksi internet Anda."}")
+            } finally {
+                _isComplaintSubmitting.value = false
+            }
+        }
+    }
+
+    fun getComplaintById(complaintId: String): OwnerComplaintItem? {
+        return _complaintsList.value.find { it.id == complaintId }
+            ?: _tenantComplaintsList.value.find { it.id == complaintId }
+    }
+
+    fun fetchComplaintById(complaintId: String) {
+        if (complaintId.isBlank()) return
+        viewModelScope.launch {
+            try {
+                val doc = firestore.collection("complaints").document(complaintId).get().await()
+                val item = doc.toOwnerComplaintItem() ?: return@launch
+                ownerSourceComplaints = ownerSourceComplaints + (item.id to item)
+                publishMergedOwnerComplaints()
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                Log.w(TAG, "Gagal memuat detail pengaduan $complaintId: ${e.message}")
+            }
+        }
+    }
+
+    fun updateComplaintStatus(
+        complaintId: String,
+        newStatus: ComplaintStatus,
+        onSuccess: () -> Unit = {},
+        onError: (String) -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            val previousOwnerList = _complaintsList.value
+            val previousTenantList = _tenantComplaintsList.value
+            val updatedAt = System.currentTimeMillis()
+
+            _complaintsList.value = previousOwnerList.map {
+                if (it.id == complaintId) it.copy(status = newStatus, updatedAt = updatedAt) else it
+            }
+            _tenantComplaintsList.value = previousTenantList.map {
+                if (it.id == complaintId) it.copy(status = newStatus, updatedAt = updatedAt) else it
+            }
+
+            try {
+                firestore.collection("complaints").document(complaintId)
+                    .set(
+                        mapOf(
+                            "status" to newStatus.label,
+                            "updatedAt" to updatedAt
+                        ),
+                        SetOptions.merge()
+                    )
+                    .await()
+                onSuccess()
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                _complaintsList.value = previousOwnerList
+                _tenantComplaintsList.value = previousTenantList
+                Log.w(TAG, "Gagal memperbarui status pengaduan: ${e.message}")
+                onError("Gagal memperbarui status pengaduan. Periksa koneksi Anda.")
+            }
+        }
+    }
+
+    private fun DocumentSnapshot.toOwnerComplaintItem(): OwnerComplaintItem? {
+        if (!exists()) return null
+        val title = getString("title").orEmpty()
+        val description = getString("description").orEmpty()
+        if (title.isBlank() && description.isBlank()) return null
+
+        val rawImg = getString("imageUrl").orEmpty().ifBlank { null }
+        return OwnerComplaintItem(
+            id = getString("id").orEmpty().ifBlank { id },
+            propertyId = getString("propertyId").orEmpty(),
+            ownerId = getString("ownerId").orEmpty(),
+            kosName = getString("kosName").orEmpty(),
+            kosAddress = getString("kosAddress").orEmpty(),
+            kosImageUrl = getString("kosImageUrl").orEmpty(),
+            kosType = getString("kosType").orEmpty().ifBlank { "campur" },
+            roomId = getString("roomId").orEmpty(),
+            roomName = getString("roomName").orEmpty(),
+            tenantUid = getString("tenantUid").orEmpty(),
+            tenantName = getString("tenantName").orEmpty().ifBlank { "Penghuni" },
+            tenantPhone = getString("tenantPhone").orEmpty(),
+            title = title,
+            description = description,
+            imageUrl = rawImg,
+            status = ComplaintStatus.fromRaw(getString("status")),
+            createdAt = getLong("createdAt") ?: System.currentTimeMillis(),
+            updatedAt = getLong("updatedAt") ?: System.currentTimeMillis()
+        )
+    }
+
+    override fun onCleared() {
+        ownerComplaintsByOwnerListener?.remove()
+        ownerComplaintsByPropListener?.remove()
+        tenantComplaintsListener?.remove()
+        super.onCleared()
     }
 }

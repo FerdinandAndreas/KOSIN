@@ -32,6 +32,8 @@ import com.kosin.app.presentation.owner.OwnerAddPropertyScreen
 import com.kosin.app.presentation.owner.OwnerAddRoomScreen
 import com.kosin.app.presentation.owner.OwnerChatDetailScreen
 import com.kosin.app.presentation.owner.OwnerChatListScreen
+import com.kosin.app.presentation.owner.OwnerComplaintDetailScreen
+import com.kosin.app.presentation.owner.OwnerComplaintsScreen
 import com.kosin.app.presentation.owner.OwnerDashboardScreen
 import com.kosin.app.presentation.owner.OwnerEditPropertyScreen
 import com.kosin.app.presentation.owner.OwnerEditRoomScreen
@@ -359,6 +361,11 @@ fun MainApp() {
                     },
                     onNavigateToInvoices = {
                         navController.navigate(Screen.OwnerInvoices.route)
+                    },
+                    onNavigateToComplaints = {
+                        navController.navigate(Screen.OwnerComplaints.route) {
+                            launchSingleTop = true
+                        }
                     }
                 )
             }
@@ -531,6 +538,31 @@ fun MainApp() {
                     onNavigateToChat = { chatId ->
                         navController.navigate(Screen.OwnerChatDetail.createRoute(chatId))
                     }
+                )
+            }
+
+            // 21b2. Pengaduan Penghuni Kos
+            composable(Screen.OwnerComplaints.route) {
+                OwnerComplaintsScreen(
+                    viewModel = ownerViewModel,
+                    onNavigateBack = { navController.popBackStack() },
+                    onNavigateToDetail = { complaintId ->
+                        navController.navigate(Screen.OwnerComplaintDetail.createRoute(complaintId))
+                    }
+                )
+            }
+
+            // 21b3. Detail Pengaduan Penghuni Kos
+            composable(
+                route = Screen.OwnerComplaintDetail.route,
+                arguments = listOf(navArgument("complaintId") { type = NavType.StringType })
+            ) { backStackEntry ->
+                val encodedId = backStackEntry.arguments?.getString("complaintId") ?: ""
+                val complaintId = android.net.Uri.decode(encodedId)
+                OwnerComplaintDetailScreen(
+                    complaintId = complaintId,
+                    viewModel = ownerViewModel,
+                    onNavigateBack = { navController.popBackStack() }
                 )
             }
 

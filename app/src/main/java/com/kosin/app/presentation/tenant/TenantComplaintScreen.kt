@@ -22,10 +22,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Apartment
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CloudUpload
@@ -36,6 +38,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
@@ -43,6 +46,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -62,7 +66,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.kosin.app.core.theme.PlusJakartaSansFamily
+import com.kosin.app.presentation.owner.ComplaintStatusBadge
+import com.kosin.app.presentation.owner.OwnerComplaintItem
 import com.kosin.app.presentation.owner.OwnerViewModel
+import com.kosin.app.presentation.owner.formatComplaintTimestamp
 
 private val TenantPrimaryPurple = Color(0xFF5B3CEE)
 private val TenantBackground = Color(0xFFF8F9FD)
@@ -86,11 +93,18 @@ fun TenantComplaintScreen(
 ) {
     val context = LocalContext.current
     val currentProfile by viewModel.currentProfile.collectAsState()
+    val housingContext by viewModel.tenantHousingContext.collectAsState()
+    val tenantComplaints by viewModel.tenantComplaintsList.collectAsState()
+    val isSubmitting by viewModel.isComplaintSubmitting.collectAsState()
 
-    val kosName = currentProfile?.currentKosName?.ifBlank { "Kos Putra Mandiri" } ?: "Kos Putra Mandiri"
-    val roomName = currentProfile?.currentRoomName?.ifBlank { "Kamar 01" } ?: "Kamar 01"
-    val kosAddress = "Jl. Anggrek No. 12, Madiun"
-    val kosPhotoAsset = "kos_putra_madiun_jaya.png"
+    LaunchedEffect(Unit) {
+        viewModel.loadTenantComplaints()
+    }
+
+    val kosName = housingContext.kosName.ifBlank { currentProfile?.currentKosName.orEmpty() }.ifBlank { "Hunian Kos" }
+    val roomName = housingContext.roomName.ifBlank { currentProfile?.currentRoomName.orEmpty() }.ifBlank { "-" }
+    val kosAddress = housingContext.kosAddress.ifBlank { "Hunian terhubung" }
+    val kosImageUrl = housingContext.kosImageUrl
 
     var complaintTitle by remember { mutableStateOf("") }
     var complaintDescription by remember { mutableStateOf("") }
@@ -241,13 +255,24 @@ fun TenantComplaintScreen(
                             modifier = Modifier
                                 .size(74.dp)
                                 .clip(RoundedCornerShape(14.dp))
+                                .background(SoftLavenderBg),
+                            contentAlignment = Alignment.Center
                         ) {
-                            AsyncImage(
-                                model = "file:///android_asset/$kosPhotoAsset",
-                                contentDescription = kosName,
-                                modifier = Modifier.fillMaxSize(),
-                                contentScale = ContentScale.Crop
-                            )
+                            if (kosImageUrl.isNotBlank()) {
+                                AsyncImage(
+                                    model = kosImageUrl,
+                                    contentDescription = kosName,
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentScale = ContentScale.Crop
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Default.Apartment,
+                                    contentDescription = kosName,
+                                    tint = TenantPrimaryPurple,
+                                    modifier = Modifier.size(30.dp)
+                                )
+                            }
                         }
 
                         Spacer(modifier = Modifier.width(14.dp))
@@ -564,10 +589,24 @@ fun TenantComplaintScreen(
                         Toast.makeText(context, "Silakan isi jenis atau judul pengaduan Anda.", Toast.LENGTH_SHORT).show()
                     } else if (complaintDescription.isBlank()) {
                         Toast.makeText(context, "Silakan jelaskan detail kendala Anda.", Toast.LENGTH_SHORT).show()
-                    } else {
-                        showSuccessDialog = true
+                    } else if (!isSubmitting) {
+                        viewModel.submitTenantComplaint(
+                            title = complaintTitle,
+                            description = complaintDescription,
+                            photoUri = attachedImageUri,
+                            onSuccess = {
+                                complaintTitle = ""
+                                complaintDescription = ""
+                                attachedImageUri = null
+                                showSuccessDialog = true
+                            },
+                            onError = { errMsg ->
+                                Toast.makeText(context, errMsg, Toast.LENGTH_LONG).show()
+                            }
+                        )
                     }
                 },
+                enabled = !isSubmitting,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp)
@@ -575,12 +614,107 @@ fun TenantComplaintScreen(
                 shape = RoundedCornerShape(26.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = TenantPrimaryPurple)
             ) {
+                if (isSubmitting) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(22.dp),
+                        color = Color.White,
+                        strokeWidth = 2.5.dp
+                    )
+                } else {
+                    Text(
+                        text = "Kirim Pengaduan",
+                        fontFamily = PlusJakartaSansFamily,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    )
+                }
+            }
+        }
+
+        // 7. Riwayat & Status Pengaduan Saya (Sinkron Real-time dengan Pemilik)
+        if (tenantComplaints.isNotEmpty()) {
+            item {
+                Spacer(modifier = Modifier.height(26.dp))
+                SectionTitle(title = "Riwayat Pengaduan Saya")
+                Spacer(modifier = Modifier.height(10.dp))
+            }
+
+            items(tenantComplaints, key = { it.id }) { item ->
+                TenantComplaintHistoryCard(item = item)
+                Spacer(modifier = Modifier.height(10.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun TenantComplaintHistoryCard(item: OwnerComplaintItem) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        border = BorderStroke(1.dp, CardBorderColor)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = item.title,
+                        fontFamily = PlusJakartaSansFamily,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = TextDark,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    ComplaintStatusBadge(status = item.status)
+                }
+
+                Spacer(modifier = Modifier.height(4.dp))
+
                 Text(
-                    text = "Kirim Pengaduan",
+                    text = item.description,
                     fontFamily = PlusJakartaSansFamily,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White
+                    fontSize = 12.sp,
+                    color = TextMuted,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    lineHeight = 16.sp
+                )
+
+                Spacer(modifier = Modifier.height(6.dp))
+
+                Text(
+                    text = formatComplaintTimestamp(item.createdAt),
+                    fontFamily = PlusJakartaSansFamily,
+                    fontSize = 11.sp,
+                    color = Color(0xFF9CA3AF)
+                )
+            }
+
+            if (!item.imageUrl.isNullOrBlank()) {
+                AsyncImage(
+                    model = item.imageUrl,
+                    contentDescription = item.title,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size(58.dp)
+                        .clip(RoundedCornerShape(12.dp))
                 )
             }
         }

@@ -351,8 +351,18 @@ fun TenantDashboardScreen(
                         if (complaintNotes.isBlank()) {
                             Toast.makeText(context, "Silakan isi deskripsi pengaduan Anda.", Toast.LENGTH_SHORT).show()
                         } else {
-                            showComplaintDialog = false
-                            Toast.makeText(context, "Pengaduan '$selectedCategory' berhasil terkirim ke Pemilik Kos!", Toast.LENGTH_LONG).show()
+                            viewModel.submitTenantComplaint(
+                                title = selectedCategory,
+                                description = complaintNotes,
+                                photoUri = null,
+                                onSuccess = {
+                                    showComplaintDialog = false
+                                    Toast.makeText(context, "Pengaduan '$selectedCategory' berhasil terkirim ke Pemilik Kos!", Toast.LENGTH_LONG).show()
+                                },
+                                onError = { errMsg ->
+                                    Toast.makeText(context, errMsg, Toast.LENGTH_LONG).show()
+                                }
+                            )
                         }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = TenantPrimaryPurple),

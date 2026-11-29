@@ -41,6 +41,19 @@ data class LockoutInfo(
         get() = kotlin.math.max(1L, (remainingMillis + 59_999L) / 60_000L)
 }
 
+data class TenantHousingContext(
+    val propertyId: String = "",
+    val ownerId: String = "",
+    val roomId: String = "",
+    val roomCode: String = "",
+    val kosName: String = "",
+    val roomName: String = "",
+    val kosAddress: String = "",
+    val kosImageUrl: String = "",
+    val kosType: String = "",
+    val tenantPhone: String = ""
+)
+
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "kosin_user_session")
 
 @Singleton
@@ -60,6 +73,12 @@ class SessionManager @Inject constructor(
         private val KEY_ROOM_NAME = stringPreferencesKey("room_name")
         private val KEY_IS_TENANT_CONNECTED = booleanPreferencesKey("is_tenant_connected")
         private val KEY_TENANT_ROOM_CODE = stringPreferencesKey("tenant_room_code")
+        private val KEY_TENANT_PROPERTY_ID = stringPreferencesKey("tenant_property_id")
+        private val KEY_TENANT_OWNER_ID = stringPreferencesKey("tenant_owner_id")
+        private val KEY_TENANT_ROOM_ID = stringPreferencesKey("tenant_room_id")
+        private val KEY_TENANT_KOS_ADDRESS = stringPreferencesKey("tenant_kos_address")
+        private val KEY_TENANT_KOS_IMAGE_URL = stringPreferencesKey("tenant_kos_image_url")
+        private val KEY_TENANT_KOS_TYPE = stringPreferencesKey("tenant_kos_type")
 
         // Mode Navigasi Aktif Terakhir (Pencari Kos, Pengelola Kos, Penghuni Kos)
         private val KEY_LAST_APP_MODE = stringPreferencesKey("last_app_mode")
@@ -169,6 +188,32 @@ class SessionManager @Inject constructor(
         prefs[KEY_IS_TENANT_CONNECTED] ?: false
     }
 
+    val tenantHousingContext: Flow<TenantHousingContext> = safePreferencesFlow.map { prefs ->
+        prefs.toTenantHousingContext()
+    }
+
+    suspend fun getTenantHousingContext(): TenantHousingContext {
+        val prefs = try {
+            safePreferencesFlow.first()
+        } catch (e: Exception) {
+            emptyPreferences()
+        }
+        return prefs.toTenantHousingContext()
+    }
+
+    private fun Preferences.toTenantHousingContext(): TenantHousingContext = TenantHousingContext(
+        propertyId = this[KEY_TENANT_PROPERTY_ID] ?: "",
+        ownerId = this[KEY_TENANT_OWNER_ID] ?: "",
+        roomId = this[KEY_TENANT_ROOM_ID] ?: "",
+        roomCode = this[KEY_TENANT_ROOM_CODE] ?: "",
+        kosName = this[KEY_KOS_NAME] ?: "",
+        roomName = this[KEY_ROOM_NAME] ?: "",
+        kosAddress = this[KEY_TENANT_KOS_ADDRESS] ?: "",
+        kosImageUrl = this[KEY_TENANT_KOS_IMAGE_URL] ?: "",
+        kosType = this[KEY_TENANT_KOS_TYPE] ?: "",
+        tenantPhone = this[KEY_PHONE] ?: ""
+    )
+
     suspend fun getIsTenantConnected(): Boolean {
         val prefs = try {
             safePreferencesFlow.first()
@@ -183,7 +228,13 @@ class SessionManager @Inject constructor(
         kosName: String = "",
         roomName: String = "",
         roomCode: String = "",
-        phone: String = ""
+        phone: String = "",
+        propertyId: String = "",
+        ownerId: String = "",
+        roomId: String = "",
+        kosAddress: String = "",
+        kosImageUrl: String = "",
+        kosType: String = ""
     ) {
         try {
             context.dataStore.edit { prefs ->
@@ -193,8 +244,20 @@ class SessionManager @Inject constructor(
                     if (roomName.isNotBlank()) prefs[KEY_ROOM_NAME] = roomName
                     if (roomCode.isNotBlank()) prefs[KEY_TENANT_ROOM_CODE] = roomCode
                     if (phone.isNotBlank()) prefs[KEY_PHONE] = phone
+                    if (propertyId.isNotBlank()) prefs[KEY_TENANT_PROPERTY_ID] = propertyId
+                    if (ownerId.isNotBlank()) prefs[KEY_TENANT_OWNER_ID] = ownerId
+                    if (roomId.isNotBlank()) prefs[KEY_TENANT_ROOM_ID] = roomId
+                    if (kosAddress.isNotBlank()) prefs[KEY_TENANT_KOS_ADDRESS] = kosAddress
+                    if (kosImageUrl.isNotBlank()) prefs[KEY_TENANT_KOS_IMAGE_URL] = kosImageUrl
+                    if (kosType.isNotBlank()) prefs[KEY_TENANT_KOS_TYPE] = kosType
                 } else {
                     prefs.remove(KEY_TENANT_ROOM_CODE)
+                    prefs.remove(KEY_TENANT_PROPERTY_ID)
+                    prefs.remove(KEY_TENANT_OWNER_ID)
+                    prefs.remove(KEY_TENANT_ROOM_ID)
+                    prefs.remove(KEY_TENANT_KOS_ADDRESS)
+                    prefs.remove(KEY_TENANT_KOS_IMAGE_URL)
+                    prefs.remove(KEY_TENANT_KOS_TYPE)
                 }
             }
         } catch (e: Exception) {
@@ -341,6 +404,12 @@ class SessionManager @Inject constructor(
             prefs.remove(KEY_ROOM_NAME)
             prefs.remove(KEY_IS_TENANT_CONNECTED)
             prefs.remove(KEY_TENANT_ROOM_CODE)
+            prefs.remove(KEY_TENANT_PROPERTY_ID)
+            prefs.remove(KEY_TENANT_OWNER_ID)
+            prefs.remove(KEY_TENANT_ROOM_ID)
+            prefs.remove(KEY_TENANT_KOS_ADDRESS)
+            prefs.remove(KEY_TENANT_KOS_IMAGE_URL)
+            prefs.remove(KEY_TENANT_KOS_TYPE)
 
             // Kembalikan mode ke Pencari Kos / Dashboard Umum saat keluar akun
             prefs[KEY_LAST_APP_MODE] = AppMode.SEEKER.name

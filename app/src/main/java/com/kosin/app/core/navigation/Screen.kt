@@ -1,5 +1,6 @@
 package com.kosin.app.core.navigation
 
+import android.net.Uri
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.kosin.app.core.theme.KosinIcons
 
@@ -52,6 +53,10 @@ sealed class Screen(
     object OwnerInvoices : Screen("owner_invoices", "Kelola Tagihan", KosinIcons.PropertyApartment, KosinIcons.PropertyApartmentOutlined)
     object OwnerPaymentVerification : Screen("owner_payment_verification/{invoiceId}", "Verifikasi Pembayaran", KosinIcons.PropertyApartment, KosinIcons.PropertyApartmentOutlined) {
         fun createRoute(invoiceId: String) = "owner_payment_verification/$invoiceId"
+    }
+    object OwnerComplaints : Screen("owner_complaints", "Pengaduan", KosinIcons.SupportAgent, KosinIcons.SupportAgentOutlined)
+    object OwnerComplaintDetail : Screen("owner_complaint_detail/{complaintId}", "Detail Pengaduan", KosinIcons.SupportAgent, KosinIcons.SupportAgentOutlined) {
+        fun createRoute(complaintId: String) = "owner_complaint_detail/${Uri.encode(complaintId)}"
     }
 
     // Mode Penghuni (Kos yang Dihuni)
