@@ -44,7 +44,9 @@ sealed class Screen(
     object OwnerEditProperty : Screen("owner_edit_property/{propertyId}", "Edit Properti", KosinIcons.PropertyApartment, KosinIcons.PropertyApartmentOutlined) {
         fun createRoute(propertyId: String) = "owner_edit_property/$propertyId"
     }
-    object OwnerRooms : Screen("owner_rooms", "Kelola Kamar", KosinIcons.RoomDoor, KosinIcons.RoomDoorOutlined)
+    object OwnerRooms : Screen("owner_rooms?propertyId={propertyId}", "Kelola Kamar", KosinIcons.RoomDoor, KosinIcons.RoomDoorOutlined) {
+        fun createRoute(propertyId: String = "") = if (propertyId.isNotBlank()) "owner_rooms?propertyId=$propertyId" else "owner_rooms"
+    }
     object OwnerInviteCodes : Screen("owner_invite_codes", "Kode Undangan", KosinIcons.RoomDoor, KosinIcons.RoomDoorOutlined)
     object OwnerAddRoom : Screen("owner_add_room", "Tambah Kamar", KosinIcons.RoomDoor, KosinIcons.RoomDoorOutlined)
     object OwnerEditRoom : Screen("owner_edit_room/{roomId}", "Edit Kamar", KosinIcons.RoomDoor, KosinIcons.RoomDoorOutlined) {
@@ -65,6 +67,7 @@ sealed class Screen(
     object TenantProfile : Screen("tenant_profile", "Profil Penghuni", KosinIcons.NavProfile, KosinIcons.NavProfileOutlined)
     object TenantInvoiceHistory : Screen("tenant_invoice_history", "Riwayat Tagihan", KosinIcons.PropertyApartment, KosinIcons.PropertyApartmentOutlined)
     object TenantBills : Screen("tenant_bills", "Tagihan Saya", KosinIcons.PropertyApartment, KosinIcons.PropertyApartmentOutlined)
+    object TenantPaymentDetail : Screen("tenant_payment_detail", "Pembayaran Tagihan", KosinIcons.PropertyApartment, KosinIcons.PropertyApartmentOutlined)
     object TenantHousingInfo : Screen("tenant_housing_info", "Info Hunian", KosinIcons.PropertyApartment, KosinIcons.PropertyApartmentOutlined)
     object TenantComplaint : Screen("tenant_complaint", "Pengaduan", KosinIcons.Search, KosinIcons.SearchOutlined)
 

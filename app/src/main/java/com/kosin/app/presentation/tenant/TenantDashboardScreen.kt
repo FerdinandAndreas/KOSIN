@@ -155,6 +155,9 @@ fun TenantDashboardScreen(
 ) {
     val context = LocalContext.current
     val currentProfile by viewModel.currentProfile.collectAsState()
+    val tenantBillStatus by viewModel.tenantBillStatus.collectAsState()
+    val isPaidBill = tenantBillStatus.equals("Lunas", ignoreCase = true)
+    val isWaitingBill = tenantBillStatus.equals("Menunggu Verifikasi", ignoreCase = true) || tenantBillStatus.equals("Menunggu", ignoreCase = true)
 
     // Data tampilan dengan fallback
     val tenantName = currentProfile?.fullName?.ifBlank { "Kuswanto Hadi" } ?: "Kuswanto Hadi"
@@ -1117,12 +1120,26 @@ fun TenantDashboardScreen(
 
                         Spacer(modifier = Modifier.width(8.dp))
 
-                        // Badge "Belum Dibayar" Oranye
+                        // Dynamic Status Badge: Belum Dibayar / Menunggu / Lunas
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(50))
-                                .background(PendingBadgeBg)
-                                .border(1.dp, PendingBadgeBorder, RoundedCornerShape(50))
+                                .background(
+                                    when {
+                                        isPaidBill -> Color(0xFFDCFCE7)
+                                        isWaitingBill -> SoftLavenderBg
+                                        else -> PendingBadgeBg
+                                    }
+                                )
+                                .border(
+                                    1.dp,
+                                    when {
+                                        isPaidBill -> Color(0xFF86EFAC)
+                                        isWaitingBill -> CardBorderColor
+                                        else -> PendingBadgeBorder
+                                    },
+                                    RoundedCornerShape(50)
+                                )
                                 .padding(horizontal = 8.dp, vertical = 4.dp)
                         ) {
                             Row(
@@ -1130,17 +1147,33 @@ fun TenantDashboardScreen(
                                 horizontalArrangement = Arrangement.spacedBy(3.dp)
                             ) {
                                 Icon(
-                                    imageVector = Icons.Default.Error,
+                                    imageVector = when {
+                                        isPaidBill -> Icons.Default.CheckCircle
+                                        isWaitingBill -> Icons.Default.Schedule
+                                        else -> Icons.Default.Error
+                                    },
                                     contentDescription = null,
-                                    tint = PendingBadgeText,
+                                    tint = when {
+                                        isPaidBill -> Color(0xFF16A34A)
+                                        isWaitingBill -> TenantPrimaryPurple
+                                        else -> PendingBadgeText
+                                    },
                                     modifier = Modifier.size(12.dp)
                                 )
                                 Text(
-                                    text = "Belum Dibayar",
+                                    text = when {
+                                        isPaidBill -> "Lunas"
+                                        isWaitingBill -> "Menunggu Verifikasi"
+                                        else -> "Belum Dibayar"
+                                    },
                                     fontFamily = PlusJakartaSansFamily,
                                     fontSize = 10.5.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = PendingBadgeText,
+                                    color = when {
+                                        isPaidBill -> Color(0xFF16A34A)
+                                        isWaitingBill -> TenantPrimaryPurple
+                                        else -> PendingBadgeText
+                                    },
                                     maxLines = 1,
                                     softWrap = false
                                 )
@@ -1157,14 +1190,16 @@ fun TenantDashboardScreen(
                             .fillMaxWidth()
                             .height(48.dp),
                         shape = RoundedCornerShape(25.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = TenantPrimaryPurple)
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (isPaidBill) Color(0xFF16A34A) else TenantPrimaryPurple
+                        )
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.Center
                         ) {
                             Text(
-                                text = "Bayar Tagihan Sekarang",
+                                text = if (isPaidBill) "Tagihan Telah Lunas" else "Bayar Tagihan Sekarang",
                                 fontFamily = PlusJakartaSansFamily,
                                 fontSize = 14.5.sp,
                                 fontWeight = FontWeight.Bold,

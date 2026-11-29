@@ -120,6 +120,7 @@ fun OwnerDashboardScreen(
     onNavigateToProperties: () -> Unit = {},
     onNavigateToRooms: () -> Unit = {},
     onNavigateToAddRoom: () -> Unit = {},
+    onNavigateToAddProperty: () -> Unit = {},
     onNavigateToInvoices: () -> Unit = {},
     onNavigateToComplaints: () -> Unit = {},
     modifier: Modifier = Modifier
@@ -636,7 +637,7 @@ fun OwnerDashboardScreen(
                             )
                             Spacer(modifier = Modifier.height(14.dp))
                             Button(
-                                onClick = onNavigateToAddRoom,
+                                onClick = onNavigateToAddProperty,
                                 shape = RoundedCornerShape(19.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = PrimaryPurple)
                             ) {

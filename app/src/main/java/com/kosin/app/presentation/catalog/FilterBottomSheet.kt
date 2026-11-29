@@ -35,6 +35,8 @@ import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import com.kosin.app.core.util.FacilityUtils
+import com.kosin.app.data.remote.dto.KosUiModel
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.RangeSlider
@@ -103,6 +105,7 @@ fun FilterBottomSheet(
     currentDistrict: String,
     currentFacilities: Set<String>,
     totalMatchingKos: Int,
+    allProperties: List<KosUiModel> = emptyList(),
     onDismiss: () -> Unit,
     onApplyFilter: (min: Int, max: Int, type: String, district: String, facilities: Set<String>) -> Unit,
     onResetFilter: () -> Unit,
@@ -116,6 +119,22 @@ fun FilterBottomSheet(
     var localType by remember { mutableStateOf(currentType) }
     var localDistrict by remember { mutableStateOf(currentDistrict) }
     var localFacilities by remember { mutableStateOf(currentFacilities.toMutableSet()) }
+
+    val dynamicMatchingKos = remember(localMinPrice, localMaxPrice, localType, localDistrict, localFacilities, allProperties) {
+        if (allProperties.isEmpty()) {
+            totalMatchingKos
+        } else {
+            allProperties.count { kos ->
+                val matchesDistrict = localDistrict == "Semua" || kos.district.equals(localDistrict, ignoreCase = true)
+                val matchesType = localType == "Semua" || kos.propertyType.equals(localType, ignoreCase = true)
+                val minP = localMinPrice.toInt()
+                val maxP = localMaxPrice.toInt()
+                val matchesPrice = if (maxP >= 3500000) kos.priceIdr >= minP else kos.priceIdr in minP..maxP
+                val matchesFacilities = FacilityUtils.matchesAll(kos.facilities, localFacilities)
+                matchesDistrict && matchesType && matchesPrice && matchesFacilities
+            }
+        }
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -697,7 +716,7 @@ fun FilterBottomSheet(
                                 .padding(horizontal = 8.dp, vertical = 2.dp)
                         ) {
                             Text(
-                                text = "($totalMatchingKos Kos)",
+                                text = "($dynamicMatchingKos Kos)",
                                 fontFamily = PlusJakartaSansFamily,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,

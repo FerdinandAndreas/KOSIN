@@ -55,6 +55,7 @@ import com.kosin.app.presentation.tenant.TenantDashboardScreen
 import com.kosin.app.presentation.tenant.TenantHousingInfoScreen
 import com.kosin.app.presentation.tenant.TenantInvoiceHistoryScreen
 import com.kosin.app.presentation.tenant.TenantLoginScreen
+import com.kosin.app.presentation.tenant.TenantPaymentDetailScreen
 import com.kosin.app.presentation.tenant.TenantProfileScreen
 import androidx.hilt.navigation.compose.hiltViewModel
 import dagger.hilt.android.AndroidEntryPoint
@@ -359,6 +360,9 @@ fun MainApp() {
                     onNavigateToAddRoom = {
                         navController.navigate(Screen.OwnerAddRoom.route)
                     },
+                    onNavigateToAddProperty = {
+                        navController.navigate(Screen.OwnerAddProperty.route)
+                    },
                     onNavigateToInvoices = {
                         navController.navigate(Screen.OwnerInvoices.route)
                     },
@@ -421,7 +425,7 @@ fun MainApp() {
                         navController.navigate(Screen.Detail.createRoute(kosId))
                     },
                     onNavigateToRooms = { kosId ->
-                        navController.navigate(Screen.OwnerRooms.route)
+                        navController.navigate(Screen.OwnerRooms.createRoute(kosId))
                     },
                     onNavigateToEditProperty = { propertyId ->
                         navController.navigate(Screen.OwnerEditProperty.createRoute(propertyId))
@@ -460,9 +464,18 @@ fun MainApp() {
             }
 
             // 18. Kelola Kamar (Figma Image #15)
-            composable(Screen.OwnerRooms.route) {
+            composable(
+                route = Screen.OwnerRooms.route,
+                arguments = listOf(navArgument("propertyId") {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                })
+            ) { backStackEntry ->
+                val propertyId = backStackEntry.arguments?.getString("propertyId")
                 OwnerRoomsScreen(
                     viewModel = ownerViewModel,
+                    initialPropertyId = propertyId,
                     onNavigateBack = { navController.popBackStack() },
                     onNavigateToAddRoom = {
                         navController.navigate(Screen.OwnerAddRoom.route)
@@ -669,7 +682,21 @@ fun MainApp() {
                         navController.navigate(Screen.TenantInvoiceHistory.route) {
                             launchSingleTop = true
                         }
+                    },
+                    onNavigateToPaymentDetail = {
+                        navController.navigate(Screen.TenantPaymentDetail.route) {
+                            launchSingleTop = true
+                        }
                     }
+                )
+            }
+
+            // 25b. Frame Detail Pembayaran Tagihan Sisi Penghuni Kos (Mockup Full Frame)
+            composable(Screen.TenantPaymentDetail.route) {
+                TenantPaymentDetailScreen(
+                    viewModel = ownerViewModel,
+                    onNavigateBack = { navController.popBackStack() },
+                    onPaymentSuccess = { navController.popBackStack() }
                 )
             }
 

@@ -2,6 +2,7 @@ package com.kosin.app.presentation.catalog
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.kosin.app.core.util.FacilityUtils
 import com.kosin.app.data.remote.dto.KosUiModel
 import com.kosin.app.data.repository.PropertyRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -195,9 +196,7 @@ class CatalogViewModel @Inject constructor(
                 val matchesDistrict = district == "Semua" || kos.district.equals(district, ignoreCase = true)
                 val matchesType = type == "Semua" || kos.propertyType.equals(type, ignoreCase = true)
                 val matchesPrice = if (maxP >= 3500000) kos.priceIdr >= minP else kos.priceIdr in minP..maxP
-                val matchesFacilities = facs.isEmpty() || facs.any { targetFac ->
-                    kos.facilities.any { it.contains(targetFac, ignoreCase = true) }
-                }
+                val matchesFacilities = FacilityUtils.matchesAll(kos.facilities, facs)
                 val matchesAvailability = !onlyAvail || kos.availableRooms > 0
 
                 matchesQuery && matchesDistrict && matchesType && matchesPrice && matchesFacilities && matchesAvailability

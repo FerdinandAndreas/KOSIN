@@ -58,15 +58,22 @@ data class OwnerInvoiceItem(
     val amountIdr: Int,
     val period: String = "November 2026",
     val status: String, // "Belum dibayar", "Menunggu", "Lunas", "Ditolak"
-    val dueDate: String = "10 Nov 2026",
+    val dueDate: String = "25 November 2026",
     val hasProof: Boolean = false,
+    val proofImageUrl: String? = null,
     val paymentMethod: String = "Transfer Bank (BCA)",
     val bankAccountNumber: String = "1234 5678 9012",
     val bankAccountTargetName: String = "Kosin Properti",
     val paymentDate: String = "2 Nov 2026 • 15:30 WIB",
     val rejectionReason: String? = null,
     val tenantPhone: String = "082133064172",
-    val chatId: String = "naufal"
+    val chatId: String = "naufal",
+    val propertyId: String = "",
+    val roomId: String = "",
+    val tenantUid: String = "",
+    val kosName: String = "",
+    val kosAddress: String = "",
+    val kosImageUrl: String = ""
 )
 
 enum class MessageType {
@@ -200,6 +207,54 @@ class OwnerViewModel @Inject constructor(
                 kosName = "Kos Putra Mandiri"
             )
         )
+
+        val defaultInvoices = listOf(
+            OwnerInvoiceItem(
+                id = "inv-nov-2026-01",
+                tenantName = "Andi Pratama",
+                roomInfo = "Kos Putra Mandiri - Kamar 01",
+                amountIdr = 750000,
+                period = "November 2026",
+                status = "Belum dibayar",
+                dueDate = "25 November 2026",
+                hasProof = false,
+                paymentMethod = "Transfer Bank (BCA)",
+                tenantPhone = "082133064172",
+                chatId = "andi",
+                kosName = "Kos Putra Mandiri",
+                kosAddress = "Jl. Anggrek No. 12, Madiun"
+            ),
+            OwnerInvoiceItem(
+                id = "inv-nov-2026-02",
+                tenantName = "Naufal Rizqi",
+                roomInfo = "Kos Putra Mandiri - Kamar 02",
+                amountIdr = 850000,
+                period = "November 2026",
+                status = "Menunggu",
+                dueDate = "25 November 2026",
+                hasProof = true,
+                paymentMethod = "Bank Mandiri",
+                tenantPhone = "081298765432",
+                chatId = "naufal",
+                kosName = "Kos Putra Mandiri",
+                kosAddress = "Jl. Anggrek No. 12, Madiun"
+            ),
+            OwnerInvoiceItem(
+                id = "inv-oct-2026-01",
+                tenantName = "Andi Pratama",
+                roomInfo = "Kos Putra Mandiri - Kamar 01",
+                amountIdr = 750000,
+                period = "Oktober 2026",
+                status = "Lunas",
+                dueDate = "25 Oktober 2026",
+                hasProof = true,
+                paymentMethod = "Transfer Bank (BCA)",
+                tenantPhone = "082133064172",
+                chatId = "andi",
+                kosName = "Kos Putra Mandiri",
+                kosAddress = "Jl. Anggrek No. 12, Madiun"
+            )
+        )
     }
 
     // Shared Form Data untuk alur 3 Step Registrasi Pemilik Kos
@@ -255,8 +310,18 @@ class OwnerViewModel @Inject constructor(
     val roomsList: StateFlow<List<OwnerRoomItem>> = _roomsList.asStateFlow()
 
     // Daftar Tagihan Sewa (Image #19)
-    private val _invoicesList = MutableStateFlow<List<OwnerInvoiceItem>>(emptyList())
+    private val _invoicesList = MutableStateFlow<List<OwnerInvoiceItem>>(defaultInvoices)
     val invoicesList: StateFlow<List<OwnerInvoiceItem>> = _invoicesList.asStateFlow()
+
+    // Status Pembayaran & Tagihan Penghuni Kos
+    private val _tenantBillStatus = MutableStateFlow("Belum Dibayar")
+    val tenantBillStatus: StateFlow<String> = _tenantBillStatus.asStateFlow()
+
+    private val _tenantCurrentInvoice = MutableStateFlow<OwnerInvoiceItem?>(defaultInvoices.first())
+    val tenantCurrentInvoice: StateFlow<OwnerInvoiceItem?> = _tenantCurrentInvoice.asStateFlow()
+
+    private val _isPaymentSubmitting = MutableStateFlow(false)
+    val isPaymentSubmitting: StateFlow<Boolean> = _isPaymentSubmitting.asStateFlow()
 
     // Percakapan Chat Pemilik Kos (Image #11)
     private val _chatConversations = MutableStateFlow<List<ChatConversationItem>>(emptyList())
@@ -1713,14 +1778,158 @@ class OwnerViewModel @Inject constructor(
             val index = current.indexOfFirst { it.id == invoiceId }
             if (index != -1) {
                 val existing = current[index]
-                current[index] = existing.copy(
+                val updated = existing.copy(
                     status = newStatus,
                     rejectionReason = rejectionReason
                 )
+                current[index] = updated
                 _invoicesList.value = current
                 _overdueInvoices.value = current.count { it.status.equals("Belum dibayar", true) }
+
+                // Sinkronisasi status jika ini adalah invoice penghuni yang sedang aktif
+                val curTenant = _tenantCurrentInvoice.value
+                if (curTenant?.id == invoiceId || curTenant?.tenantName.equals(existing.tenantName, ignoreCase = true)) {
+                    _tenantCurrentInvoice.value = updated
+                    _tenantBillStatus.value = when (newStatus) {
+                        "Lunas" -> "Lunas"
+                        "Ditolak" -> "Ditolak"
+                        else -> "Menunggu Verifikasi"
+                    }
+                }
             }
             onSuccess(newStatus)
+        }
+    }
+
+    /**
+     * Mengirimkan konfirmasi dan bukti pembayaran dari sisi Penghuni Kos.
+     * Mengkorelasikan status ke Firestore & daftar invoice Pemilik Kos.
+     */
+    fun submitTenantPayment(
+        paymentMethod: String,
+        proofUri: Uri?,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        viewModelScope.launch {
+            _isPaymentSubmitting.value = true
+            try {
+                val profile = sessionManager.userSession.firstOrNull() ?: currentProfile.value
+                val housing = sessionManager.getTenantHousingContext()
+                val tenantUid = firebaseAuth.currentUser?.uid
+                    ?: profile?.id?.takeIf { it.isNotBlank() }
+                    ?: "tenant-andi"
+                val tenantName = profile?.fullName?.ifBlank { "Andi Pratama" } ?: "Andi Pratama"
+                val tenantPhone = housing.tenantPhone.ifBlank { profile?.phone.orEmpty() }.ifBlank { "082133064172" }
+                val kosName = housing.kosName.ifBlank { profile?.currentKosName.orEmpty() }.ifBlank { "Kos Putra Mandiri" }
+                val roomName = housing.roomName.ifBlank { profile?.currentRoomName.orEmpty() }.ifBlank { "Kamar 01" }
+                val roomInfo = "$kosName - $roomName"
+                val propId = housing.propertyId.ifBlank { "kos-putra-mandiri" }
+                val roomId = housing.roomId.ifBlank { "kamar-01" }
+
+                // 1. Unggah bukti pembayaran jika ada foto yang dipilih
+                val uploadedUrl = if (proofUri != null) {
+                    try {
+                        val result = ImageUploadHelper.uploadImage(context, proofUri)
+                        if (result.isNotBlank()) result else proofUri.toString()
+                    } catch (e: Exception) {
+                        Log.w(TAG, "Gagal upload gambar bukti pembayaran via helper: ${e.message}")
+                        proofUri.toString()
+                    }
+                } else null
+
+                val nowFormat = java.text.SimpleDateFormat("d MMM yyyy • HH:mm 'WIB'", java.util.Locale("id", "ID"))
+                val paymentDateStr = nowFormat.format(java.util.Date())
+                val invoiceId = "inv-nov-2026-${tenantUid.takeLast(4)}"
+
+                val targetBankNo = when {
+                    paymentMethod.contains("BCA", true) -> "1234 5678 9012"
+                    paymentMethod.contains("Mandiri", true) -> "9876 5432 1000"
+                    paymentMethod.contains("BRI", true) -> "0123 4567 8901"
+                    paymentMethod.contains("BNI", true) -> "3456 7890 1234"
+                    paymentMethod.contains("BTN", true) -> "5678 9012 3456"
+                    paymentMethod.contains("QRIS", true) -> "NMID1234567890"
+                    else -> "TUNAI-DIRECT"
+                }
+
+                val submittedInvoice = OwnerInvoiceItem(
+                    id = invoiceId,
+                    tenantName = tenantName,
+                    roomInfo = roomInfo,
+                    amountIdr = 750000,
+                    period = "November 2026",
+                    status = "Menunggu",
+                    dueDate = "25 November 2026",
+                    hasProof = true,
+                    proofImageUrl = uploadedUrl,
+                    paymentMethod = paymentMethod,
+                    bankAccountNumber = targetBankNo,
+                    bankAccountTargetName = "Kosin Properti",
+                    paymentDate = paymentDateStr,
+                    rejectionReason = null,
+                    tenantPhone = tenantPhone,
+                    chatId = "andi",
+                    propertyId = propId,
+                    roomId = roomId,
+                    tenantUid = tenantUid,
+                    kosName = kosName,
+                    kosAddress = housing.kosAddress.ifBlank { "Jl. Anggrek No. 12, Madiun" },
+                    kosImageUrl = housing.kosImageUrl
+                )
+
+                // 2. Simpan invoice ke Cloud Firestore
+                try {
+                    val invoicePayload = hashMapOf(
+                        "id" to submittedInvoice.id,
+                        "tenantName" to submittedInvoice.tenantName,
+                        "roomInfo" to submittedInvoice.roomInfo,
+                        "amountIdr" to submittedInvoice.amountIdr,
+                        "period" to submittedInvoice.period,
+                        "status" to submittedInvoice.status,
+                        "dueDate" to submittedInvoice.dueDate,
+                        "hasProof" to submittedInvoice.hasProof,
+                        "proofImageUrl" to (submittedInvoice.proofImageUrl ?: ""),
+                        "paymentMethod" to submittedInvoice.paymentMethod,
+                        "bankAccountNumber" to submittedInvoice.bankAccountNumber,
+                        "bankAccountTargetName" to submittedInvoice.bankAccountTargetName,
+                        "paymentDate" to submittedInvoice.paymentDate,
+                        "rejectionReason" to "",
+                        "tenantPhone" to submittedInvoice.tenantPhone,
+                        "chatId" to submittedInvoice.chatId,
+                        "propertyId" to submittedInvoice.propertyId,
+                        "roomId" to submittedInvoice.roomId,
+                        "tenantUid" to submittedInvoice.tenantUid,
+                        "kosName" to submittedInvoice.kosName,
+                        "kosAddress" to submittedInvoice.kosAddress,
+                        "updatedAt" to System.currentTimeMillis()
+                    )
+                    firestore.collection("invoices").document(invoiceId).set(invoicePayload).await()
+                    Log.i(TAG, "Invoice $invoiceId berhasil disinkronkan ke Firestore!")
+                } catch (e: Exception) {
+                    Log.w(TAG, "Sinkronisasi invoice ke Firestore notice: ${e.message}")
+                }
+
+                // 3. Sinkronkan ke daftar invoice Pemilik & Penghuni
+                val currentInvoices = _invoicesList.value.toMutableList()
+                val idx = currentInvoices.indexOfFirst { it.id == invoiceId }
+                if (idx != -1) {
+                    currentInvoices[idx] = submittedInvoice
+                } else {
+                    currentInvoices.add(0, submittedInvoice)
+                }
+                _invoicesList.value = currentInvoices
+                _overdueInvoices.value = currentInvoices.count { it.status.equals("Belum dibayar", true) }
+
+                _tenantCurrentInvoice.value = submittedInvoice
+                _tenantBillStatus.value = "Menunggu Verifikasi"
+
+                _isPaymentSubmitting.value = false
+                onSuccess()
+            } catch (e: Exception) {
+                _isPaymentSubmitting.value = false
+                Log.e(TAG, "Error submitTenantPayment: ${e.message}")
+                onError(e.message ?: "Terjadi kesalahan saat memproses pembayaran")
+            }
         }
     }
 

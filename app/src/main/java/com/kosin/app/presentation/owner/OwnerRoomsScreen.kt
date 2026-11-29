@@ -90,6 +90,7 @@ fun OwnerRoomsScreen(
     onNavigateToAddRoom: () -> Unit,
     onNavigateToEditRoom: (String) -> Unit,
     onNavigateToInviteCodes: () -> Unit = {},
+    initialPropertyId: String? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -99,8 +100,11 @@ fun OwnerRoomsScreen(
 
     val hasMultipleProperties = properties.size > 1
 
-    var selectedPropertyId by remember(properties) {
-        mutableStateOf(properties.firstOrNull()?.id ?: featuredProperty.id)
+    var selectedPropertyId by remember(properties, initialPropertyId) {
+        val targetId = initialPropertyId?.takeIf { id -> id.isNotBlank() && properties.any { it.id == id } }
+            ?: properties.firstOrNull()?.id
+            ?: featuredProperty.id
+        mutableStateOf(targetId)
     }
     var showPropertyDropdown by remember { mutableStateOf(false) }
     var showFilterDropdown by remember { mutableStateOf(false) }

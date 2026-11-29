@@ -168,6 +168,7 @@ fun CatalogScreen(
             currentDistrict = selectedDistrict,
             currentFacilities = selectedFacilities,
             totalMatchingKos = filteredKosList.size,
+            allProperties = allKosList,
             onDismiss = { showFilterSheet = false },
             onApplyFilter = { newMin, newMax, newType, newDistrict, newFacs ->
                 viewModel.onPriceRangeChange(newMin, newMax)

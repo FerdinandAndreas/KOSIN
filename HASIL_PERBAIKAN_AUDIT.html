@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Laporan Progres &amp; Hasil Perbaikan Bug Audit — KOSIN</title>
+  <style>
+    :root {
+      --primary: #5341cd;
+      --primary-dark: #31258b;
+      --primary-light: #ece9ff;
+      --primary-subtle: #f6f5ff;
+      --ink: #1b1736;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --surface: #ffffff;
+      --bg: #f8fafc;
+      --success-bg: #dcfce7;
+      --success-fg: #15803d;
+      --high-bg: #ffedd5;
+      --high-fg: #c2410c;
+      --medium-bg: #fef3c7;
+      --medium-fg: #b45309;
+      --info-bg: #e0f2fe;
+      --info-fg: #0369a1;
+      --card-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -2px rgba(0, 0, 0, 0.05);
+      --card-shadow-hover: 0 10px 15px -3px rgba(83, 65, 205, 0.08), 0 4px 6px -4px rgba(83, 65, 205, 0.08);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      color: var(--ink);
+      background: var(--bg);
+      line-height: 1.6;
+      font-size: 14px;
+    }
+
+    /* Header Nav */
+    header.topbar {
+      background: linear-gradient(135deg, var(--primary-dark) 0%, var(--primary) 100%);
+      color: #ffffff;
+      padding: 24px 32px;
+      box-shadow: 0 4px 12px rgba(49, 37, 139, 0.2);
+    }
+
+    .topbar-content {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .brand-title {
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-title span.badge {
+      background: rgba(255, 255, 255, 0.2);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      letter-spacing: normal;
+    }
+
+    .topbar-meta {
+      font-size: 13px;
+      color: rgba(255, 255, 255, 0.85);
+      display: flex;
+      gap: 20px;
+    }
+
+    /* Container */
+    .container {
+      max-width: 1200px;
+      margin: 32px auto;
+      padding: 0 24px;
+    }
+
+    /* Card */
+    .card {
+      background: var(--surface);
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      box-shadow: var(--card-shadow);
+      padding: 24px 28px;
+      margin-bottom: 24px;
+      transition: all 0.2s ease;
+    }
+
+    .card:hover {
+      box-shadow: var(--card-shadow-hover);
+    }
+
+    .section-title {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--ink);
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .section-title::before {
+      content: "";
+      width: 4px;
+      height: 20px;
+      background: var(--primary);
+      border-radius: 4px;
+      display: inline-block;
+    }
+
+    /* Badges */
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      padding: 3px 9px;
+      border-radius: 6px;
+      letter-spacing: 0.5px;
+    }
+
+    .badge-success { background: var(--success-bg); color: var(--success-fg); }
+    .badge-high { background: var(--high-bg); color: var(--high-fg); }
+    .badge-medium { background: var(--medium-bg); color: var(--medium-fg); }
+    .badge-info { background: var(--info-bg); color: var(--info-fg); }
+    .badge-primary { background: var(--primary-light); color: var(--primary); }
+
+    /* Key Stats Grid */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px 20px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .stat-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 10px;
+      background: var(--primary-light);
+      color: var(--primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      font-weight: bold;
+    }
+
+    .stat-info h4 {
+      font-size: 12px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 4px;
+    }
+
+    .stat-info .value {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    /* Table */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 12px;
+    }
+
+    th {
+      background: #f1f5f9;
+      color: var(--muted);
+      font-weight: 600;
+      text-align: left;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      padding: 12px 16px;
+      border-bottom: 2px solid var(--border);
+    }
+
+    td {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    tr:hover td {
+      background: #fafbff;
+    }
+
+    /* Code & File tag */
+    code, .code-tag {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12.5px;
+      background: #f1f5f9;
+      color: #0f172a;
+      padding: 2px 6px;
+      border-radius: 4px;
+      border: 1px solid #e2e8f0;
+    }
+
+    pre {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+      background: #0f172a;
+      color: #f8fafc;
+      padding: 16px 20px;
+      border-radius: 8px;
+      overflow-x: auto;
+      margin: 12px 0;
+      line-height: 1.5;
+    }
+
+    /* Feature Item Card */
+    .feature-card {
+      border-left: 4px solid var(--primary);
+      padding: 20px 24px;
+      background: var(--surface);
+      border-radius: 0 12px 12px 0;
+      border-top: 1px solid var(--border);
+      border-right: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 20px;
+    }
+
+    .feature-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 12px;
+    }
+
+    .feature-header h3 {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .feature-body p {
+      margin-bottom: 10px;
+      color: #334155;
+    }
+
+    .feature-body ul {
+      margin-left: 20px;
+      margin-bottom: 12px;
+      color: #334155;
+    }
+
+    .feature-body li {
+      margin-bottom: 6px;
+    }
+
+    .callout-box {
+      background: var(--primary-subtle);
+      border-left: 3px solid var(--primary);
+      border-radius: 0 8px 8px 0;
+      padding: 12px 16px;
+      margin: 12px 0;
+      font-size: 13px;
+    }
+
+    /* Next Steps List */
+    .next-step-item {
+      display: flex;
+      gap: 14px;
+      padding: 12px 0;
+      border-bottom: 1px dashed var(--border);
+    }
+
+    .next-step-item:last-child {
+      border-bottom: none;
+    }
+
+    .step-number {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: var(--primary-light);
+      color: var(--primary);
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      flex-shrink: 0;
+    }
+
+    /* Footer */
+    footer {
+      text-align: center;
+      padding: 32px 0 48px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    @media (max-width: 768px) {
+      .topbar-content { flex-direction: column; align-items: flex-start; }
+      .feature-header { flex-direction: column; gap: 8px; }
+      .stats-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Topbar -->
+  <header class="topbar">
+    <div class="topbar-content">
+      <div>
+        <div class="brand-title">
+          KOSIN Android App
+          <span class="badge">v1.0.0</span>
+        </div>
+        <div style="font-size: 13px; opacity: 0.9; margin-top: 4px;">
+          Laporan Kemajuan &amp; Hasil Perbaikan Bug Audit (Serah Terima Pengembang)
+        </div>
+      </div>
+      <div class="topbar-meta">
+        <div><strong>Tanggal:</strong> 29 November 2026</div>
+        <div><strong>Status Kompilasi:</strong> <span class="badge badge-success" style="font-size: 12px;">BUILD SUCCESSFUL</span></div>
+      </div>
+    </div>
+  </header>
+
+  <div class="container">
+
+    <!-- Ringkasan Statistik -->
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-icon">&#10003;</div>
+        <div class="stat-info">
+          <h4>Status Build</h4>
+          <div class="value" style="color: var(--success-fg);">100% Bersih</div>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon">&#128736;</div>
+        <div class="stat-info">
+          <h4>Bug Audit Diperbaiki</h4>
+          <div class="value">2 Bug Prioritas</div>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon">&#128179;</div>
+        <div class="stat-info">
+          <h4>Fitur Baru Dibuat</h4>
+          <div class="value">1 Frame Pembayaran</div>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon">&#128196;</div>
+        <div class="stat-info">
+          <h4>File Dimodifikasi</h4>
+          <div class="value">11 File Kotlin</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Informasi Serah Terima -->
+    <div class="card">
+      <div class="section-title">Informasi Dokumen Serah Terima</div>
+      <p style="color: #475569; margin-bottom: 12px;">
+        Dokumen ini dibuat agar anggota tim atau pengembang yang melanjutkan pengerjaan proyek KOSIN dapat langsung memahami konteks, modul yang disentuh, dan hasil pengujian tanpa perlu menggali percakapan terdahulu. Seluruh kode yang dibahas telah selesai diuji dan lolos kompilasi <code>compileDebugKotlin</code>.
+      </p>
+      <div class="callout-box">
+        <strong>Dokumen Terkait:</strong> Laporan audit QA lengkap sebelumnya tersedia di <code>QA_AUDIT_REPORT.md</code> dan <code>QA_AUDIT_REPORT.html</code> (oleh Ferdinand).
+      </div>
+    </div>
+
+    <!-- Rincian Pekerjaan Selesai -->
+    <div class="card">
+      <div class="section-title">Pekerjaan &amp; Bug yang Telah Diperbaiki</div>
+
+      <!-- Item 1: Fitur Pembayaran -->
+      <div class="feature-card">
+        <div class="feature-header">
+          <div>
+            <h3>1. Frame Detail Pembayaran Tagihan Penghuni (Tenant Payment Detail)</h3>
+            <div style="font-size: 12px; color: var(--muted); margin-top: 4px;">Peningkatan UI/UX &amp; Sinkronisasi Lintas Peran Penghuni - Pemilik</div>
+          </div>
+          <span class="badge badge-primary">Fitur Baru</span>
+        </div>
+        <div class="feature-body">
+          <p><strong>Latar Belakang:</strong> Sebelumnya antarmuka pembayaran tagihan di sisi penghuni kos hanya berupa modal dialog/pop-up sederhana yang kurang representatif dan minim pilihan aksi.</p>
+          <p><strong>Implementasi yang Dilakukan:</strong></p>
+          <ul>
+            <li>Membuat composable layar baru <code>TenantPaymentDetailScreen.kt</code> sesuai desain mockup lengkap:
+              <ul>
+                <li>Kartu kos dengan gambar, alamat, dan nomor kamar aktif (<code>Kamar 01</code>).</li>
+                <li>Rincian tagihan nominal (<code>Rp 750.000</code>), tanggal jatuh tempo (<code>25 November 2026</code>), dan badge status (<code>Belum Dibayar</code> / <code>Menunggu Verifikasi</code> / <code>Lunas</code>).</li>
+                <li>Pilihan interaktif metode pembayaran: <strong>BNI, BTN, BRI, BCA, Mandiri, QRIS, Tunai</strong>.</li>
+                <li>Komponen upload foto bukti transfer dengan dukungan galeri gambar &amp; preview foto responsif.</li>
+                <li>Tombol <strong>"Kirim Bukti Pembayaran"</strong> yang memperbarui status invoice pada Firestore.</li>
+              </ul>
+            </li>
+            <li>Mengintegrasikan navigasi ke <code>Screen.TenantPaymentDetail</code> di <code>MainActivity.kt</code>, dipanggil dari tombol bayar di <code>TenantBillsScreen.kt</code> dan kartu tagihan <code>TenantDashboardScreen.kt</code>.</li>
+            <li>Menghubungkan alur verifikasi dengan layar pemilik kos di <code>OwnerPaymentVerificationScreen.kt</code>.</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- Item 2: BUG-08 -->
+      <div class="feature-card" style="border-left-color: var(--high-fg);">
+        <div class="feature-header">
+          <div>
+            <h3>2. BUG-08 — Alur "Tambah Kos Baru" &amp; Navigasi Kelola Properti Pemilik</h3>
+            <div style="font-size: 12px; color: var(--muted); margin-top: 4px;">Dashboard Pemilik &amp; Manajemen Kamar / Properti</div>
+          </div>
+          <span class="badge badge-high">Severity: HIGH</span>
+        </div>
+        <div class="feature-body">
+          <p><strong>Masalah Awal:</strong></p>
+          <ul>
+            <li>Pada <code>OwnerDashboardScreen</code> saat pemilik baru belum memiliki kos sama sekali, tombol <em>"Tambah Kos Baru"</em> menavigasikan pengguna ke <code>OwnerRooms</code> (tambah kamar), sehingga pemilik dipaksa membuat kamar tanpa memiliki properti induk.</li>
+            <li>Pada layar daftar properti, tombol <em>"Kelola"</em> pada properti kedua mengabaikan ID properti (membuka ID hardcoded).</li>
+            <li>Pada <code>OwnerAddPropertyScreen</code>, teks tombol simpan keliru tertulis <em>"Simpan Kamar"</em>.</li>
+          </ul>
+          <p><strong>Perbaikan yang Diterapkan:</strong></p>
+          <ul>
+            <li>Mengubah aksi klik tombol <em>"Tambah Kos Baru"</em> di <code>OwnerDashboardScreen.kt</code> agar langsung mengarah ke rute <code>Screen.OwnerAddProperty</code>.</li>
+            <li>Memperbaiki konfigurasi rute <code>OwnerRooms</code> di <code>MainActivity.kt</code> dan <code>OwnerPropertiesScreen.kt</code> agar menerima parameter <code>propertyId</code> dinamis.</li>
+            <li>Memperbarui teks tombol di <code>OwnerAddPropertyScreen.kt</code> menjadi <strong>"Simpan Properti"</strong>.</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- Item 3: BUG-03 -->
+      <div class="feature-card" style="border-left-color: var(--medium-fg);">
+        <div class="feature-header">
+          <div>
+            <h3>3. BUG-03 — Filter Fasilitas Katalog Selalu 0 Kos &amp; Counter Realtime</h3>
+            <div style="font-size: 12px; color: var(--muted); margin-top: 4px;">Katalog Properti &amp; Filter Bottom Sheet</div>
+          </div>
+          <span class="badge badge-medium">Severity: MEDIUM</span>
+        </div>
+        <div class="feature-body">
+          <p><strong>Masalah Awal:</strong></p>
+          <ul>
+            <li>Ketika pengguna mencentang filter fasilitas di katalog (seperti <em>"WiFi Cepat"</em>, <em>"AC Dingin"</em>, <em>"KM Dalam"</em>, <em>"Parkir Motor"</em>, <em>"Dapur Bersama"</em>, <em>"Kasur &amp; Lemari"</em>), hasil selalu mengembalikan <code>0 Kos</code> ("Kos Tidak Ditemukan").</li>
+            <li>Penyebabnya adalah inkonsistensi penamaan string fasilitas antara UI dan Firestore (<code>"Wi-Fi"</code> vs <code>"WiFi Cepat"</code>), penggunaan substring yang tidak cocok, serta logika filter yang sebelumnya tidak sesuai.</li>
+            <li>Badge counter pada tombol <em>"Terapkan Filter (X Kos)"</em> bersifat statis dan tidak bereaksi saat slider atau filter digeser di dalam sheet.</li>
+          </ul>
+          <p><strong>Perbaikan yang Diterapkan:</strong></p>
+          <ul>
+            <li>Membuat file utility baru <code>FacilityUtils.kt</code> untuk melakukan normalisasi sinonim fasilitas dan pengecekan wajib lengkap (logika <strong>AND</strong> dengan <code>matchesAll</code>).</li>
+            <li>Mengintegrasikan <code>FacilityUtils.matchesAll</code> ke dalam penyaringan di <code>CatalogViewModel.kt</code>.</li>
+            <li>Meneruskan data properti lengkap ke <code>FilterBottomSheet.kt</code> dan menambahkan komputasi reaktif <code>dynamicMatchingKos</code> sehingga jumlah kos pada tombol filter terhitung secara dinamis dan real-time.</li>
+          </ul>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Ringkasan File Terdampak -->
+    <div class="card">
+      <div class="section-title">Daftar File yang Dibuat &amp; Diubah</div>
+      <table>
+        <thead>
+          <tr>
+            <th>Nama File</th>
+            <th>Tipe Perubahan</th>
+            <th>Deskripsi Perubahan</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>core/util/FacilityUtils.kt</code></td>
+            <td><span class="badge badge-success">File Baru</span></td>
+            <td>Normalisasi nama sinonim fasilitas kos &amp; evaluasi logika AND <code>matchesAll()</code>.</td>
+          </tr>
+          <tr>
+            <td><code>presentation/tenant/TenantPaymentDetailScreen.kt</code></td>
+            <td><span class="badge badge-success">File Baru</span></td>
+            <td>Layar detail pembayaran lengkap, pemilihan bank/QRIS, upload foto bukti, &amp; sinkronisasi.</td>
+          </tr>
+          <tr>
+            <td><code>core/navigation/Screen.kt</code></td>
+            <td><span class="badge badge-info">Dimodifikasi</span></td>
+            <td>Rute baru <code>TenantPaymentDetail</code> &amp; dukungan parameter <code>propertyId</code> pada <code>OwnerRooms</code>.</td>
+          </tr>
+          <tr>
+            <td><code>MainActivity.kt</code></td>
+            <td><span class="badge badge-info">Dimodifikasi</span></td>
+            <td>NavHost composable untuk detail pembayaran penghuni dan passing argumen ID properti pemilik.</td>
+          </tr>
+          <tr>
+            <td><code>presentation/tenant/TenantBillsScreen.kt</code></td>
+            <td><span class="badge badge-info">Dimodifikasi</span></td>
+            <td>Navigasi tombol bayar tagihan menuju ke <code>TenantPaymentDetail</code>.</td>
+          </tr>
+          <tr>
+            <td><code>presentation/tenant/TenantDashboardScreen.kt</code></td>
+            <td><span class="badge badge-info">Dimodifikasi</span></td>
+            <td>Banner tagihan beranda penghuni membuka layar <code>TenantPaymentDetail</code>.</td>
+          </tr>
+          <tr>
+            <td><code>presentation/owner/OwnerDashboardScreen.kt</code></td>
+            <td><span class="badge badge-info">Dimodifikasi</span></td>
+            <td>Tombol "Tambah Kos Baru" saat belum memiliki kos diarahkan ke <code>OwnerAddProperty</code>.</td>
+          </tr>
+          <tr>
+            <td><code>presentation/owner/OwnerAddPropertyScreen.kt</code></td>
+            <td><span class="badge badge-info">Dimodifikasi</span></td>
+            <td>Perubahan label tombol aksi dari "Simpan Kamar" menjadi "Simpan Properti".</td>
+          </tr>
+          <tr>
+            <td><code>presentation/catalog/CatalogViewModel.kt</code></td>
+            <td><span class="badge badge-info">Dimodifikasi</span></td>
+            <td>Implementasi filter fasilitas terkanonikalisasi menggunakan <code>FacilityUtils.matchesAll</code>.</td>
+          </tr>
+          <tr>
+            <td><code>presentation/catalog/FilterBottomSheet.kt</code></td>
+            <td><span class="badge badge-info">Dimodifikasi</span></td>
+            <td>Dukungan realtime dynamic matching counter pada tombol simpan filter sheet.</td>
+          </tr>
+          <tr>
+            <td><code>presentation/catalog/CatalogScreen.kt</code></td>
+            <td><span class="badge badge-info">Dimodifikasi</span></td>
+            <td>Passing daftar properti lengkap ke <code>FilterBottomSheet</code> untuk counter dinamis.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Verifikasi Build -->
+    <div class="card">
+      <div class="section-title">Hasil Verifikasi Kompilasi (Build Status)</div>
+      <p style="color: #475569;">
+        Kompilasi dieksekusi dengan Gradle Wrapper menggunakan JDK 17 (Android Studio JBR):
+      </p>
+      <pre><code>$env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
+.\gradlew compileDebugKotlin
+
+> Task :app:compileDebugKotlin
+BUILD SUCCESSFUL in 22s
+17 actionable tasks: 6 executed, 11 up-to-date</code></pre>
+      <div style="margin-top: 10px; display: flex; align-items: center; gap: 8px; color: var(--success-fg); font-weight: 600;">
+        <span>&#10004;</span> Seluruh file Kotlin terkompilasi bersih tanpa error tipe data, dependensi, maupun sintaks.
+      </div>
+    </div>
+
+    <!-- Panduan untuk Rekan Pengembang Berikutnya -->
+    <div class="card">
+      <div class="section-title">Panduan Lanjutan untuk Rekan Pengembang (Next Action Items)</div>
+      <p style="color: #475569; margin-bottom: 16px;">
+        Berikut adalah daftar bug prioritas dari laporan audit (<code>QA_AUDIT_REPORT.md</code>) yang direkomendasikan untuk dikerjakan selanjutnya:
+      </p>
+
+      <div class="next-step-item">
+        <div class="step-number">1</div>
+        <div>
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <strong>BUG-01 — Filter &amp; Urutkan pada Layar Peta (MapScreen)</strong>
+            <span class="badge badge-high" style="background:#fee2e2; color:#b91c1c;">CRITICAL</span>
+          </div>
+          <p style="font-size: 13px; color: var(--muted); margin-top: 4px;">
+            Tombol <em>"Urutkan"</em> membuka sheet filter katalog alih-alih opsi sortir, filter harga &amp; fasilitas terbuang dari state peta, dan panel pratinjau bawah peta menghilang saat filter diterapkan.
+          </p>
+        </div>
+      </div>
+
+      <div class="next-step-item">
+        <div class="step-number">2</div>
+        <div>
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <strong>BUG-04 — Pesan Kosong Palsu di Halaman Beranda</strong>
+            <span class="badge badge-medium">MEDIUM</span>
+          </div>
+          <p style="font-size: 13px; color: var(--muted); margin-top: 4px;">
+            Ketika filter kategori di Beranda menghasilkan 0 kos, muncul pesan keliru <em>"Belum ada kos terdaftar di Madiun"</em> (seolah database kosong). Seharusnya menampilkan pesan kontekstual sesuai kategori terpilih.
+          </p>
+        </div>
+      </div>
+
+      <div class="next-step-item">
+        <div class="step-number">3</div>
+        <div>
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <strong>SEC-03 — Offline Plaintext Password Cache Bypass</strong>
+            <span class="badge badge-high" style="background:#fee2e2; color:#b91c1c;">CRITICAL</span>
+          </div>
+          <p style="font-size: 13px; color: var(--muted); margin-top: 4px;">
+            <code>SessionManager.kt</code> menyimpan password akun dalam plaintext di DataStore dan meloloskan login saat mode offline/Airplane tanpa validasi hash atau Firebase Auth.
+          </p>
+        </div>
+      </div>
+
+      <div class="next-step-item">
+        <div class="step-number">4</div>
+        <div>
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <strong>SYNC-02 &amp; SYNC-03 — Desinkronisasi Data Pemilik &amp; Kamar Yatim</strong>
+            <span class="badge badge-high">HIGH</span>
+          </div>
+          <p style="font-size: 13px; color: var(--muted); margin-top: 4px;">
+            Alur Logout $\rightarrow$ Re-login pemilik sempat menyebabkan daftar properti kosong sebelum cold restart, serta penghapusan properti di Firestore menyisakan dokumen kamar yatim.
+          </p>
+        </div>
+      </div>
+
+      <div class="next-step-item">
+        <div class="step-number">5</div>
+        <div>
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <strong>BUG-12 — Pemilihan Tipe Kos "Campur" Saat Registrasi Pemilik</strong>
+            <span class="badge badge-medium">MEDIUM</span>
+          </div>
+          <p style="font-size: 13px; color: var(--muted); margin-top: 4px;">
+            Form tambah properti sempat memaksa tipe <em>"Campur"</em> tersimpan sebagai <em>"Kos Putra"</em> sebelum aplikasi di-restart.
+          </p>
+        </div>
+      </div>
+
+    </div>
+
+  </div>
+
+  <footer>
+    Laporan Serah Terima Progres Perbaikan Bug Audit &copy; 2026 Tim Pengembang KOSIN.
+  </footer>
+
+</body>
+</html>

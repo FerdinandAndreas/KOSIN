@@ -41,7 +41,9 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Security
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.material.icons.filled.Visibility
+import coil.compose.AsyncImage
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -1736,6 +1738,22 @@ private fun PaymentReceiptDetailDialog(
                 }
 
                 Spacer(modifier = Modifier.height(16.dp))
+
+                // Jika ada foto bukti asli yang diunggah oleh penghuni
+                if (!invoice.proofImageUrl.isNullOrBlank()) {
+                    AsyncImage(
+                        model = invoice.proofImageUrl,
+                        contentDescription = "Foto Bukti Pembayaran",
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(240.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .border(1.dp, Color(0xFFD6DFE8), RoundedCornerShape(14.dp))
+                            .background(Color(0xFFF3F6FA))
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                }
 
                 // Kartu Struk Transaksi Resmi BCA
                 Box(

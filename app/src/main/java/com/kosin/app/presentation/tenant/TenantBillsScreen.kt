@@ -86,10 +86,12 @@ fun TenantBillsScreen(
     viewModel: OwnerViewModel,
     onNavigateBack: () -> Unit,
     onNavigateToInvoiceHistory: () -> Unit,
+    onNavigateToPaymentDetail: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val currentProfile by viewModel.currentProfile.collectAsState()
+    val billStatusFromVm by viewModel.tenantBillStatus.collectAsState()
 
     val kosName = currentProfile?.currentKosName?.ifBlank { "Kos Putra Mandiri" } ?: "Kos Putra Mandiri"
     val roomName = currentProfile?.currentRoomName?.ifBlank { "Kamar 01" } ?: "Kamar 01"
@@ -99,7 +101,7 @@ fun TenantBillsScreen(
     val kosPhotoAsset = "kos_putra_madiun_jaya.png"
 
     var showPaymentDialog by remember { mutableStateOf(false) }
-    var currentBillStatus by remember { mutableStateOf("Belum Dibayar") } // "Belum Dibayar", "Menunggu Verifikasi", "Lunas"
+    var currentBillStatus by remember(billStatusFromVm) { mutableStateOf(billStatusFromVm) }
     var uploadedFileName by remember { mutableStateOf<String?>(null) }
 
     // Dialog Pembayaran Tagihan Interaktif
@@ -754,9 +756,9 @@ fun TenantBillsScreen(
 
                     Spacer(modifier = Modifier.height(14.dp))
 
-                    // Tombol Bayar Tagihan
+                    // Tombol Bayar Tagihan (Membuka Frame Detail Pembayaran Lengkap)
                     Button(
-                        onClick = { showPaymentDialog = true },
+                        onClick = onNavigateToPaymentDetail,
                         enabled = (currentBillStatus != "Lunas"),
                         modifier = Modifier
                             .fillMaxWidth()

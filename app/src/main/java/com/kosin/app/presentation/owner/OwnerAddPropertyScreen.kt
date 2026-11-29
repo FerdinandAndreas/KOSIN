@@ -767,7 +767,7 @@ fun OwnerAddPropertyScreen(
                 colors = ButtonDefaults.buttonColors(containerColor = PrimaryPurple)
             ) {
                 Text(
-                    text = "Simpan Kamar",
+                    text = "Simpan Properti",
                     fontFamily = PlusJakartaSansFamily,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.SemiBold,

@@ -124,6 +124,7 @@ fun TenantInvoiceHistoryScreen(
 ) {
     val context = LocalContext.current
     val currentProfile by viewModel.currentProfile.collectAsState()
+    val tenantBillStatus by viewModel.tenantBillStatus.collectAsState()
     val kosName = currentProfile?.currentKosName?.ifBlank { "Kos Putra Mandiri" } ?: "Kos Putra Mandiri"
     val roomName = currentProfile?.currentRoomName?.ifBlank { "Kamar 01" } ?: "Kamar 01"
     val kosAndRoomDefault = "$kosName – $roomName"
@@ -133,9 +134,21 @@ fun TenantInvoiceHistoryScreen(
     var selectedFilter by remember { mutableStateOf("Semua") }
     var selectedInvoiceDetail by remember { mutableStateOf<TenantInvoiceRecord?>(null) }
 
-    // Dataset riwayat tagihan
-    val initialRecords = remember(kosAndRoomDefault) {
+    // Dataset riwayat tagihan (November 2026 dinamis dari status ViewModel)
+    val initialRecords = remember(kosAndRoomDefault, tenantBillStatus) {
         listOf(
+            TenantInvoiceRecord(
+                id = "inv-11-2026",
+                title = "Tagihan November 2026",
+                dateText = "25 Nov 2026",
+                kosAndRoom = kosAndRoomDefault,
+                amountText = "Rp 750.000",
+                status = when {
+                    tenantBillStatus.equals("Lunas", true) -> TenantInvoiceStatus.SUCCESS
+                    tenantBillStatus.equals("Ditolak", true) -> TenantInvoiceStatus.FAILED
+                    else -> TenantInvoiceStatus.PENDING
+                }
+            ),
             TenantInvoiceRecord(
                 id = "inv-10-2026",
                 title = "Tagihan Oktober 2026",
