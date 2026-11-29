@@ -132,25 +132,24 @@ fun KosGridCard(
                     )
                 }
 
-                // Top-Left Badge (Hanya: "Dekat Kampus", "Harga Bersahabat", atau "Populer" - Tidak pernah "Business")
+                // Top-Left Badge (Menghormati primaryBadge termasuk "Baru Terdaftar", "Dekat Kampus", "Harga Bersahabat", "Populer")
                 val badgeText = when {
+                    !kos.primaryBadge.isNullOrBlank() && kos.primaryBadge in setOf("Baru Terdaftar", "Dekat Kampus", "Harga Bersahabat", "Populer") -> kos.primaryBadge
                     kos.name.contains("Putra Madiun", ignoreCase = true) -> "Dekat Kampus"
                     kos.name.contains("Asri Residence", ignoreCase = true) -> "Dekat Kampus"
                     kos.name.contains("Omah Arunika", ignoreCase = true) -> "Harga Bersahabat"
                     kos.name.contains("Graha Asri", ignoreCase = true) -> "Populer"
                     kos.name.contains("Melati Indah", ignoreCase = true) && (kos.rating >= 4.7f || kos.id.contains("populer") || kos.id.endsWith("-2")) -> "Populer"
                     kos.name.contains("Melati Indah", ignoreCase = true) -> "Harga Bersahabat"
-                    kos.primaryBadge == "Dekat Kampus" -> "Dekat Kampus"
-                    kos.primaryBadge == "Harga Bersahabat" -> "Harga Bersahabat"
-                    kos.primaryBadge == "Populer" -> "Populer"
                     kos.rating >= 4.7f -> "Populer"
                     kos.priceIdr <= 600000 -> "Harga Bersahabat"
-                    else -> "Dekat Kampus"
+                    else -> "Baru Terdaftar"
                 }
 
                 val (badgeBg, badgeIcon) = when (badgeText) {
                     "Dekat Kampus" -> Color(0xE6059669) to R.drawable.ic_badge_kampus
                     "Harga Bersahabat" -> Color(0xE6F59E0B) to R.drawable.ic_badge_harga
+                    "Baru Terdaftar" -> Color(0xE60284C7) to R.drawable.ic_badge_kampus
                     else -> Color(0xE67050F5) to R.drawable.ic_badge_populer
                 }
 

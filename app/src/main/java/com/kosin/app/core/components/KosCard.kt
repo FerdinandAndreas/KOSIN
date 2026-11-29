@@ -102,9 +102,9 @@ fun KosCard(
     Card(
         modifier = modifier
             .fillMaxWidth()
+            .shadow(elevation = 3.dp, shape = RoundedCornerShape(24.dp))
             .clip(RoundedCornerShape(24.dp))
-            .clickable { onClick() }
-            .shadow(elevation = 3.dp, shape = RoundedCornerShape(24.dp)),
+            .clickable { onClick() },
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White),
         border = CardDefaults.outlinedCardBorder().copy(
@@ -143,14 +143,14 @@ fun KosCard(
                     )
                 }
 
-                // Badge di Sudut Kiri Atas (Figma Image #10)
+                // Badge di Sudut Kiri Atas (Putra / Putri / Campur)
                 val badgeText = when {
-                    kos.propertyType.equals("putri", ignoreCase = true) -> "Putri"
-                    kos.propertyType.equals("putra", ignoreCase = true) -> "Putra"
-                    kos.propertyType.equals("campur", ignoreCase = true) -> "Campur"
+                    kos.propertyType.equals("putri", ignoreCase = true) -> "♀ Putri"
+                    kos.propertyType.equals("putra", ignoreCase = true) -> "♂ Putra"
+                    kos.propertyType.equals("campur", ignoreCase = true) -> "⚤ Campur"
                     !kos.secondaryBadge.isNullOrBlank() -> kos.secondaryBadge
                     !kos.primaryBadge.isNullOrBlank() -> kos.primaryBadge
-                    else -> "Putri"
+                    else -> "⚤ Campur"
                 }
                 Box(
                     modifier = Modifier

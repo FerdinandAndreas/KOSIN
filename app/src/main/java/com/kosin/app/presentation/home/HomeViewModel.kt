@@ -8,6 +8,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -45,8 +46,8 @@ class HomeViewModel @Inject constructor(
 
     private fun observeCreatedProperties() {
         viewModelScope.launch {
-            propertyRepository.createdProperties.collect {
-                loadProperties()
+            propertyRepository.createdProperties.drop(1).collect {
+                loadProperties(forceRefresh = true)
             }
         }
     }
@@ -71,21 +72,25 @@ class HomeViewModel @Inject constructor(
         }
     }
 
-    fun loadProperties() {
+    fun loadProperties(forceRefresh: Boolean = false) {
         viewModelScope.launch {
-            try {
-                val data = propertyRepository.getPublishedProperties()
-                _uiState.value = HomeUiState.Success(
-                    allProperties = data,
-                    filteredProperties = data
-                )
-                applyFilter()
-            } catch (e: Exception) {
-                _uiState.value = HomeUiState.Success(
-                    allProperties = emptyList(),
-                    filteredProperties = emptyList()
-                )
+            if (_uiState.value !is HomeUiState.Success) {
+                _uiState.value = HomeUiState.Loading
             }
+            propertyRepository.getPublishedPropertiesResult(forceRefresh = forceRefresh)
+                .onSuccess { data ->
+                    _uiState.value = HomeUiState.Success(
+                        allProperties = data,
+                        filteredProperties = data
+                    )
+                    applyFilter()
+                }
+                .onFailure { err ->
+                    _uiState.value = HomeUiState.Error(
+                        err.localizedMessage?.takeIf { it.isNotBlank() }
+                            ?: "Gagal memuat daftar kos. Periksa koneksi internet Anda."
+                    )
+                }
         }
     }
 
@@ -156,7 +161,13 @@ class HomeViewModel @Inject constructor(
                 matchesQuery && matchesCat && matchesFeature
             }
 
-            _uiState.value = state.copy(filteredProperties = filtered)
+            val sortedFiltered = if (feature == "Baru Ditambah") {
+                filtered.sortedByDescending { it.createdAt }
+            } else {
+                filtered
+            }
+
+            _uiState.value = state.copy(filteredProperties = sortedFiltered)
         }
     }
 }

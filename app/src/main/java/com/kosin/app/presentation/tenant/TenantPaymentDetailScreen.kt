@@ -74,6 +74,7 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.kosin.app.core.theme.PlusJakartaSansFamily
+import com.kosin.app.core.util.CurrencyUtils
 import com.kosin.app.presentation.owner.OwnerViewModel
 
 private val TenantPrimaryPurple = Color(0xFF5B3CEE)
@@ -97,17 +98,26 @@ fun TenantPaymentDetailScreen(
 ) {
     val context = LocalContext.current
     val currentProfile by viewModel.currentProfile.collectAsState()
+    val housingContext by viewModel.tenantHousingContext.collectAsState()
     val tenantBillStatus by viewModel.tenantBillStatus.collectAsState()
     val tenantCurrentInvoice by viewModel.tenantCurrentInvoice.collectAsState()
     val isSubmitting by viewModel.isPaymentSubmitting.collectAsState()
 
-    val kosName = currentProfile?.currentKosName?.ifBlank { "Kos Putra Mandiri" } ?: "Kos Putra Mandiri"
-    val roomName = currentProfile?.currentRoomName?.ifBlank { "Kamar 01" } ?: "Kamar 01"
-    val kosAddress = "Jl. Anggrek No. 12, Madiun"
-    val billAmount = "Rp. 750.000"
-    val dueDateText = "25 November"
-    val dueYearText = "2026"
-    val kosPhotoUrl = "file:///android_asset/kos_putra_madiun_jaya.png"
+    val kosName = housingContext.kosName.ifBlank { currentProfile?.currentKosName.orEmpty() }.ifBlank { "Hunian Kos" }
+    val roomName = housingContext.roomName.ifBlank { currentProfile?.currentRoomName.orEmpty() }.ifBlank { "-" }
+    val kosAddress = housingContext.kosAddress.ifBlank {
+        tenantCurrentInvoice?.kosAddress.orEmpty()
+    }.ifBlank { "Alamat hunian belum tersedia" }
+    val billAmount = tenantCurrentInvoice?.amountIdr?.takeIf { it > 0 }?.let {
+        CurrencyUtils.formatRupiah(it)
+    } ?: "Belum ditentukan"
+    val fullDueDate = tenantCurrentInvoice?.dueDate?.ifBlank { "-" } ?: "-"
+    val dueParts = fullDueDate.trim().split(" ")
+    val dueDateText = if (dueParts.size >= 3) dueParts.dropLast(1).joinToString(" ") else fullDueDate
+    val dueYearText = if (dueParts.size >= 3) dueParts.last() else ""
+    val kosPhotoUrl = housingContext.kosImageUrl.ifBlank {
+        tenantCurrentInvoice?.kosImageUrl.orEmpty()
+    }.ifBlank { "file:///android_asset/kos_putra_madiun_jaya.png" }
 
     // State Pilihan Metode Pembayaran
     val paymentMethods = listOf("BNI", "BTN", "BRI", "BCA", "Mandiri", "QRIS", "Tunai")

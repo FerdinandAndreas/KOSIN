@@ -1,18 +1,23 @@
 package com.kosin.app.data.repository
 
-import android.util.Log
 import com.google.firebase.FirebaseNetworkException
+import com.kosin.app.core.util.AppLogger as Log
 import com.google.firebase.FirebaseTooManyRequestsException
+import com.google.firebase.auth.EmailAuthProvider
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthException
 import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
 import com.google.firebase.auth.FirebaseAuthInvalidUserException
+import com.google.firebase.auth.FirebaseAuthRecentLoginRequiredException
 import com.google.firebase.auth.FirebaseAuthUserCollisionException
 import com.google.firebase.firestore.FirebaseFirestore
+import com.kosin.app.BuildConfig
 import com.kosin.app.core.security.AuthSecurityException
+import com.kosin.app.core.util.PasswordValidator
 import com.kosin.app.data.local.LockoutInfo
 import com.kosin.app.data.local.SessionManager
 import com.kosin.app.data.model.UserProfile
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.firstOrNull
@@ -29,6 +34,8 @@ class AuthRepository @Inject constructor(
 ) {
     companion object {
         private const val TAG = "AuthRepository"
+        private const val ACTION_REGISTER = "register"
+        private const val ACTION_RESET_PASSWORD = "reset_password"
     }
 
     val currentSession: Flow<UserProfile?> = sessionManager.userSession
@@ -47,63 +54,57 @@ class AuthRepository @Inject constructor(
     suspend fun signIn(email: String, password: String): Result<UserProfile> = withContext(Dispatchers.IO) {
         val trimmedEmail = email.trim()
 
+        // Bersihkan sisa kunci kredensial plaintext legacy bila masih ada dari versi terdahulu
+        sessionManager.scrubLegacyCredentials()
+
         // 1. Cek apakah perangkat saat ini sedang dibatasi (5 menit / 15 menit)
         val deviceLockout = sessionManager.getDeviceLockoutInfo()
         if (deviceLockout.isLocked) {
-            Log.w(TAG, "Login ditolak: Perangkat sedang dibatasi (${deviceLockout.remainingMinutes} menit tersisa)")
+            if (BuildConfig.DEBUG) {
+                Log.w(TAG, "Login ditolak: Perangkat sedang dibatasi (${deviceLockout.remainingMinutes} menit tersisa)")
+            }
             return@withContext Result.failure(
                 AuthSecurityException.DeviceSuspended(deviceLockout.remainingMinutes)
             )
         }
 
         try {
-            Log.d(TAG, "Attempting login with Firebase: $trimmedEmail")
+            if (BuildConfig.DEBUG) {
+                Log.d(TAG, "Attempting login with Firebase Auth")
+            }
             val authResult = firebaseAuth.signInWithEmailAndPassword(trimmedEmail, password).await()
             val user = authResult.user
                 ?: throw IllegalStateException("Pengguna tidak ditemukan setelah login")
 
-            val profile = fetchProfileFromFirestore(user.uid, trimmedEmail)
+            val profile = fetchProfileFromFirestore(user.uid, user.email ?: trimmedEmail)
             sessionManager.saveSession(profile)
-            sessionManager.saveLocalRegistration(trimmedEmail, password, profile)
 
             // Login berhasil: reset seluruh penghitung kegagalan pada perangkat
             sessionManager.resetDeviceLoginAttempts()
             Result.success(profile)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: FirebaseNetworkException) {
+            if (BuildConfig.DEBUG) {
+                Log.w(TAG, "Firebase sign in network error: ${e.message}")
+            }
+            Result.failure(AuthSecurityException.NetworkUnavailable)
+        } catch (e: FirebaseTooManyRequestsException) {
+            if (BuildConfig.DEBUG) {
+                Log.w(TAG, "Firebase sign in throttled: ${e.message}")
+            }
+            Result.failure(AuthSecurityException.ServerRateLimited)
         } catch (e: Exception) {
-            val errMsg = e.message.orEmpty()
-            Log.w(TAG, "Firebase sign in failed: $errMsg. Checking local registration & demo account.")
-
-            // 1. Cek apakah pengguna terdaftar di perangkat ini dengan kata sandi yang cocok
-            val localUser = sessionManager.findLocalRegisteredUser(trimmedEmail, password)
-            if (localUser != null) {
-                Log.i(TAG, "Login berhasil via akun terdaftar lokal untuk: $trimmedEmail")
-                sessionManager.saveSession(localUser)
-                sessionManager.resetDeviceLoginAttempts()
-                return@withContext Result.success(localUser)
+            if (BuildConfig.DEBUG) {
+                Log.w(TAG, "Firebase sign in failed: ${e.javaClass.simpleName}")
             }
 
-            // 2. Sediakan fallback akun pengujian jika dalam mode testing / offline
-            if (trimmedEmail.contains("demo", ignoreCase = true) || trimmedEmail.contains("kuswanto", ignoreCase = true) || trimmedEmail.contains("naufal", ignoreCase = true)) {
-                val isDemoOwner = trimmedEmail.contains("owner", ignoreCase = true)
-                val demoProfile = UserProfile(
-                    id = "demo-user-123",
-                    fullName = if (trimmedEmail.contains("kuswanto", ignoreCase = true)) "Kuswanto Hadi" else "Naufal Rizqi",
-                    email = trimmedEmail,
-                    phone = "0812-9876-5432",
-                    gender = "Laki-laki",
-                    isOwner = isDemoOwner,
-                    currentKosName = "Kos Putra Mandiri",
-                    currentRoomName = "Kamar 02"
-                )
-                sessionManager.saveSession(demoProfile)
-                sessionManager.resetDeviceLoginAttempts()
-                return@withContext Result.success(demoProfile)
-            }
-
-            // 3. Catat kegagalan login pada perangkat ini (Aturan Pembatasan Berbasis Perangkat):
+            // Catat kegagalan login pada perangkat ini (Aturan Pembatasan Berbasis Perangkat)
             val updatedLockout = sessionManager.recordDeviceFailedLogin()
             if (updatedLockout.isLocked) {
-                Log.e(TAG, "DEVICE RATE LIMIT APPLIED: Percobaan login dibatasi selama ${updatedLockout.remainingMinutes} menit.")
+                if (BuildConfig.DEBUG) {
+                    Log.e(TAG, "DEVICE RATE LIMIT APPLIED: ${updatedLockout.remainingMinutes} menit.")
+                }
                 Result.failure(
                     AuthSecurityException.DeviceSuspended(updatedLockout.remainingMinutes)
                 )
@@ -120,7 +121,7 @@ class AuthRepository @Inject constructor(
 
     /**
      * Mengirimkan tautan pemulihan / reset kata sandi ke email pengguna via Firebase Authentication.
-     * Catatan: Firebase mengirim tautan (link) reset kata sandi, bukan kode OTP angka.
+     * Menggunakan respons netral seragam di klien & server untuk mencegah enumerasi akun.
      */
     suspend fun resetPassword(email: String): Result<Unit> = withContext(Dispatchers.IO) {
         val trimmed = email.trim()
@@ -128,35 +129,100 @@ class AuthRepository @Inject constructor(
             return@withContext Result.failure(Exception("Format alamat email tidak valid."))
         }
 
+        val actionLockout = sessionManager.checkActionRateLimit(ACTION_RESET_PASSWORD)
+        if (actionLockout.isLocked) {
+            return@withContext Result.failure(
+                Exception("Terlalu banyak permintaan reset kata sandi. Silakan coba lagi dalam ${actionLockout.remainingMinutes} menit.")
+            )
+        }
+
         try {
-            Log.d(TAG, "Requesting password reset email via Firebase for: $trimmed")
+            if (BuildConfig.DEBUG) {
+                Log.d(TAG, "Requesting password reset email via Firebase")
+            }
             firebaseAuth.setLanguageCode("id")
             firebaseAuth.sendPasswordResetEmail(trimmed).await()
+            sessionManager.recordActionAttempt(ACTION_RESET_PASSWORD, maxAttempts = 5, windowMillis = 5 * 60_000L)
             Result.success(Unit)
-        } catch (e: FirebaseAuthInvalidUserException) {
-            Log.w(TAG, "Password reset failed - user not found: ${e.message}")
-            Result.failure(
-                Exception("Email '$trimmed' belum terdaftar di Firebase Authentication. Silakan daftar akun terlebih dahulu.")
-            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: FirebaseAuthInvalidUserException) {
+            // Tetap kembalikan respons netral bila proteksi enumerasi di Console tidak aktif.
+            sessionManager.recordActionAttempt(ACTION_RESET_PASSWORD, maxAttempts = 5, windowMillis = 5 * 60_000L)
+            Result.success(Unit)
         } catch (e: FirebaseAuthInvalidCredentialsException) {
-            Log.w(TAG, "Password reset failed - invalid email: ${e.message}")
+            if (BuildConfig.DEBUG) {
+                Log.w(TAG, "Password reset failed - invalid email: ${e.message}")
+            }
             Result.failure(Exception("Format alamat email tidak valid."))
         } catch (e: FirebaseNetworkException) {
-            Log.w(TAG, "Password reset failed - network error: ${e.message}")
+            if (BuildConfig.DEBUG) {
+                Log.w(TAG, "Password reset failed - network error: ${e.message}")
+            }
             Result.failure(Exception("Tidak ada koneksi internet. Periksa jaringan Anda lalu coba lagi."))
         } catch (e: FirebaseTooManyRequestsException) {
-            Log.w(TAG, "Password reset failed - rate limited: ${e.message}")
+            if (BuildConfig.DEBUG) {
+                Log.w(TAG, "Password reset failed - rate limited: ${e.message}")
+            }
             Result.failure(Exception("Terlalu banyak permintaan reset kata sandi. Silakan coba beberapa menit lagi."))
         } catch (e: FirebaseAuthException) {
-            Log.w(TAG, "Password reset FirebaseAuthException [${e.errorCode}]: ${e.message}")
+            if (BuildConfig.DEBUG) {
+                Log.w(TAG, "Password reset FirebaseAuthException [${e.errorCode}]")
+            }
             Result.failure(
-                Exception("Gagal mengirim email pemulihan (${e.errorCode}): ${e.localizedMessage ?: "Periksa konfigurasi Firebase Authentication."}")
+                Exception("Gagal mengirim tautan pemulihan (${e.errorCode}). Silakan coba lagi nanti.")
             )
         } catch (e: Exception) {
-            Log.w(TAG, "Password reset failed: ${e.message}", e)
+            if (BuildConfig.DEBUG) {
+                Log.w(TAG, "Password reset failed: ${e.message}")
+            }
             Result.failure(
                 Exception("Gagal mengirim tautan pemulihan: ${e.localizedMessage ?: "Silakan coba lagi."}")
             )
+        }
+    }
+
+    suspend fun changePassword(oldPassword: String, newPassword: String): Result<Unit> = withContext(Dispatchers.IO) {
+        val user = firebaseAuth.currentUser
+            ?: return@withContext Result.failure(Exception("Silakan masuk ke akun terlebih dahulu."))
+        val email = user.email?.takeIf { it.isNotBlank() }
+            ?: return@withContext Result.failure(Exception("Email akun tidak ditemukan."))
+        if (oldPassword.isBlank()) {
+            return@withContext Result.failure(Exception("Kata sandi lama wajib diisi."))
+        }
+        val validation = PasswordValidator.validate(newPassword)
+        if (!validation.isValid) {
+            return@withContext Result.failure(
+                Exception(validation.errorMessage ?: "Kata sandi baru belum memenuhi ketentuan.")
+            )
+        }
+        if (oldPassword == newPassword) {
+            return@withContext Result.failure(
+                Exception("Kata sandi baru harus berbeda dari kata sandi lama.")
+            )
+        }
+
+        try {
+            val credential = EmailAuthProvider.getCredential(email, oldPassword)
+            user.reauthenticate(credential).await()
+            user.updatePassword(newPassword).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: FirebaseAuthInvalidCredentialsException) {
+            Result.failure(Exception("Kata sandi lama yang Anda masukkan salah."))
+        } catch (_: FirebaseAuthRecentLoginRequiredException) {
+            Result.failure(Exception("Sesi login Anda sudah kedaluwarsa. Silakan masuk ulang lalu coba kembali."))
+        } catch (_: FirebaseNetworkException) {
+            Result.failure(Exception("Tidak ada koneksi internet. Periksa jaringan Anda lalu coba lagi."))
+        } catch (_: FirebaseTooManyRequestsException) {
+            Result.failure(Exception("Terlalu banyak percobaan. Silakan tunggu beberapa saat lagi."))
+        } catch (e: FirebaseAuthException) {
+            Result.failure(Exception("Gagal memperbarui kata sandi (${e.errorCode})."))
+        } catch (e: Exception) {
+            Result.failure(Exception(e.localizedMessage ?: "Gagal memperbarui kata sandi."))
         }
     }
 
@@ -172,36 +238,70 @@ class AuthRepository @Inject constructor(
         val trimmedFullName = fullName.trim()
         val trimmedPhone = phone.trim()
 
-        var remoteUserId: String? = null
+        sessionManager.scrubLegacyCredentials()
+
+        val registerLockout = sessionManager.checkActionRateLimit(ACTION_REGISTER)
+        if (registerLockout.isLocked) {
+            return@withContext Result.failure(
+                Exception("Terlalu banyak percobaan pendaftaran. Silakan tunggu ${registerLockout.remainingMinutes} menit.")
+            )
+        }
+
         try {
-            Log.d(TAG, "Attempting registration with Firebase: $trimmedEmail")
+            if (BuildConfig.DEBUG) {
+                Log.d(TAG, "Attempting registration with Firebase Auth")
+            }
             val authResult = firebaseAuth.createUserWithEmailAndPassword(trimmedEmail, password).await()
             val user = authResult.user
-            remoteUserId = user?.uid
+                ?: throw IllegalStateException("Gagal membuat akun pengguna di server.")
 
-            if (user != null) {
-                try {
-                    val userMap = hashMapOf(
-                        "id" to user.uid,
-                        "fullName" to trimmedFullName,
-                        "email" to trimmedEmail,
-                        "phone" to trimmedPhone,
-                        "gender" to gender,
-                        "isOwner" to isOwnerRole,
-                        "isAdmin" to false,
-                        "currentKosName" to null,
-                        "currentRoomName" to null,
-                        "createdAt" to System.currentTimeMillis()
-                    )
-                    firestore.collection("users").document(user.uid).set(userMap).await()
-                    Log.i(TAG, "Profil Firestore berhasil dibuat untuk ${user.uid}")
-                } catch (pe: Exception) {
+            // Peran pemilik (isOwner) hanya diaktifkan lewat alur verifikasi/registrasi properti pemilik, bukan eskalasi saat daftar dasar.
+            val userMap = hashMapOf(
+                "id" to user.uid,
+                "fullName" to trimmedFullName,
+                "email" to trimmedEmail,
+                "phone" to trimmedPhone,
+                "gender" to gender,
+                "isOwner" to false,
+                "isAdmin" to false,
+                "currentKosName" to null,
+                "currentRoomName" to null,
+                "createdAt" to System.currentTimeMillis()
+            )
+            try {
+                firestore.collection("users").document(user.uid).set(userMap).await()
+            } catch (pe: CancellationException) {
+                throw pe
+            } catch (pe: Exception) {
+                if (BuildConfig.DEBUG) {
                     Log.w(TAG, "Firestore set user document notice: ${pe.message}")
                 }
             }
+
+            val profile = UserProfile(
+                id = user.uid,
+                fullName = trimmedFullName,
+                email = trimmedEmail,
+                phone = trimmedPhone,
+                gender = gender,
+                isOwner = false,
+                isAdmin = false,
+                currentKosName = null,
+                currentRoomName = null
+            )
+
+            sessionManager.saveSession(profile)
+            sessionManager.resetActionRateLimit(ACTION_REGISTER)
+            Result.success(profile)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             val errMsg = e.message.orEmpty()
-            Log.e(TAG, "Firebase sign up error: $errMsg", e)
+            if (BuildConfig.DEBUG) {
+                Log.e(TAG, "Firebase sign up error: ${e.javaClass.simpleName}")
+            }
+
+            sessionManager.recordActionAttempt(ACTION_REGISTER, maxAttempts = 5, windowMillis = 5 * 60_000L)
 
             if (e is FirebaseAuthUserCollisionException ||
                 errMsg.contains("already exists", ignoreCase = true) ||
@@ -209,6 +309,12 @@ class AuthRepository @Inject constructor(
             ) {
                 return@withContext Result.failure(
                     Exception("Alamat email ini sudah terdaftar. Silakan langsung masuk ke akun Anda.")
+                )
+            }
+
+            if (e is FirebaseNetworkException) {
+                return@withContext Result.failure(
+                    Exception("Tidak ada koneksi internet. Pendaftaran memerlukan koneksi aktif.")
                 )
             }
 
@@ -222,28 +328,13 @@ class AuthRepository @Inject constructor(
                 Exception("Pendaftaran ke Firebase gagal: ${e.localizedMessage ?: "Periksa koneksi internet Anda."}")
             )
         }
-
-        val userId = remoteUserId ?: "usr-${System.currentTimeMillis()}"
-        val profile = UserProfile(
-            id = userId,
-            fullName = trimmedFullName,
-            email = trimmedEmail,
-            phone = trimmedPhone,
-            gender = gender,
-            isOwner = isOwnerRole,
-            currentKosName = null,
-            currentRoomName = null
-        )
-
-        // Simpan riwayat registrasi akun secara lokal
-        sessionManager.saveLocalRegistration(trimmedEmail, password, profile)
-        sessionManager.saveSession(profile)
-        Result.success(profile)
     }
 
     suspend fun signOut(): Result<Unit> = withContext(Dispatchers.IO) {
         try {
             firebaseAuth.signOut()
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.e(TAG, "Firebase sign out error: ${e.message}")
         } finally {
@@ -260,6 +351,8 @@ class AuthRepository @Inject constructor(
         if (!uid.isNullOrBlank()) {
             try {
                 firestore.collection("users").document(uid).update("avatarUrl", avatarUrl).await()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.w(TAG, "Update avatar in Firestore notice: ${e.message}")
             }
@@ -270,7 +363,7 @@ class AuthRepository @Inject constructor(
         return try {
             val doc = firestore.collection("users").document(userId).get().await()
             if (doc.exists()) {
-                val isOwner = doc.getBoolean("isOwner") ?: sessionManager.getIsOwner()
+                val isOwner = doc.getBoolean("isOwner") ?: false
                 UserProfile(
                     id = userId,
                     fullName = doc.getString("fullName") ?: "Pengguna KOSIN",
@@ -291,13 +384,18 @@ class AuthRepository @Inject constructor(
                     email = email,
                     phone = "-",
                     gender = "Laki-laki",
-                    isOwner = sessionManager.getIsOwner(),
+                    isOwner = false,
+                    isAdmin = false,
                     currentKosName = null,
                     currentRoomName = null
                 )
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            Log.e(TAG, "Error fetching Firestore profile: ${e.message}")
+            if (BuildConfig.DEBUG) {
+                Log.e(TAG, "Error fetching Firestore profile: ${e.message}")
+            }
             val defaultName = email.substringBefore('@').replaceFirstChar { it.uppercase() }
             UserProfile(
                 id = userId,
@@ -305,7 +403,8 @@ class AuthRepository @Inject constructor(
                 email = email,
                 phone = "-",
                 gender = "Laki-laki",
-                isOwner = sessionManager.getIsOwner(),
+                isOwner = false,
+                isAdmin = false,
                 currentKosName = null,
                 currentRoomName = null
             )

@@ -1,5 +1,6 @@
 package com.kosin.app.presentation.owner
 
+import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -109,6 +110,7 @@ fun OwnerInviteCodeScreen(
         mutableStateOf(properties.firstOrNull()?.id ?: featuredProperty.id)
     }
     var showPropertyFilterDropdown by remember { mutableStateOf(false) }
+    var isGeneratingBulk by remember { mutableStateOf(false) }
 
     val currentSelectedProperty = properties.find { it.id == selectedPropertyId }
         ?: properties.firstOrNull()
@@ -164,7 +166,7 @@ fun OwnerInviteCodeScreen(
     ) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = 96.dp)
+            contentPadding = PaddingValues(bottom = 112.dp)
         ) {
             // 1. Top Bar: Tombol Kembali + Judul Layar + Notifikasi Bell
             item {
@@ -474,7 +476,7 @@ fun OwnerInviteCodeScreen(
                     }
                 }
             } else {
-                items(filteredRooms) { room ->
+                items(filteredRooms, key = { it.id }) { room ->
                     val propertyName = properties.find { it.id == room.propertyId }?.name
                         ?: currentSelectedProperty.name
 
@@ -499,7 +501,11 @@ fun OwnerInviteCodeScreen(
                                     "Halo! Ini adalah kode undangan resmi untuk sewa kamar Anda di $propertyName (${room.name}):\n\n🔑 *$code*\n\nBuka aplikasi KOSIN dan masukkan kode ini pada menu 'Kos yang Saya Huni' untuk mengonfirmasi kamar Anda."
                                 )
                             }
-                            context.startActivity(Intent.createChooser(shareIntent, "Bagikan Kode Undangan Kamar"))
+                            try {
+                                context.startActivity(Intent.createChooser(shareIntent, "Bagikan Kode Undangan Kamar"))
+                            } catch (_: ActivityNotFoundException) {
+                                Toast.makeText(context, "Tidak ada aplikasi untuk membagikan kode.", Toast.LENGTH_SHORT).show()
+                            }
                         }
                     )
                     Spacer(modifier = Modifier.height(12.dp))
@@ -550,15 +556,25 @@ fun OwnerInviteCodeScreen(
                         )
                     }
                 }
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(20.dp))
             }
         }
 
         // 7. Tombol Melayang Bawah: "+ Buat Kode Undangan" (Image #4)
         Button(
+            enabled = !isGeneratingBulk,
             onClick = {
-                viewModel.generateAllInviteCodesForProperty(currentSelectedProperty.id)
-                Toast.makeText(context, "Seluruh kode kamar ${currentSelectedProperty.name} berhasil dibuat!", Toast.LENGTH_SHORT).show()
+                isGeneratingBulk = true
+                val targetScopeName = if (selectedPropertyId == "ALL") "semua properti" else currentSelectedProperty.name
+                viewModel.generateAllInviteCodesForProperty(selectedPropertyId) { createdCount, errMsg ->
+                    isGeneratingBulk = false
+                    val toastText = when {
+                        errMsg != null -> errMsg
+                        createdCount > 0 -> "$createdCount kode kamar baru ($targetScopeName) berhasil dibuat!"
+                        else -> "Semua kamar pada $targetScopeName sudah memiliki kode undangan."
+                    }
+                    Toast.makeText(context, toastText, Toast.LENGTH_SHORT).show()
+                }
             },
             modifier = Modifier
                 .fillMaxWidth()
@@ -580,7 +596,7 @@ fun OwnerInviteCodeScreen(
                     modifier = Modifier.size(20.dp)
                 )
                 Text(
-                    text = "Buat Kode Undangan",
+                    text = if (isGeneratingBulk) "Membuat Kode..." else "Buat Kode Undangan",
                     fontFamily = PlusJakartaSansFamily,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,

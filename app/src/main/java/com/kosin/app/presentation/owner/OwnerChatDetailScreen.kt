@@ -1,5 +1,6 @@
 package com.kosin.app.presentation.owner
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -105,15 +106,16 @@ fun OwnerChatDetailScreen(
     val context = LocalContext.current
     val chatMap by viewModel.chatMessagesMap.collectAsState()
     val conversations by viewModel.chatConversations.collectAsState()
+    val featuredProperty by viewModel.featuredProperty.collectAsState()
 
     val currentChat = remember(chatId, conversations) {
         viewModel.getChatConversation(chatId) ?: ChatConversationItem(
             id = chatId,
-            name = "Iqbal",
-            roomTag = "Kamar 03",
+            name = "Penghuni Kos",
+            roomTag = "-",
             lastMessage = "",
-            time = "14:27",
-            phoneNumber = "085732110099"
+            time = "-",
+            phoneNumber = ""
         )
     }
 
@@ -179,9 +181,9 @@ fun OwnerChatDetailScreen(
 
     val quickResponses = remember {
         listOf(
-            "Minta Share Lokasi",
-            "Jadwalkan Survei Besok",
-            "Bisa Nego Harga?",
+            "Silakan survei besok ya",
+            "Kamar masih tersedia",
+            "Pembayaran sudah kami cek",
             "Tata Tertib Kos 📋"
         )
     }
@@ -244,9 +246,11 @@ fun OwnerChatDetailScreen(
                         label = "Lokasi Kos",
                         onClick = {
                             showAttachmentSheet = false
+                            val propTitle = featuredProperty.name.ifBlank { "Kos KOSIN" }
+                            val propAddr = featuredProperty.address.ifBlank { "Alamat belum diatur" }
                             viewModel.sendChatMessage(
                                 chatId = chatId,
-                                text = "Lokasi Kos Putra Mandiri: Jl. Anggrek No. 12, Kota Madiun",
+                                text = "Lokasi $propTitle: $propAddr",
                                 type = MessageType.LOCATION
                             )
                         }
@@ -352,7 +356,7 @@ fun OwnerChatDetailScreen(
                         color = Color(0xFFC8C4D7)
                     )
                     Text(
-                        text = "Kos Putra Mandiri - ${currentChat.roomTag}",
+                        text = "${featuredProperty.name.ifBlank { "Properti KOSIN" }} - ${currentChat.roomTag}",
                         fontFamily = PlusJakartaSansFamily,
                         fontSize = 11.sp,
                         color = Color(0xFF474554)
@@ -368,8 +372,16 @@ fun OwnerChatDetailScreen(
                         .clip(CircleShape)
                         .background(SoftPurpleBg)
                         .clickable {
-                            val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:${currentChat.phoneNumber}"))
-                            context.startActivity(intent)
+                            if (currentChat.phoneNumber.isBlank()) {
+                                Toast.makeText(context, "Nomor telepon penghuni belum tersedia.", Toast.LENGTH_SHORT).show()
+                            } else {
+                                try {
+                                    val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:${currentChat.phoneNumber}"))
+                                    context.startActivity(intent)
+                                } catch (_: ActivityNotFoundException) {
+                                    Toast.makeText(context, "Aplikasi telepon tidak tersedia di perangkat ini.", Toast.LENGTH_SHORT).show()
+                                }
+                            }
                         },
                     contentAlignment = Alignment.Center
                 ) {
@@ -435,7 +447,7 @@ fun OwnerChatDetailScreen(
             }
 
             // Pesan-pesan interaktif (Teks, Foto, Dokumen, Voice Note, Lokasi)
-            items(messages) { msg ->
+            items(messages, key = { it.id }) { msg ->
                 val isPlaying = playingAudioIds[msg.id] == true
                 if (msg.isOutgoing) {
                     OutgoingChatBubble(
@@ -466,7 +478,7 @@ fun OwnerChatDetailScreen(
             contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            items(quickResponses) { responseText ->
+            items(quickResponses, key = { it }) { responseText ->
                 val isSelected = responseText.contains("Jadwalkan")
                 Box(
                     modifier = Modifier

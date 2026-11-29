@@ -2,13 +2,14 @@ package com.kosin.app.presentation.catalog
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.kosin.app.core.util.FacilityUtils
+import com.kosin.app.core.util.KosFilterUtils
 import com.kosin.app.data.remote.dto.KosUiModel
 import com.kosin.app.data.repository.PropertyRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -38,10 +39,10 @@ class CatalogViewModel @Inject constructor(
     private val _selectedType = MutableStateFlow("Semua")
     val selectedType: StateFlow<String> = _selectedType.asStateFlow()
 
-    private val _minPrice = MutableStateFlow(350000)
+    private val _minPrice = MutableStateFlow(KosFilterUtils.DEFAULT_MIN_PRICE)
     val minPrice: StateFlow<Int> = _minPrice.asStateFlow()
 
-    private val _maxPrice = MutableStateFlow(2000000)
+    private val _maxPrice = MutableStateFlow(KosFilterUtils.DEFAULT_MAX_PRICE)
     val maxPrice: StateFlow<Int> = _maxPrice.asStateFlow()
 
     private val _selectedFacilities = MutableStateFlow<Set<String>>(emptySet())
@@ -61,8 +62,8 @@ class CatalogViewModel @Inject constructor(
 
     private fun observeCreatedProperties() {
         viewModelScope.launch {
-            propertyRepository.createdProperties.collect {
-                loadCatalog()
+            propertyRepository.createdProperties.drop(1).collect {
+                loadCatalog(forceRefresh = true)
             }
         }
     }
@@ -87,21 +88,25 @@ class CatalogViewModel @Inject constructor(
         }
     }
 
-    fun loadCatalog() {
+    fun loadCatalog(forceRefresh: Boolean = false) {
         viewModelScope.launch {
-            try {
-                val data = propertyRepository.getPublishedProperties()
-                _uiState.value = CatalogUiState.Success(
-                    allProperties = data,
-                    filteredProperties = data
-                )
-                applyFilter()
-            } catch (e: Exception) {
-                _uiState.value = CatalogUiState.Success(
-                    allProperties = emptyList(),
-                    filteredProperties = emptyList()
-                )
+            if (_uiState.value !is CatalogUiState.Success) {
+                _uiState.value = CatalogUiState.Loading
             }
+            propertyRepository.getPublishedPropertiesResult(forceRefresh = forceRefresh)
+                .onSuccess { data ->
+                    _uiState.value = CatalogUiState.Success(
+                        allProperties = data,
+                        filteredProperties = data
+                    )
+                    applyFilter()
+                }
+                .onFailure { err ->
+                    _uiState.value = CatalogUiState.Error(
+                        err.localizedMessage?.takeIf { it.isNotBlank() }
+                            ?: "Gagal memuat katalog kos. Periksa koneksi internet Anda."
+                    )
+                }
         }
     }
 
@@ -168,8 +173,8 @@ class CatalogViewModel @Inject constructor(
         _searchQuery.value = ""
         _selectedDistrict.value = "Semua"
         _selectedType.value = "Semua"
-        _minPrice.value = 350000
-        _maxPrice.value = 2000000
+        _minPrice.value = KosFilterUtils.DEFAULT_MIN_PRICE
+        _maxPrice.value = KosFilterUtils.DEFAULT_MAX_PRICE
         _selectedFacilities.value = emptySet()
         _onlyAvailable.value = false
         applyFilter()
@@ -178,39 +183,18 @@ class CatalogViewModel @Inject constructor(
     fun applyFilter() {
         val state = _uiState.value
         if (state is CatalogUiState.Success) {
-            val q = _searchQuery.value.trim().lowercase()
-            val district = _selectedDistrict.value
-            val type = _selectedType.value
-            val minP = _minPrice.value
-            val maxP = _maxPrice.value
-            val facs = _selectedFacilities.value
-            val onlyAvail = _onlyAvailable.value
-
-            var list = state.allProperties.filter { kos ->
-                val matchesQuery = q.isEmpty() ||
-                        kos.name.lowercase().contains(q) ||
-                        kos.district.lowercase().contains(q) ||
-                        kos.address.lowercase().contains(q) ||
-                        kos.facilities.any { it.lowercase().contains(q) }
-
-                val matchesDistrict = district == "Semua" || kos.district.equals(district, ignoreCase = true)
-                val matchesType = type == "Semua" || kos.propertyType.equals(type, ignoreCase = true)
-                val matchesPrice = if (maxP >= 3500000) kos.priceIdr >= minP else kos.priceIdr in minP..maxP
-                val matchesFacilities = FacilityUtils.matchesAll(kos.facilities, facs)
-                val matchesAvailability = !onlyAvail || kos.availableRooms > 0
-
-                matchesQuery && matchesDistrict && matchesType && matchesPrice && matchesFacilities && matchesAvailability
-            }
-
-            // Urutkan
-            list = when (_sortBy.value) {
-                "Termurah" -> list.sortedBy { it.priceIdr }
-                "Termahal" -> list.sortedByDescending { it.priceIdr }
-                "Rating Tertinggi" -> list.sortedByDescending { it.rating }
-                else -> list
-            }
-
-            _uiState.value = state.copy(filteredProperties = list)
+            val filtered = KosFilterUtils.filterProperties(
+                properties = state.allProperties,
+                searchQuery = _searchQuery.value,
+                district = _selectedDistrict.value,
+                propertyType = _selectedType.value,
+                minPrice = _minPrice.value,
+                maxPrice = _maxPrice.value,
+                facilities = _selectedFacilities.value,
+                onlyAvailable = _onlyAvailable.value
+            )
+            val sorted = KosFilterUtils.sortProperties(filtered, _sortBy.value)
+            _uiState.value = state.copy(filteredProperties = sorted)
         }
     }
 }

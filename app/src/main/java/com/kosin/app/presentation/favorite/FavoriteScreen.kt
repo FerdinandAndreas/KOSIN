@@ -1,9 +1,12 @@
 package com.kosin.app.presentation.favorite
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,6 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -50,6 +54,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.kosin.app.core.components.EmptyStateView
 import com.kosin.app.core.components.KosCard
 import com.kosin.app.core.theme.PlusJakartaSansFamily
+import com.kosin.app.core.util.CurrencyUtils
 
 // Warna spesifik Figma Kos Favorit (Image #10)
 private val FigmaPrimaryPurple = Color(0xFF5341CD)
@@ -168,14 +173,18 @@ fun FavoriteScreen(
 
             is FavoriteUiState.Success -> {
                 // 2. Baris Filter Pills (Semua, Tersedia, Penuh) & Tombol Share (Image #10)
+                val canShareFavorites = state.filteredFavorites.isNotEmpty()
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 20.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -201,30 +210,38 @@ fun FavoriteScreen(
                         )
                     }
 
-                    // Tombol Bagikan (Share) Kotak Membulat (Image #10)
+                    // Tombol Bagikan (Share) Kotak Membulat - nonaktif bila 0 item (UI-06)
                     Box(
                         modifier = Modifier
                             .size(38.dp)
-                            .shadow(elevation = 1.dp, shape = RoundedCornerShape(12.dp), spotColor = Color(0x1404164D))
+                            .shadow(
+                                elevation = if (canShareFavorites) 1.dp else 0.dp,
+                                shape = RoundedCornerShape(12.dp),
+                                spotColor = Color(0x1404164D)
+                            )
                             .clip(RoundedCornerShape(12.dp))
-                            .background(FigmaPillInactiveBg)
-                            .clickable {
+                            .background(if (canShareFavorites) FigmaPillInactiveBg else Color(0xFFF3F4F6))
+                            .clickable(enabled = canShareFavorites) {
                                 val shareText = state.filteredFavorites.joinToString("\n\n") {
-                                    "${it.name} - ${it.address} (${it.priceIdr}/bln)"
+                                    "${it.name} - ${it.address} (${CurrencyUtils.formatRupiah(it.priceIdr)}/bln)"
                                 }
                                 val intent = Intent(Intent.ACTION_SEND).apply {
                                     type = "text/plain"
                                     putExtra(Intent.EXTRA_SUBJECT, "Daftar Kos Favorit KOSIN Madiun")
                                     putExtra(Intent.EXTRA_TEXT, "Daftar Kos Favorit Saya di KOSIN Madiun:\n\n$shareText")
                                 }
-                                context.startActivity(Intent.createChooser(intent, "Bagikan Kos Favorit"))
+                                try {
+                                    context.startActivity(Intent.createChooser(intent, "Bagikan Kos Favorit"))
+                                } catch (_: ActivityNotFoundException) {
+                                    Toast.makeText(context, "Tidak ada aplikasi untuk membagikan daftar.", Toast.LENGTH_SHORT).show()
+                                }
                             },
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.Share,
                             contentDescription = "Bagikan",
-                            tint = FigmaTextTitleDark,
+                            tint = if (canShareFavorites) FigmaTextTitleDark else FigmaTextMuted.copy(alpha = 0.45f),
                             modifier = Modifier.size(18.dp)
                         )
                     }

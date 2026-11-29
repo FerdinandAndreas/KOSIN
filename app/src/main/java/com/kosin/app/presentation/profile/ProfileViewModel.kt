@@ -3,7 +3,9 @@ package com.kosin.app.presentation.profile
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.kosin.app.data.model.UserProfile
+import com.kosin.app.data.remote.dto.KosInquiryItem
 import com.kosin.app.data.repository.AuthRepository
+import com.kosin.app.data.repository.PropertyRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -17,13 +19,23 @@ sealed interface ProfileUiState {
     data class LoggedIn(val profile: UserProfile) : ProfileUiState
 }
 
+sealed interface InquiryHistoryUiState {
+    object Loading : InquiryHistoryUiState
+    data class Success(val items: List<KosInquiryItem>) : InquiryHistoryUiState
+    data class Error(val message: String) : InquiryHistoryUiState
+}
+
 @HiltViewModel
 class ProfileViewModel @Inject constructor(
-    private val authRepository: AuthRepository
+    private val authRepository: AuthRepository,
+    private val propertyRepository: PropertyRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<ProfileUiState>(ProfileUiState.Loading)
     val uiState: StateFlow<ProfileUiState> = _uiState.asStateFlow()
+
+    private val _inquiryHistoryState = MutableStateFlow<InquiryHistoryUiState>(InquiryHistoryUiState.Loading)
+    val inquiryHistoryState: StateFlow<InquiryHistoryUiState> = _inquiryHistoryState.asStateFlow()
 
     init {
         observeSession()
@@ -49,21 +61,40 @@ class ProfileViewModel @Inject constructor(
         }
     }
 
-    fun loginDemoUser(
-        fullName: String = "Kuswanto Hadi",
-        email: String = "kuswanto.hw@gmail.com",
-        phone: String = "0812-9876-5432"
-    ) {
-        viewModelScope.launch {
-            _uiState.value = ProfileUiState.Loading
-            authRepository.signIn(email, "demo123456")
-        }
-    }
-
     fun updateUserAvatar(avatarUrl: String, onComplete: () -> Unit = {}) {
         viewModelScope.launch {
             authRepository.updateUserAvatar(avatarUrl)
             onComplete()
+        }
+    }
+
+    fun loadInquiries() {
+        viewModelScope.launch {
+            _inquiryHistoryState.value = InquiryHistoryUiState.Loading
+            propertyRepository.getUserInquiries().fold(
+                onSuccess = { list ->
+                    _inquiryHistoryState.value = InquiryHistoryUiState.Success(list)
+                },
+                onFailure = { err ->
+                    _inquiryHistoryState.value = InquiryHistoryUiState.Error(
+                        err.message ?: "Gagal memuat riwayat pengajuan kos."
+                    )
+                }
+            )
+        }
+    }
+
+    fun changePassword(
+        oldPassword: String,
+        newPassword: String,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        viewModelScope.launch {
+            authRepository.changePassword(oldPassword, newPassword).fold(
+                onSuccess = { onSuccess() },
+                onFailure = { err -> onError(err.message ?: "Gagal memperbarui kata sandi.") }
+            )
         }
     }
 }

@@ -42,7 +42,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
-import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.currentBackStackEntryAsState
 import com.kosin.app.R
 import com.kosin.app.core.theme.PlusJakartaSansFamily
@@ -60,7 +59,8 @@ fun BottomNavBar(navController: NavController) {
 
     val navItems = Screen.bottomNavItems
     val selectedIndex = remember(currentRoute) {
-        val idx = navItems.indexOfFirst { it.route == currentRoute }
+        val baseCurrent = currentRoute?.substringBefore("?")
+        val idx = navItems.indexOfFirst { it.route.substringBefore("?") == baseCurrent }
         if (idx >= 0) idx else 0
     }
 
@@ -176,22 +176,32 @@ fun BottomNavBar(navController: NavController) {
                                 interactionSource = interactionSource,
                                 indication = null
                             ) {
-                                if (currentRoute != screen.route) {
+                                val currentBase = currentRoute?.substringBefore("?")
+                                val targetBase = screen.route.substringBefore("?")
+                                if (currentBase != targetBase) {
                                     if (screen.route == Screen.Home.route) {
                                         val popped = navController.popBackStack(Screen.Home.route, inclusive = false)
                                         if (!popped) {
                                             navController.navigate(Screen.Home.route) {
-                                                popUpTo(navController.graph.findStartDestination().id) {
-                                                    saveState = true
-                                                }
+                                                popUpTo(0) { inclusive = true }
                                                 launchSingleTop = true
-                                                restoreState = true
                                             }
                                         }
                                     } else {
-                                        navController.navigate(screen.route) {
-                                            popUpTo(navController.graph.findStartDestination().id) {
-                                                saveState = true
+                                        val targetRoute = if (screen is Screen.Catalog) {
+                                            Screen.Catalog.createRoute(null)
+                                        } else {
+                                            screen.route
+                                        }
+                                        val hasHomeInBackStack = runCatching {
+                                            navController.getBackStackEntry(Screen.Home.route)
+                                            true
+                                        }.getOrDefault(false)
+                                        navController.navigate(targetRoute) {
+                                            if (hasHomeInBackStack) {
+                                                popUpTo(Screen.Home.route) {
+                                                    saveState = true
+                                                }
                                             }
                                             launchSingleTop = true
                                             restoreState = true

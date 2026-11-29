@@ -29,6 +29,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -40,7 +43,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.Spring
@@ -95,15 +101,6 @@ private val promoBanners = listOf(
     PromoBannerItem(6, listOf("CaordPromosi6.webp", "CardPromosi6.webp", "CardPromosi6.jpg", "CardPromosi6.png"), "Informasi Kos Lebih Transparan")
 )
 
-private fun resolveBannerAsset(context: android.content.Context, candidates: List<String>): String {
-    return try {
-        val assetList = context.assets.list("")?.toSet() ?: emptySet()
-        candidates.firstOrNull { it in assetList } ?: candidates.first()
-    } catch (e: Exception) {
-        candidates.first()
-    }
-}
-
 private data class QuickCategoryItem(
     val filterKey: String,
     val line1: String,
@@ -137,6 +134,11 @@ fun HomeScreen(
     // State untuk kontrol "Lihat Semua": tetap di homepage dan menampilkan ke-6 kos
     var showAllKos by remember { mutableStateOf(false) }
 
+    val allKosList = when (val state = uiState) {
+        is HomeUiState.Success -> state.allProperties
+        else -> emptyList()
+    }
+
     val fullKosList = when (val state = uiState) {
         is HomeUiState.Success -> state.filteredProperties
         else -> emptyList()
@@ -155,6 +157,22 @@ fun HomeScreen(
     )
 
     // Auto-scroll banner setiap 4 detik dengan transisi halus
+    val resolvedBannerAssets by produceState<Map<Int, String>>(
+        initialValue = promoBanners.associate { it.id to it.candidateFiles.first() },
+        key1 = context
+    ) {
+        value = withContext(Dispatchers.IO) {
+            val assetList = try {
+                context.assets.list("")?.toSet() ?: emptySet()
+            } catch (_: Exception) {
+                emptySet()
+            }
+            promoBanners.associate { b ->
+                b.id to (b.candidateFiles.firstOrNull { it in assetList } ?: b.candidateFiles.first())
+            }
+        }
+    }
+
     LaunchedEffect(pagerState) {
         while (true) {
             delay(4000)
@@ -166,6 +184,46 @@ fun HomeScreen(
                 )
             }
         }
+    }
+
+    var showNotificationsDialog by remember { mutableStateOf(false) }
+
+    if (showNotificationsDialog) {
+        val availableCount = allKosList.count { it.availableRooms > 0 }
+        AlertDialog(
+            onDismissRequest = { showNotificationsDialog = false },
+            title = {
+                Text(
+                    text = "Pemberitahuan KOSIN",
+                    fontFamily = PlusJakartaSansFamily,
+                    fontWeight = FontWeight.Bold,
+                    color = FigmaBrandTitle
+                )
+            },
+            text = {
+                Text(
+                    text = if (allKosList.isEmpty()) {
+                        "Belum ada listing kos aktif terbaru di Madiun saat ini. Coba segarkan secara berkala."
+                    } else {
+                        "Saat ini terdapat $availableCount dari ${allKosList.size} kos terdaftar di Madiun yang masih memiliki kamar tersedia. Ketuk 'Katalog' atau 'Peta' untuk membandingkan lokasi."
+                    },
+                    fontFamily = PlusJakartaSansFamily,
+                    fontSize = 13.sp,
+                    color = Color(0xFF484555)
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = { showNotificationsDialog = false },
+                    colors = ButtonDefaults.buttonColors(containerColor = FigmaPrimaryPurple),
+                    shape = RoundedCornerShape(50)
+                ) {
+                    Text("Mengerti", color = Color.White, fontWeight = FontWeight.Bold)
+                }
+            },
+            containerColor = Color.White,
+            shape = RoundedCornerShape(20.dp)
+        )
     }
 
     LazyColumn(
@@ -217,7 +275,7 @@ fun HomeScreen(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     IconButton(
-                        onClick = { /* Buka notifikasi */ },
+                        onClick = { showNotificationsDialog = true },
                         modifier = Modifier.size(36.dp)
                     ) {
                         Icon(
@@ -259,9 +317,7 @@ fun HomeScreen(
                 pageSpacing = 12.dp
             ) { page ->
                 val banner = promoBanners[page]
-                val resolvedFileName = remember(banner.id) {
-                    resolveBannerAsset(context, banner.candidateFiles)
-                }
+                val resolvedFileName = resolvedBannerAssets[banner.id] ?: banner.candidateFiles.first()
                 Card(
                     shape = RoundedCornerShape(16.dp),
                     colors = CardDefaults.cardColors(containerColor = Color.Transparent),
@@ -460,21 +516,73 @@ fun HomeScreen(
                     )
                 }
             }
+        } else if (uiState is HomeUiState.Error) {
+            item {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp, vertical = 32.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        text = (uiState as HomeUiState.Error).message,
+                        fontFamily = PlusJakartaSansFamily,
+                        fontSize = 13.sp,
+                        color = Color(0xFF787586),
+                        textAlign = TextAlign.Center
+                    )
+                    Button(
+                        onClick = { viewModel.loadProperties(forceRefresh = true) },
+                        shape = RoundedCornerShape(50),
+                        colors = ButtonDefaults.buttonColors(containerColor = FigmaPrimaryPurple)
+                    ) {
+                        Text(
+                            text = "Muat Ulang",
+                            fontFamily = PlusJakartaSansFamily,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
+                    }
+                }
+            }
         } else if (displayedKos.isEmpty()) {
             item {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 24.dp, vertical = 32.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Text(
-                        text = if (fullKosList.isEmpty()) "Belum ada kos terdaftar di Madiun.\nDaftarkan kos Anda sekarang!" else "Tidak ada kos yang cocok dengan kriteria filter.",
+                        text = if (allKosList.isEmpty()) "Belum ada kos terdaftar di Madiun.\nDaftarkan kos Anda sekarang!" else "Tidak ada kos yang cocok dengan kriteria filter.",
                         fontFamily = PlusJakartaSansFamily,
                         fontSize = 13.sp,
                         color = Color(0xFF787586),
                         textAlign = TextAlign.Center
                     )
+                    Button(
+                        onClick = {
+                            if (allKosList.isEmpty()) {
+                                viewModel.loadProperties(forceRefresh = true)
+                            } else {
+                                showAllKos = false
+                                viewModel.clearFilters()
+                            }
+                        },
+                        shape = RoundedCornerShape(50),
+                        colors = ButtonDefaults.buttonColors(containerColor = FigmaPrimaryPurple)
+                    ) {
+                        Text(
+                            text = if (allKosList.isEmpty()) "Segarkan" else "Reset Filter",
+                            fontFamily = PlusJakartaSansFamily,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
+                    }
                 }
             }
         } else {

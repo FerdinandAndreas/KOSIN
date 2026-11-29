@@ -44,6 +44,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -54,12 +55,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.kosin.app.R
 import com.kosin.app.core.theme.PlusJakartaSansFamily
+import com.kosin.app.core.util.CurrencyUtils
+import com.kosin.app.core.util.WhatsAppHelper
 import com.kosin.app.presentation.owner.OwnerViewModel
 
 private val TenantPrimaryPurple = Color(0xFF5B3CEE)
@@ -84,23 +89,42 @@ fun TenantHousingInfoScreen(
 ) {
     val context = LocalContext.current
     val currentProfile by viewModel.currentProfile.collectAsState()
+    val housingContext by viewModel.tenantHousingContext.collectAsState()
+    val housingDetails by viewModel.tenantHousingDetails.collectAsState()
 
-    val kosName = currentProfile?.currentKosName?.ifBlank { "Kos Putra Mandiri" } ?: "Kos Putra Mandiri"
-    val roomName = currentProfile?.currentRoomName?.ifBlank { "Kamar 01" } ?: "Kamar 01"
-    val kosAddress = "Jl. Anggrek No. 12, Madiun"
-    val rentPriceText = "Rp 750.000"
-    val kosPhotoAsset = "kos_putra_madiun_jaya.png"
-    val ownerName = "Pemilik Kos Putra Mandiri"
-    val ownerPhone = "087757771142"
+    LaunchedEffect(Unit) {
+        viewModel.refreshTenantData()
+    }
 
-    val facilities = listOf(
-        Pair(Icons.Default.Wifi, "Wi-Fi"),
-        Pair(Icons.Default.DirectionsCar, "Parkir"),
-        Pair(Icons.Default.AcUnit, "AC"),
-        Pair(Icons.Default.TwoWheeler, "Parkir"),
-        Pair(Icons.Default.Shower, "Kamar Mandi Dalam"),
-        Pair(Icons.Default.Kitchen, "Dapur")
-    )
+    val kosName = housingDetails.kosName.ifBlank { housingContext.kosName }.ifBlank { currentProfile?.currentKosName.orEmpty() }.ifBlank { "Hunian Kos" }
+    val roomName = housingDetails.roomName.ifBlank { housingContext.roomName }.ifBlank { currentProfile?.currentRoomName.orEmpty() }.ifBlank { "-" }
+    val kosAddress = housingDetails.kosAddress.ifBlank { housingContext.kosAddress }.ifBlank { "Alamat hunian kos" }
+    val rentPriceText = if (housingDetails.rentPriceIdr > 0) CurrencyUtils.formatRupiah(housingDetails.rentPriceIdr) else "-"
+    val rawPhoto = housingDetails.kosImageUrl.ifBlank { housingContext.kosImageUrl }
+    val kosPhotoModel = if (rawPhoto.startsWith("http://") || rawPhoto.startsWith("https://") || rawPhoto.startsWith("file:///")) {
+        rawPhoto
+    } else {
+        "file:///android_asset/${rawPhoto.ifBlank { "kos_putra_madiun_jaya.png" }}"
+    }
+    val ownerName = housingDetails.ownerName.ifBlank { "Pemilik $kosName" }
+    val ownerPhone = housingDetails.ownerPhone
+
+    val facilities = housingDetails.facilities
+        .map { it.trim() }
+        .filter { it.isNotBlank() }
+        .distinct()
+        .map { facName ->
+            val icon = when {
+                facName.contains("wifi", true) || facName.contains("wi-fi", true) -> Icons.Default.Wifi
+                facName.contains("mobil", true) -> Icons.Default.DirectionsCar
+                facName.contains("parkir", true) -> Icons.Default.TwoWheeler
+                facName.contains("ac", true) -> Icons.Default.AcUnit
+                facName.contains("mandi", true) || facName.contains("km", true) -> Icons.Default.Shower
+                facName.contains("dapur", true) -> Icons.Default.Kitchen
+                else -> Icons.Default.Bed
+            }
+            icon to facName
+        }
 
     LazyColumn(
         modifier = modifier
@@ -152,7 +176,13 @@ fun TenantHousingInfoScreen(
                         .size(40.dp)
                         .clip(CircleShape)
                         .background(Color.White)
-                        .clickable { },
+                        .clickable {
+                            android.widget.Toast.makeText(
+                                context,
+                                "Semua informasi hunian $kosName ($roomName) tersinkronisasi.",
+                                android.widget.Toast.LENGTH_SHORT
+                            ).show()
+                        },
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -176,7 +206,7 @@ fun TenantHousingInfoScreen(
                     .shadow(elevation = 2.dp, shape = RoundedCornerShape(22.dp))
             ) {
                 AsyncImage(
-                    model = "file:///android_asset/$kosPhotoAsset",
+                    model = kosPhotoModel,
                     contentDescription = kosName,
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Crop
@@ -239,7 +269,7 @@ fun TenantHousingInfoScreen(
                                 .clip(RoundedCornerShape(14.dp))
                         ) {
                             AsyncImage(
-                                model = "file:///android_asset/$kosPhotoAsset",
+                                model = kosPhotoModel,
                                 contentDescription = kosName,
                                 modifier = Modifier.fillMaxSize(),
                                 contentScale = ContentScale.Crop
@@ -552,17 +582,18 @@ fun TenantHousingInfoScreen(
                         }
                     }
 
-                    // Tombol Hubungi
+                    // Tombol Hubungi via WhatsApp
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(50))
-                            .background(SoftLavenderBg)
+                            .background(Color(0xFFDCFCE7))
                             .clickable {
-                                val intent = Intent(
-                                    Intent.ACTION_VIEW,
-                                    Uri.parse("https://wa.me/6287757771142?text=Halo%20Pemilik%20Kos,%20saya%20penghuni%20$roomName.")
+                                WhatsAppHelper.openWhatsApp(
+                                    context = context,
+                                    phone = ownerPhone,
+                                    message = "Halo $ownerName, saya penghuni $roomName di $kosName.",
+                                    emptyPhoneMessage = "Nomor WhatsApp pemilik belum tersedia."
                                 )
-                                context.startActivity(intent)
                             }
                             .padding(horizontal = 14.dp, vertical = 9.dp)
                     ) {
@@ -571,17 +602,17 @@ fun TenantHousingInfoScreen(
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Default.Phone,
-                                contentDescription = "Hubungi",
-                                tint = TenantPrimaryPurple,
+                                painter = painterResource(id = R.drawable.ic_whatsapp),
+                                contentDescription = "WhatsApp Pemilik",
+                                tint = Color(0xFF16A34A),
                                 modifier = Modifier.size(16.dp)
                             )
                             Text(
-                                text = "Hubungi",
+                                text = "WhatsApp",
                                 fontFamily = PlusJakartaSansFamily,
                                 fontSize = 12.5.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = TenantPrimaryPurple
+                                color = Color(0xFF15803D)
                             )
                         }
                     }

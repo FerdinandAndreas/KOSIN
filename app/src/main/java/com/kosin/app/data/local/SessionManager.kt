@@ -1,8 +1,8 @@
 package com.kosin.app.data.local
 
 import android.content.Context
-import android.util.Log
 import androidx.datastore.core.DataStore
+import com.kosin.app.core.util.AppLogger as Log
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -11,6 +11,8 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.kosin.app.core.security.AndroidKeystoreCipher
+import com.kosin.app.core.security.PiiCipher
 import com.kosin.app.data.model.UserProfile
 import com.kosin.app.data.remote.dto.KosUiModel
 import com.kosin.app.presentation.owner.OwnerRoomItem
@@ -66,6 +68,7 @@ class SessionManager @Inject constructor(
         private val KEY_FULL_NAME = stringPreferencesKey("full_name")
         private val KEY_EMAIL = stringPreferencesKey("email")
         private val KEY_PHONE = stringPreferencesKey("phone")
+        private val KEY_GENDER = stringPreferencesKey("gender")
         private val KEY_AVATAR_URL = stringPreferencesKey("avatar_url")
         private val KEY_IS_OWNER = booleanPreferencesKey("is_owner")
         private val KEY_IS_ADMIN = booleanPreferencesKey("is_admin")
@@ -91,6 +94,7 @@ class SessionManager @Inject constructor(
         private val KEY_OWNER_DOMICILE = stringPreferencesKey("owner_domicile")
         private val KEY_OWNER_KOS_NAME = stringPreferencesKey("owner_kos_name")
         private val KEY_OWNER_KOS_ADDRESS = stringPreferencesKey("owner_kos_address")
+        private val KEY_OWNER_DISTRICT = stringPreferencesKey("owner_district")
         private val KEY_OWNER_LATITUDE = stringPreferencesKey("owner_latitude")
         private val KEY_OWNER_LONGITUDE = stringPreferencesKey("owner_longitude")
         private val KEY_OWNER_PROPERTY_TYPE = stringPreferencesKey("owner_property_type")
@@ -130,12 +134,13 @@ class SessionManager @Inject constructor(
                 id = prefs[KEY_USER_ID] ?: "",
                 fullName = prefs[KEY_FULL_NAME] ?: "Pengguna KOSIN",
                 email = prefs[KEY_EMAIL] ?: "",
-                phone = prefs[KEY_PHONE] ?: "",
+                phone = decryptField(prefs[KEY_PHONE]),
+                gender = prefs[KEY_GENDER] ?: "Laki-laki",
                 avatarUrl = prefs[KEY_AVATAR_URL],
                 isOwner = isOwnerStored && isOwnerRegistered,
                 isAdmin = prefs[KEY_IS_ADMIN] ?: false,
-                currentKosName = prefs[KEY_KOS_NAME] ?: "Kos Putra Mandiri",
-                currentRoomName = prefs[KEY_ROOM_NAME] ?: "Kamar 02"
+                currentKosName = prefs[KEY_KOS_NAME]?.takeIf { it.isNotBlank() },
+                currentRoomName = prefs[KEY_ROOM_NAME]?.takeIf { it.isNotBlank() }
             )
         }
     }
@@ -201,17 +206,22 @@ class SessionManager @Inject constructor(
         return prefs.toTenantHousingContext()
     }
 
+    private val piiCipher: PiiCipher = AndroidKeystoreCipher
+
+    private fun encryptField(value: String): String = piiCipher.encrypt(value)
+    private fun decryptField(stored: String?): String = piiCipher.decrypt(stored.orEmpty())
+
     private fun Preferences.toTenantHousingContext(): TenantHousingContext = TenantHousingContext(
         propertyId = this[KEY_TENANT_PROPERTY_ID] ?: "",
         ownerId = this[KEY_TENANT_OWNER_ID] ?: "",
         roomId = this[KEY_TENANT_ROOM_ID] ?: "",
-        roomCode = this[KEY_TENANT_ROOM_CODE] ?: "",
+        roomCode = decryptField(this[KEY_TENANT_ROOM_CODE]),
         kosName = this[KEY_KOS_NAME] ?: "",
         roomName = this[KEY_ROOM_NAME] ?: "",
         kosAddress = this[KEY_TENANT_KOS_ADDRESS] ?: "",
         kosImageUrl = this[KEY_TENANT_KOS_IMAGE_URL] ?: "",
         kosType = this[KEY_TENANT_KOS_TYPE] ?: "",
-        tenantPhone = this[KEY_PHONE] ?: ""
+        tenantPhone = decryptField(this[KEY_PHONE])
     )
 
     suspend fun getIsTenantConnected(): Boolean {
@@ -242,8 +252,8 @@ class SessionManager @Inject constructor(
                 if (connected) {
                     if (kosName.isNotBlank()) prefs[KEY_KOS_NAME] = kosName
                     if (roomName.isNotBlank()) prefs[KEY_ROOM_NAME] = roomName
-                    if (roomCode.isNotBlank()) prefs[KEY_TENANT_ROOM_CODE] = roomCode
-                    if (phone.isNotBlank()) prefs[KEY_PHONE] = phone
+                    if (roomCode.isNotBlank()) prefs[KEY_TENANT_ROOM_CODE] = encryptField(roomCode)
+                    if (phone.isNotBlank()) prefs[KEY_PHONE] = encryptField(phone)
                     if (propertyId.isNotBlank()) prefs[KEY_TENANT_PROPERTY_ID] = propertyId
                     if (ownerId.isNotBlank()) prefs[KEY_TENANT_OWNER_ID] = ownerId
                     if (roomId.isNotBlank()) prefs[KEY_TENANT_ROOM_ID] = roomId
@@ -274,38 +284,26 @@ class SessionManager @Inject constructor(
                 prefs[KEY_OWNER_REGISTERED] = true
                 prefs[KEY_IS_OWNER] = true
                 prefs[KEY_OWNER_FULL_NAME] = data.fullName
-                prefs[KEY_OWNER_NIK] = data.nik
-                prefs[KEY_OWNER_WHATSAPP] = data.whatsapp
-                prefs[KEY_OWNER_DOMICILE] = data.domicileAddress
+                prefs[KEY_OWNER_NIK] = encryptField(data.nik)
+                prefs[KEY_OWNER_WHATSAPP] = encryptField(data.whatsapp)
+                prefs[KEY_OWNER_DOMICILE] = encryptField(data.domicileAddress)
                 prefs[KEY_OWNER_KOS_NAME] = data.kosName
                 prefs[KEY_OWNER_KOS_ADDRESS] = data.kosAddress
+                prefs[KEY_OWNER_DISTRICT] = data.district
                 prefs[KEY_OWNER_LATITUDE] = data.latitude.toString()
                 prefs[KEY_OWNER_LONGITUDE] = data.longitude.toString()
                 prefs[KEY_OWNER_PROPERTY_TYPE] = data.propertyType
                 prefs[KEY_OWNER_TOTAL_ROOMS] = data.totalRooms
                 prefs[KEY_OWNER_FACILITIES] = data.facilities.joinToString(";")
                 prefs[KEY_OWNER_BANK_NAME] = data.bankName
-                prefs[KEY_OWNER_BANK_ACCOUNT_NO] = data.bankAccountNumber
-                prefs[KEY_OWNER_BANK_ACCOUNT_NAME] = data.bankAccountName
+                prefs[KEY_OWNER_BANK_ACCOUNT_NO] = encryptField(data.bankAccountNumber)
+                prefs[KEY_OWNER_BANK_ACCOUNT_NAME] = encryptField(data.bankAccountName)
 
-                val email = (data.email.ifBlank { prefs[KEY_EMAIL] }).orEmpty().trim().lowercase()
-                if (email.isNotBlank()) {
-                    prefs[booleanPreferencesKey("reg_is_owner_$email")] = true
-                    if (prefs[KEY_EMAIL].isNullOrBlank()) {
-                        prefs[KEY_EMAIL] = email
-                    }
-                }
-
-                // Pastikan sesi login aktif sehingga pengguna tidak terlempar ke layar login/guest
-                prefs[KEY_IS_LOGGED_IN] = true
-                if (prefs[KEY_USER_ID].isNullOrBlank()) {
-                    prefs[KEY_USER_ID] = if (email.isNotBlank()) "usr-$email" else "usr-owner-${System.currentTimeMillis()}"
-                }
                 if (prefs[KEY_FULL_NAME].isNullOrBlank() || prefs[KEY_FULL_NAME] == "Pengguna KOSIN") {
                     prefs[KEY_FULL_NAME] = data.fullName
                 }
-                if (prefs[KEY_PHONE].isNullOrBlank()) {
-                    prefs[KEY_PHONE] = data.whatsapp
+                if (prefs[KEY_PHONE].isNullOrBlank() && data.whatsapp.isNotBlank()) {
+                    prefs[KEY_PHONE] = encryptField(data.whatsapp)
                 }
             }
         } catch (e: Exception) {
@@ -332,35 +330,34 @@ class SessionManager @Inject constructor(
         val facilities = if (!facilitiesRaw.isNullOrBlank()) {
             facilitiesRaw.split(";").filter { it.isNotBlank() }.toMutableList()
         } else {
-            mutableListOf("Wi-Fi", "Parkir", "AC", "Kamar Mandi Dalam", "Dapur")
+            mutableListOf()
         }
 
-        val effectiveKosName = prefs[KEY_OWNER_KOS_NAME] ?: "Kos Putra Mandiri"
+        val effectiveKosName = prefs[KEY_OWNER_KOS_NAME].orEmpty()
+        val effectiveDistrict = prefs[KEY_OWNER_DISTRICT].orEmpty().ifBlank { "Kartoharjo" }
         val savedType = prefs[KEY_OWNER_PROPERTY_TYPE]
-        val effectiveType = when {
-            effectiveKosName.contains("Putra", ignoreCase = true) -> "Putra"
-            effectiveKosName.contains("Putri", ignoreCase = true) -> "Putri"
-            !savedType.isNullOrBlank() && !savedType.equals("Campur", ignoreCase = true) -> savedType
-            else -> "Putra"
-        }
-        val effectiveTotalRooms = prefs[KEY_OWNER_TOTAL_ROOMS] ?: 12
+        val effectiveType = if (!savedType.isNullOrBlank()) savedType else "Campur"
+        val effectiveTotalRooms = prefs[KEY_OWNER_TOTAL_ROOMS] ?: 0
+        val decryptedName = prefs[KEY_OWNER_FULL_NAME] ?: prefs[KEY_FULL_NAME].orEmpty()
+        val decryptedWhatsapp = decryptField(prefs[KEY_OWNER_WHATSAPP]).ifBlank { decryptField(prefs[KEY_PHONE]) }
 
         return OwnerRegistrationData(
-            fullName = prefs[KEY_OWNER_FULL_NAME] ?: prefs[KEY_FULL_NAME] ?: "Contoh :Kuswanto Hadi Wijaya",
-            email = prefs[KEY_EMAIL] ?: "",
-            nik = prefs[KEY_OWNER_NIK] ?: "3519012345678001",
-            whatsapp = prefs[KEY_OWNER_WHATSAPP] ?: prefs[KEY_PHONE] ?: "0800 1263 1284",
-            domicileAddress = prefs[KEY_OWNER_DOMICILE] ?: "Jl. Anggrek No. 04 Madiun",
+            fullName = decryptedName,
+            email = prefs[KEY_EMAIL].orEmpty(),
+            nik = decryptField(prefs[KEY_OWNER_NIK]),
+            whatsapp = decryptedWhatsapp,
+            domicileAddress = decryptField(prefs[KEY_OWNER_DOMICILE]),
             kosName = effectiveKosName,
-            kosAddress = prefs[KEY_OWNER_KOS_ADDRESS] ?: "Jl. Cokroaminoto No.45 Madiun",
+            kosAddress = prefs[KEY_OWNER_KOS_ADDRESS].orEmpty(),
+            district = effectiveDistrict,
             latitude = lat,
             longitude = lng,
             propertyType = effectiveType,
             totalRooms = effectiveTotalRooms,
             facilities = facilities,
-            bankName = prefs[KEY_OWNER_BANK_NAME] ?: "BCA",
-            bankAccountNumber = prefs[KEY_OWNER_BANK_ACCOUNT_NO] ?: "1234567890",
-            bankAccountName = prefs[KEY_OWNER_BANK_ACCOUNT_NAME] ?: (prefs[KEY_OWNER_FULL_NAME] ?: "Kuswanto Hadi Wijaya"),
+            bankName = prefs[KEY_OWNER_BANK_NAME].orEmpty(),
+            bankAccountNumber = decryptField(prefs[KEY_OWNER_BANK_ACCOUNT_NO]),
+            bankAccountName = decryptField(prefs[KEY_OWNER_BANK_ACCOUNT_NAME]),
             isAgreed = true
         )
     }
@@ -371,7 +368,8 @@ class SessionManager @Inject constructor(
             prefs[KEY_USER_ID] = profile.id
             prefs[KEY_FULL_NAME] = profile.fullName
             prefs[KEY_EMAIL] = profile.email
-            prefs[KEY_PHONE] = profile.phone
+            prefs[KEY_PHONE] = encryptField(profile.phone)
+            prefs[KEY_GENDER] = profile.gender.ifBlank { "Laki-laki" }
             if (profile.avatarUrl != null) {
                 prefs[KEY_AVATAR_URL] = profile.avatarUrl
             } else {
@@ -384,19 +382,40 @@ class SessionManager @Inject constructor(
                 prefs.remove(KEY_OWNER_REGISTERED)
             }
             prefs[KEY_IS_ADMIN] = profile.isAdmin
-            if (profile.currentKosName != null) prefs[KEY_KOS_NAME] = profile.currentKosName
-            if (profile.currentRoomName != null) prefs[KEY_ROOM_NAME] = profile.currentRoomName
+            if (!profile.currentKosName.isNullOrBlank()) {
+                prefs[KEY_KOS_NAME] = profile.currentKosName
+            } else {
+                prefs.remove(KEY_KOS_NAME)
+            }
+            if (!profile.currentRoomName.isNullOrBlank()) {
+                prefs[KEY_ROOM_NAME] = profile.currentRoomName
+            } else {
+                prefs.remove(KEY_ROOM_NAME)
+            }
         }
+    }
+
+    /**
+     * Menghapus sisa key kredensial plaintext legacy (`reg_*`) jika perangkat pernah memakai versi lama.
+     */
+    suspend fun scrubLegacyCredentials() {
+        try {
+            context.dataStore.edit { prefs ->
+                val legacyKeys = prefs.asMap().keys.filter { it.name.startsWith("reg_") }
+                legacyKeys.forEach { prefs.remove(it) }
+            }
+        } catch (_: Exception) {}
     }
 
     suspend fun clearSession() {
         context.dataStore.edit { prefs ->
-            // Hapus data sesi login aktif
+            // Hapus data sesi login aktif & seluruh PII/cache akun
             prefs.remove(KEY_IS_LOGGED_IN)
             prefs.remove(KEY_USER_ID)
             prefs.remove(KEY_FULL_NAME)
             prefs.remove(KEY_EMAIL)
             prefs.remove(KEY_PHONE)
+            prefs.remove(KEY_GENDER)
             prefs.remove(KEY_AVATAR_URL)
             prefs.remove(KEY_IS_OWNER)
             prefs.remove(KEY_IS_ADMIN)
@@ -410,6 +429,7 @@ class SessionManager @Inject constructor(
             prefs.remove(KEY_TENANT_KOS_ADDRESS)
             prefs.remove(KEY_TENANT_KOS_IMAGE_URL)
             prefs.remove(KEY_TENANT_KOS_TYPE)
+            prefs.remove(KEY_ROOMS_REGISTRY)
 
             // Kembalikan mode ke Pencari Kos / Dashboard Umum saat keluar akun
             prefs[KEY_LAST_APP_MODE] = AppMode.SEEKER.name
@@ -422,6 +442,7 @@ class SessionManager @Inject constructor(
             prefs.remove(KEY_OWNER_DOMICILE)
             prefs.remove(KEY_OWNER_KOS_NAME)
             prefs.remove(KEY_OWNER_KOS_ADDRESS)
+            prefs.remove(KEY_OWNER_DISTRICT)
             prefs.remove(KEY_OWNER_LATITUDE)
             prefs.remove(KEY_OWNER_LONGITUDE)
             prefs.remove(KEY_OWNER_PROPERTY_TYPE)
@@ -431,9 +452,9 @@ class SessionManager @Inject constructor(
             prefs.remove(KEY_OWNER_BANK_ACCOUNT_NO)
             prefs.remove(KEY_OWNER_BANK_ACCOUNT_NAME)
 
-            // Hapus seluruh flag status pemilik akun lokal (reg_is_owner_*)
-            val ownerKeys = prefs.asMap().keys.filter { it.name.startsWith("reg_is_owner_") }
-            ownerKeys.forEach { prefs.remove(it) }
+            // Hapus seluruh sisa kredensial / flag legacy (reg_pwd_*, reg_name_*, reg_is_owner_*, dll.)
+            val legacyKeys = prefs.asMap().keys.filter { it.name.startsWith("reg_") }
+            legacyKeys.forEach { prefs.remove(it) }
         }
     }
 
@@ -445,62 +466,76 @@ class SessionManager @Inject constructor(
             } else {
                 prefs.remove(KEY_OWNER_REGISTERED)
             }
-            val email = prefs[KEY_EMAIL]?.trim()?.lowercase()
-            if (!email.isNullOrBlank()) {
-                prefs[booleanPreferencesKey("reg_is_owner_$email")] = isOwner
+        }
+    }
+
+    /**
+     * Memeriksa status pembatasan untuk aksi tertentu (mis. register, reset_password, room_code).
+     */
+    suspend fun checkActionRateLimit(action: String): LockoutInfo {
+        val prefs = try {
+            safePreferencesFlow.first()
+        } catch (_: Exception) {
+            emptyPreferences()
+        }
+        val attemptsKey = intPreferencesKey("dev_action_attempts_$action")
+        val lockoutKey = longPreferencesKey("dev_action_lockout_$action")
+        val attempts = prefs[attemptsKey] ?: 0
+        val lockoutUntil = prefs[lockoutKey] ?: 0L
+        val now = System.currentTimeMillis()
+        return if (lockoutUntil > now) {
+            LockoutInfo(isLocked = true, remainingMillis = lockoutUntil - now, failedAttempts = attempts)
+        } else {
+            if (lockoutUntil > 0L) {
+                try {
+                    context.dataStore.edit {
+                        it[attemptsKey] = 0
+                        it.remove(lockoutKey)
+                    }
+                } catch (_: Exception) {}
+            }
+            LockoutInfo(isLocked = false, remainingMillis = 0L, failedAttempts = if (lockoutUntil > 0L) 0 else attempts)
+        }
+    }
+
+    suspend fun recordActionAttempt(
+        action: String,
+        maxAttempts: Int = 5,
+        windowMillis: Long = 5 * 60 * 1000L
+    ): LockoutInfo {
+        val now = System.currentTimeMillis()
+        val attemptsKey = intPreferencesKey("dev_action_attempts_$action")
+        val lockoutKey = longPreferencesKey("dev_action_lockout_$action")
+        var resultAttempts = 0
+        var resultLockoutUntil = 0L
+        context.dataStore.edit { prefs ->
+            val currentLockout = prefs[lockoutKey] ?: 0L
+            val currentAttempts = if (currentLockout in 1..now) 0 else (prefs[attemptsKey] ?: 0)
+            resultAttempts = currentAttempts + 1
+            prefs[attemptsKey] = resultAttempts
+            if (resultAttempts >= maxAttempts) {
+                resultLockoutUntil = now + windowMillis
+                prefs[lockoutKey] = resultLockoutUntil
+            } else {
+                resultLockoutUntil = 0L
+                prefs.remove(lockoutKey)
             }
         }
+        val isLocked = resultLockoutUntil > now
+        return LockoutInfo(
+            isLocked = isLocked,
+            remainingMillis = if (isLocked) resultLockoutUntil - now else 0L,
+            failedAttempts = resultAttempts
+        )
     }
 
-    /**
-     * Menyimpan riwayat pendaftaran akun secara lokal agar pengguna yang telah mendaftar
-     * tetap dapat masuk kembali dengan email dan kata sandi yang sama bahkan jika koneksi offline
-     * atau sebelum konfirmasi email Supabase selesai.
-     */
-    suspend fun saveLocalRegistration(email: String, password: String, profile: UserProfile) {
-        val normalized = email.trim().lowercase()
-        context.dataStore.edit { prefs ->
-            prefs[stringPreferencesKey("reg_pwd_$normalized")] = password
-            prefs[stringPreferencesKey("reg_name_$normalized")] = profile.fullName
-            prefs[stringPreferencesKey("reg_phone_$normalized")] = profile.phone
-            prefs[booleanPreferencesKey("reg_is_owner_$normalized")] = profile.isOwner
-            prefs[stringPreferencesKey("reg_uid_$normalized")] = profile.id
-        }
-    }
-
-    /**
-     * Memeriksa kecocokan kata sandi untuk akun yang terdaftar di perangkat ini.
-     */
-    suspend fun findLocalRegisteredUser(email: String, password: String): UserProfile? {
-        val normalized = email.trim().lowercase()
-        val prefs = try {
-            safePreferencesFlow.first()
-        } catch (e: Exception) {
-            emptyPreferences()
-        }
-        val savedPassword = prefs[stringPreferencesKey("reg_pwd_$normalized")]
-        if (savedPassword != null && savedPassword == password) {
-            return UserProfile(
-                id = prefs[stringPreferencesKey("reg_uid_$normalized")] ?: "usr-$normalized",
-                fullName = prefs[stringPreferencesKey("reg_name_$normalized")] ?: "Pengguna KOSIN",
-                email = email.trim(),
-                phone = prefs[stringPreferencesKey("reg_phone_$normalized")] ?: "",
-                isOwner = prefs[booleanPreferencesKey("reg_is_owner_$normalized")] ?: false,
-                currentKosName = "Kos Putra Mandiri",
-                currentRoomName = "Kamar 02"
-            )
-        }
-        return null
-    }
-
-    suspend fun isEmailRegisteredLocally(email: String): Boolean {
-        val normalized = email.trim().lowercase()
-        val prefs = try {
-            safePreferencesFlow.first()
-        } catch (e: Exception) {
-            emptyPreferences()
-        }
-        return prefs.contains(stringPreferencesKey("reg_pwd_$normalized"))
+    suspend fun resetActionRateLimit(action: String) {
+        try {
+            context.dataStore.edit { prefs ->
+                prefs.remove(intPreferencesKey("dev_action_attempts_$action"))
+                prefs.remove(longPreferencesKey("dev_action_lockout_$action"))
+            }
+        } catch (_: Exception) {}
     }
 
     /**
@@ -673,10 +708,46 @@ class SessionManager @Inject constructor(
                 array.put(obj)
             }
             context.dataStore.edit { prefs ->
-                prefs[KEY_ROOMS_REGISTRY] = array.toString()
+                prefs[KEY_ROOMS_REGISTRY] = encryptField(array.toString())
             }
         } catch (e: Exception) {
             Log.w("SessionManager", "Gagal menyimpan daftar kamar ke persisten: ${e.message}")
+        }
+    }
+
+    /**
+     * Menghapus daftar kamar untuk properti tertentu dari registri persisten (SYNC-03).
+     */
+    suspend fun removeRoomsForProperty(propertyId: String) {
+        if (propertyId.isBlank()) return
+        try {
+            val remaining = getRegisteredRooms().filter { it.propertyId != propertyId }
+            val array = JSONArray()
+            remaining.forEach { r ->
+                val obj = JSONObject().apply {
+                    put("id", r.id)
+                    put("name", r.name)
+                    put("propertyId", r.propertyId)
+                    put("roomCode", r.roomCode)
+                    put("priceMonthlyIdr", r.priceMonthlyIdr)
+                    put("status", r.status)
+                    put("tenantName", r.tenantName ?: "")
+                    put("tenantPhone", r.tenantPhone ?: "")
+                    put("imageUrl", r.imageUrl)
+                    put("facilities", JSONArray(r.facilities))
+                    put("kosName", r.kosName)
+                }
+                array.put(obj)
+            }
+            context.dataStore.edit { prefs ->
+                if (remaining.isEmpty()) {
+                    prefs.remove(KEY_ROOMS_REGISTRY)
+                } else {
+                    prefs[KEY_ROOMS_REGISTRY] = encryptField(array.toString())
+                }
+            }
+        } catch (e: Exception) {
+            Log.w("SessionManager", "Gagal menghapus kamar properti $propertyId: ${e.message}")
         }
     }
 
@@ -686,7 +757,8 @@ class SessionManager @Inject constructor(
     suspend fun getRegisteredRooms(): List<OwnerRoomItem> {
         return try {
             val prefs = safePreferencesFlow.first()
-            val jsonStr = prefs[KEY_ROOMS_REGISTRY] ?: return emptyList()
+            val stored = prefs[KEY_ROOMS_REGISTRY] ?: return emptyList()
+            val jsonStr = decryptField(stored).ifBlank { return emptyList() }
             val array = JSONArray(jsonStr)
             val result = mutableListOf<OwnerRoomItem>()
             for (i in 0 until array.length()) {

@@ -10,6 +10,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -92,7 +94,7 @@ fun OwnerRegisterStep3Screen(
     ) { uri: Uri? ->
         if (uri != null) {
             selectedSelfieUri = uri
-            registrationData.selfiePhotoUri = uri
+            viewModel.updateSelfiePhotoUri(uri)
         }
     }
 
@@ -244,19 +246,21 @@ fun OwnerRegisterStep3Screen(
             // Field 2: Nama Bank Penerima Sewa
             FormLabel(label = "Nama Bank Penerima Sewa")
             Spacer(modifier = Modifier.height(8.dp))
-            Row(
+            @OptIn(ExperimentalLayoutApi::class)
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                bankOptions.take(4).forEach { bank ->
+                bankOptions.forEach { bank ->
                     val isSelected = selectedBank.equals(bank, ignoreCase = true)
                     Box(
                         modifier = Modifier
-                            .weight(1f)
                             .height(42.dp)
                             .clip(RoundedCornerShape(12.dp))
                             .background(if (isSelected) PrimaryPurple else SoftPurpleBg)
-                            .clickable { selectedBank = bank },
+                            .clickable { selectedBank = bank }
+                            .padding(horizontal = 16.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(

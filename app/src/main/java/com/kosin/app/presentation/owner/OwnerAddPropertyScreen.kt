@@ -97,9 +97,10 @@ fun OwnerAddPropertyScreen(
 
     var kosName by remember { mutableStateOf("") }
     var kosAddress by remember { mutableStateOf("") }
+    var district by remember { mutableStateOf("Kartoharjo") }
     var latitude by remember { mutableDoubleStateOf(-7.6298) }
     var longitude by remember { mutableDoubleStateOf(111.5239) }
-    var propertyType by remember { mutableStateOf("Putra") }
+    var propertyType by remember { mutableStateOf("Campur") }
     var totalRoomsText by remember { mutableStateOf("") }
     var priceText by remember { mutableStateOf("") }
     var rulesText by remember { mutableStateOf("") }
@@ -258,6 +259,9 @@ fun OwnerAddPropertyScreen(
 
             Spacer(modifier = Modifier.height(10.dp))
 
+            var previewMapView by remember { mutableStateOf<MapView?>(null) }
+            com.kosin.app.core.util.BindMapViewLifecycle(previewMapView)
+
             // Map Preview Box
             Box(
                 modifier = Modifier
@@ -274,9 +278,11 @@ fun OwnerAddPropertyScreen(
                             setMultiTouchControls(false)
                             controller.setZoom(16.0)
                             controller.setCenter(GeoPoint(latitude, longitude))
+                            previewMapView = this
                         }
                     },
                     update = { view ->
+                        previewMapView = view
                         view.controller.setCenter(GeoPoint(latitude, longitude))
                     },
                     modifier = Modifier.fillMaxSize()
@@ -379,7 +385,38 @@ fun OwnerAddPropertyScreen(
 
             Spacer(modifier = Modifier.height(20.dp))
 
-            // Field 4: Tipe Kos
+            // Field 4: Kecamatan Madiun
+            FormLabel(label = "Kecamatan")
+            Spacer(modifier = Modifier.height(10.dp))
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf("Kartoharjo", "Taman", "Manguharjo", "Jiwan", "Lainnya").forEach { itemDistrict ->
+                    val isSelected = district.equals(itemDistrict, ignoreCase = true)
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(if (isSelected) PrimaryPurple else SoftPurpleBg)
+                            .clickable { district = itemDistrict }
+                            .padding(horizontal = 14.dp, vertical = 9.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = itemDistrict,
+                            fontFamily = PlusJakartaSansFamily,
+                            fontSize = 12.5.sp,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            color = if (isSelected) Color.White else Color(0xFF2C225B)
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            // Field 5: Tipe Kos
             FormLabel(label = "Tipe Kos")
             Spacer(modifier = Modifier.height(10.dp))
             Row(
@@ -745,6 +782,7 @@ fun OwnerAddPropertyScreen(
                     viewModel.addNewProperty(
                         name = cleanName,
                         address = cleanAddress,
+                        district = district,
                         latitude = latitude,
                         longitude = longitude,
                         propertyType = propertyType,
@@ -756,6 +794,9 @@ fun OwnerAddPropertyScreen(
                         onSuccess = {
                             Toast.makeText(context, "Properti '$cleanName' berhasil ditambahkan!", Toast.LENGTH_LONG).show()
                             onSaveSuccess()
+                        },
+                        onError = { errMsg ->
+                            Toast.makeText(context, errMsg, Toast.LENGTH_LONG).show()
                         }
                     )
                 },

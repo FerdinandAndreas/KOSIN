@@ -1,14 +1,20 @@
 package com.kosin.app.data.repository
 
-import android.util.Log
 import com.google.firebase.auth.FirebaseAuth
+import com.kosin.app.BuildConfig
+import com.kosin.app.core.util.AppLogger as Log
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
+import com.kosin.app.core.util.ImageUploadHelper
+import com.kosin.app.core.util.PhoneValidator
+import com.kosin.app.core.util.RoomStatusUtils
 import com.kosin.app.data.local.SessionManager
 import com.kosin.app.data.model.UserProfile
+import com.kosin.app.data.remote.dto.KosInquiryItem
 import com.kosin.app.data.remote.dto.KosUiModel
 import com.kosin.app.data.remote.dto.RoomUiModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -49,8 +55,11 @@ class PropertyRepository @Inject constructor(
 
     private val repositoryScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val favoritesMutex = Mutex()
+    private val publishedPropertiesMutex = Mutex()
     private val initialFavoritesReady = CompletableDeferred<Unit>()
     private var currentFavoriteScopeKey: String? = null
+    @Volatile
+    private var lastPublishedFetchAtMs: Long = 0L
 
     // Cache properti terbaru di memori agar snapshot favorit selalu lengkap
     private val _knownProperties = MutableStateFlow<List<KosUiModel>>(emptyList())
@@ -77,6 +86,7 @@ class PropertyRepository @Inject constructor(
             sessionManager.userSession.collect { session ->
                 val nextScope = resolveScopeKeyFromProfile(session)
                 if (nextScope != currentFavoriteScopeKey) {
+                    _createdProperties.value = emptyList()
                     loadLocalFavoritesForScope(nextScope)
                     if (nextScope != "guest") {
                         syncFavoritesWithFirestore(nextScope)
@@ -84,6 +94,14 @@ class PropertyRepository @Inject constructor(
                 }
             }
         }
+    }
+
+    /**
+     * Membersihkan cache properti in-memory saat logout / pergantian akun (SYNC-02).
+     */
+    fun clearSessionCaches() {
+        _createdProperties.value = emptyList()
+        lastPublishedFetchAtMs = 0L
     }
 
     private fun resolveScopeKeyFromProfile(profile: UserProfile?): String {
@@ -165,6 +183,8 @@ class PropertyRepository @Inject constructor(
             }
 
             pendingPush?.let { pushFavoritesToFirestore(scopeKey, it) }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.w(TAG, "Sinkronisasi favorit dari Firestore tertunda (offline/akses): ${e.message}")
         }
@@ -189,7 +209,9 @@ class PropertyRepository @Inject constructor(
                     sessionManager.setFavoritesDirty(scopeKey, false)
                 }
             }
-            Log.d(TAG, "Berhasil menyimpan ${ids.size} favorit ke Firestore untuk $scopeKey")
+            Log.d(TAG, "Berhasil menyimpan ${ids.size} favorit ke Firestore untuk scope aktif")
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.w(TAG, "Gagal sinkronisasi favorit ke Firestore (tersimpan di lokal): ${e.message}")
         }
@@ -221,9 +243,6 @@ class PropertyRepository @Inject constructor(
 
         repositoryScope.launch {
             ensureFavoritesLoaded()
-            var scopeToSync: String? = null
-            var setToSync: Set<String> = emptySet()
-
             favoritesMutex.withLock {
                 val scopeKey = currentFavoriteScopeKey ?: resolveCurrentScopeKey().also {
                     currentFavoriteScopeKey = it
@@ -237,13 +256,9 @@ class PropertyRepository @Inject constructor(
                 _favoriteIds.value = updated
                 sessionManager.saveFavoriteIds(scopeKey, updated, isDirty = scopeKey != "guest")
                 updateFavoriteSnapshotsLocked(scopeKey, updated)
-                scopeToSync = scopeKey
-                setToSync = updated
-            }
-
-            val targetScope = scopeToSync
-            if (targetScope != null && targetScope != "guest") {
-                pushFavoritesToFirestore(targetScope, setToSync)
+                if (scopeKey != "guest") {
+                    pushFavoritesToFirestore(scopeKey, updated)
+                }
             }
         }
     }
@@ -285,6 +300,8 @@ class PropertyRepository @Inject constructor(
                         val doc = firestore.collection("properties").document(missingId).get().await()
                         if (doc.exists()) mapDocumentToUiModel(doc).copy(isFavorite = true) else null
                     } else null
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (_: Exception) {
                     null
                 } ?: knownMap[missingId]?.copy(isFavorite = true)
@@ -308,48 +325,60 @@ class PropertyRepository @Inject constructor(
      * Mengambil daftar kos yang sudah terbit (published) langsung dari Firebase Firestore.
      * Hanya menampilkan kos asli yang didaftarkan pemilik dan membersihkan sisa data dummy.
      */
-    suspend fun getPublishedProperties(): List<KosUiModel> = withContext(Dispatchers.IO) {
+    suspend fun getPublishedPropertiesResult(forceRefresh: Boolean = false): Result<List<KosUiModel>> = withContext(Dispatchers.IO) {
         ensureFavoritesLoaded()
-        val favSet = _favoriteIds.value
+        publishedPropertiesMutex.withLock {
+            val favSet = _favoriteIds.value
+            val created = _createdProperties.value
+                .filter { it.id !in DUMMY_KOS_IDS }
+                .map { it.copy(isFavorite = favSet.contains(it.id)) }
+            val cachedKnown = _knownProperties.value
+            if (!forceRefresh && cachedKnown.isNotEmpty() &&
+                (System.currentTimeMillis() - lastPublishedFetchAtMs) < 15_000L
+            ) {
+                val refreshed = cachedKnown
+                    .filter { it.id !in DUMMY_KOS_IDS }
+                    .map { it.copy(isFavorite = favSet.contains(it.id)) }
+                return@withContext Result.success(refreshed)
+            }
+            try {
+                val snapshot = firestore.collection("properties")
+                    .whereEqualTo("status", "published")
+                    .get()
+                    .await()
+
+                val combined = if (!snapshot.isEmpty) {
+                    val remoteList = snapshot.documents
+                        .filter { it.id !in DUMMY_KOS_IDS }
+                        .mapNotNull { doc ->
+                            mapDocumentToUiModel(doc).copy(
+                                isFavorite = _favoriteIds.value.contains(doc.id)
+                            )
+                        }
+                    val remoteIds = remoteList.map { it.id }.toSet()
+                    remoteList + created.filter { it.id !in remoteIds }
+                } else {
+                    created
+                }
+                _knownProperties.value = combined
+                lastPublishedFetchAtMs = System.currentTimeMillis()
+                Result.success(combined)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (BuildConfig.DEBUG) {
+                    Log.e(TAG, "Error connecting to Firestore: ${e.message}", e)
+                }
+                Result.failure(e)
+            }
+        }
+    }
+
+    suspend fun getPublishedProperties(): List<KosUiModel> {
         val created = _createdProperties.value
             .filter { it.id !in DUMMY_KOS_IDS }
-            .map { it.copy(isFavorite = favSet.contains(it.id)) }
-        try {
-            Log.d(TAG, "Fetching properties from Firebase Firestore...")
-            val snapshot = firestore.collection("properties")
-                .whereEqualTo("status", "published")
-                .get()
-                .await()
-
-            if (!snapshot.isEmpty) {
-                // Bersihkan dokumen dummy lama dari Firestore jika ada
-                snapshot.documents.forEach { doc ->
-                    if (doc.id in DUMMY_KOS_IDS) {
-                        try {
-                            firestore.collection("properties").document(doc.id).delete()
-                        } catch (_: Exception) {}
-                    }
-                }
-
-                val remoteList = snapshot.documents
-                    .filter { it.id !in DUMMY_KOS_IDS }
-                    .mapNotNull { doc ->
-                        mapDocumentToUiModel(doc).copy(
-                            isFavorite = _favoriteIds.value.contains(doc.id)
-                        )
-                    }
-                val createdIds = created.map { it.id }.toSet()
-                val combined = created + remoteList.filter { it.id !in createdIds }
-                _knownProperties.value = combined
-                return@withContext combined
-            } else {
-                _knownProperties.value = created
-                return@withContext created
-            }
-        } catch (e: Exception) {
-            Log.e(TAG, "Error connecting to Firestore: ${e.message}", e)
-            return@withContext created
-        }
+            .map { it.copy(isFavorite = _favoriteIds.value.contains(it.id)) }
+        return getPublishedPropertiesResult().getOrElse { created }
     }
 
     /**
@@ -376,9 +405,13 @@ class PropertyRepository @Inject constructor(
                                 isFavorite = _favoriteIds.value.contains(doc.id)
                             )
                         }
-                    val createdIds = created.map { it.id }.toSet()
-                    return@withContext created + remoteList.filter { it.id !in createdIds }
+                    val remoteIds = remoteList.map { it.id }.toSet()
+                    return@withContext remoteList + created.filter { it.id !in remoteIds }
+                } else {
+                    return@withContext emptyList()
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Error fetching owner properties from Firestore: ${e.message}", e)
             }
@@ -387,7 +420,7 @@ class PropertyRepository @Inject constructor(
     }
 
     /**
-     * Mendaftarkan properti kos baru ke memori reaktif dan menyinkronkan ke Firebase Firestore.
+     * Mendaftarkan properti kos baru ke Firestore lalu menyinkronkannya ke cache lokal reaktif.
      */
     suspend fun createProperty(
         ownerId: String,
@@ -405,11 +438,23 @@ class PropertyRepository @Inject constructor(
         facilities: List<String>,
         rules: List<String>,
         photoUris: List<String>,
-        contactWhatsapp: String = "6287757771142"
+        contactWhatsapp: String = "6287757771142",
+        totalRooms: Int = 0,
+        availableRooms: Int = totalRooms,
+        rooms: List<RoomUiModel> = emptyList()
     ): Result<KosUiModel> = withContext(Dispatchers.IO) {
         val newId = "kos-" + UUID.randomUUID().toString().take(8)
-        val primaryPhoto = photoUris.firstOrNull() ?: "https://images.unsplash.com/photo-1555854877-bab0e564b8d5?w=600&auto=format&fit=crop&q=80"
-        val normalizedType = if (propertyType.contains("Putri", true)) "putri" else if (propertyType.contains("Putra", true)) "putra" else "campur"
+        val shareablePhotos = photoUris.filter { ImageUploadHelper.isShareableImageUrl(it) }
+        val primaryPhoto = shareablePhotos.firstOrNull().orEmpty()
+        val extraPhotos = shareablePhotos.drop(1)
+        val normalizedType = when {
+            propertyType.contains("Putri", true) -> "putri"
+            propertyType.contains("Putra", true) -> "putra"
+            else -> "campur"
+        }
+        val cleanTotalRooms = totalRooms.coerceAtLeast(0)
+        val cleanAvailRooms = availableRooms.coerceIn(0, cleanTotalRooms)
+        val createdAtMs = System.currentTimeMillis()
 
         val newKosUiModel = KosUiModel(
             id = newId,
@@ -421,30 +466,23 @@ class PropertyRepository @Inject constructor(
             longitude = longitude,
             priceIdr = priceMonthly,
             imageUrl = primaryPhoto,
-            additionalImages = photoUris,
-            availableRooms = 4,
-            totalRooms = 4,
+            additionalImages = extraPhotos,
+            availableRooms = cleanAvailRooms,
+            totalRooms = cleanTotalRooms,
             isFavorite = _favoriteIds.value.contains(newId),
             rating = 5.0f,
             reviewCount = 0,
-            facilities = if (facilities.isNotEmpty()) facilities else listOf("WiFi", "Parkir Motor", "Dapur Bersama"),
+            facilities = facilities,
             description = description.ifBlank { "Kos nyaman dan bersih di Kota Madiun." },
             ownerName = ownerName.ifBlank { "Pemilik Kos" },
             ownerPhone = contactWhatsapp,
+            ownerId = ownerId,
             primaryBadge = "Baru Terdaftar",
-            rules = if (rules.isNotEmpty()) rules else listOf("Gerbang malam 23:00", "Kamar dilarang merokok", "Tamu lawan jenis di lobi", "Hewan peliharaan tidak diizinkan"),
-            rooms = listOf(
-                RoomUiModel(id = "$newId-r1", name = "Kamar 01", floor = "Lantai 1", typeName = "Standar", size = "3 x 3 m", priceIdr = priceMonthly, isAvailable = true),
-                RoomUiModel(id = "$newId-r2", name = "Kamar 02", floor = "Lantai 1", typeName = "Standar", size = "3 x 3 m", priceIdr = priceMonthly, isAvailable = true),
-                RoomUiModel(id = "$newId-r3", name = "Kamar 03", floor = "Lantai 1", typeName = "Standar", size = "3 x 3 m", priceIdr = priceMonthly, isAvailable = true),
-                RoomUiModel(id = "$newId-r4", name = "Kamar 04", floor = "Lantai 1", typeName = "Standar", size = "3 x 3 m", priceIdr = priceMonthly, isAvailable = true)
-            )
+            rules = rules,
+            rooms = rooms,
+            createdAt = createdAtMs
         )
 
-        // 1. Simpan di daftar lokal reaktif agar instan muncul di Beranda & Katalog
-        _createdProperties.value = listOf(newKosUiModel) + _createdProperties.value
-
-        // 2. Sinkronisasi ke Firestore
         try {
             val propData = hashMapOf(
                 "id" to newId,
@@ -463,37 +501,160 @@ class PropertyRepository @Inject constructor(
                 "contactWhatsapp" to contactWhatsapp,
                 "priceMonthlyIdr" to priceMonthly,
                 "imageUrl" to primaryPhoto,
-                "additionalImages" to photoUris,
+                "additionalImages" to extraPhotos,
                 "facilities" to facilities,
-                "totalRooms" to 4,
-                "availableRooms" to 4,
+                "totalRooms" to cleanTotalRooms,
+                "availableRooms" to cleanAvailRooms,
                 "rating" to 5.0,
+                "reviewCount" to 0,
                 "status" to "published",
-                "createdAt" to System.currentTimeMillis()
+                "createdAt" to createdAtMs
             )
             firestore.collection("properties").document(newId).set(propData).await()
-            Log.i(TAG, "Sukses menyimpan kos baru ke Firestore: $name")
+            _createdProperties.value = listOf(newKosUiModel) + _createdProperties.value.filter { it.id != newId }
+            _knownProperties.value = listOf(newKosUiModel) + _knownProperties.value.filter { it.id != newId }
+            lastPublishedFetchAtMs = System.currentTimeMillis()
+            Result.success(newKosUiModel)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            Log.w(TAG, "Sync remote Firestore gagal, properti tetap aktif di lokal: ${e.message}", e)
+            Log.e(TAG, "Gagal menyimpan kos baru ke Firestore: ${e.message}", e)
+            Result.failure(e)
         }
-
-        Result.success(newKosUiModel)
     }
 
     /**
-     * Mengambil detail lengkap kos berdasarkan ID (beserta daftar unit kamar).
+     * Memperbarui properti kos di Firestore & cache lokal secara konsisten (SYNC-06).
+     */
+    suspend fun updateProperty(
+        propertyId: String,
+        updates: Map<String, Any>,
+        transformLocal: (KosUiModel) -> KosUiModel
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        try {
+            firestore.collection("properties").document(propertyId).update(updates).await()
+            _createdProperties.value = _createdProperties.value.map {
+                if (it.id == propertyId) transformLocal(it) else it
+            }
+            _knownProperties.value = _knownProperties.value.map {
+                if (it.id == propertyId) transformLocal(it) else it
+            }
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "Gagal memperbarui properti $propertyId: ${e.message}", e)
+            Result.failure(e)
+        }
+    }
+
+    /**
+     * Menghapus properti kos, seluruh subkoleksi rooms, & kode kamar terkait dari Firestore dan cache lokal (SYNC-03/06).
+     */
+    suspend fun deleteProperty(propertyId: String): Result<List<String>> = withContext(Dispatchers.IO) {
+        try {
+            val propRef = firestore.collection("properties").document(propertyId)
+            val roomsSnap = propRef.collection("rooms").get().await()
+            val removedRoomCodes = mutableListOf<String>()
+            for (roomDoc in roomsSnap.documents) {
+                val rCode = roomDoc.getString("roomCode").orEmpty().trim()
+                if (rCode.isNotBlank()) {
+                    removedRoomCodes.add(rCode)
+                    try {
+                        firestore.collection("room_codes").document(rCode).delete().await()
+                    } catch (_: Exception) {}
+                }
+                roomDoc.reference.delete().await()
+            }
+            propRef.delete().await()
+            _createdProperties.value = _createdProperties.value.filter { it.id != propertyId }
+            _knownProperties.value = _knownProperties.value.filter { it.id != propertyId }
+            Result.success(removedRoomCodes)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "Gagal menghapus properti $propertyId: ${e.message}", e)
+            Result.failure(e)
+        }
+    }
+
+    /**
+     * Menyinkronkan totalRooms & availableRooms ke Firestore dan cache lokal pasca perubahan kamar/klaim (SYNC-04).
+     */
+    suspend fun updatePropertyRoomCounts(
+        propertyId: String,
+        totalRooms: Int,
+        availableRooms: Int
+    ) = withContext(Dispatchers.IO) {
+        if (propertyId.isBlank()) return@withContext
+        val safeTotal = totalRooms.coerceAtLeast(0)
+        val safeAvailable = availableRooms.coerceIn(0, safeTotal)
+        try {
+            firestore.collection("properties").document(propertyId)
+                .update(mapOf("totalRooms" to safeTotal, "availableRooms" to safeAvailable))
+                .await()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Sync room counts ke Firestore tertunda: ${e.message}")
+        }
+        _createdProperties.value = _createdProperties.value.map {
+            if (it.id == propertyId) it.copy(totalRooms = safeTotal, availableRooms = safeAvailable) else it
+        }
+        _knownProperties.value = _knownProperties.value.map {
+            if (it.id == propertyId) it.copy(totalRooms = safeTotal, availableRooms = safeAvailable) else it
+        }
+    }
+
+    /**
+     * Mengambil detail lengkap kos berdasarkan ID (beserta subkoleksi unit kamar nyata dari Firestore).
      */
     suspend fun getPropertyDetail(kosId: String): KosUiModel? = withContext(Dispatchers.IO) {
         ensureFavoritesLoaded()
-        if (kosId in DUMMY_KOS_IDS) return@withContext null
+        if (kosId.isBlank() || kosId in DUMMY_KOS_IDS) return@withContext null
         val isFav = _favoriteIds.value.contains(kosId)
         try {
-            val doc = firestore.collection("properties").document(kosId).get().await()
+            val docRef = firestore.collection("properties").document(kosId)
+            val doc = docRef.get().await()
             if (doc.exists()) {
-                val kos = mapDocumentToUiModel(doc).copy(isFavorite = isFav)
+                val basePrice = (doc.getLong("priceMonthlyIdr") ?: doc.getLong("priceIdr") ?: 0L).toInt()
+                val realRooms = try {
+                    val roomsSnap = docRef.collection("rooms").get().await()
+                    roomsSnap.documents.mapNotNull { roomDoc ->
+                        val roomName = roomDoc.getString("name") ?: return@mapNotNull null
+                        val status = roomDoc.getString("status")
+                        val uiStatus = RoomStatusUtils.toUiStatus(status)
+                        val isAvail = RoomStatusUtils.isAvailable(status)
+                        val rFac = (roomDoc.get("facilities") as? List<*>)?.mapNotNull { it?.toString() } ?: emptyList()
+                        val typeLabel = when (uiStatus) {
+                            RoomStatusUtils.UI_MAINTENANCE -> "Sedang Perbaikan"
+                            RoomStatusUtils.UI_AVAILABLE -> "Tersedia"
+                            else -> "Terisi"
+                        }
+                        RoomUiModel(
+                            id = roomDoc.id,
+                            name = roomName,
+                            floor = roomDoc.getString("floor") ?: "Lantai 1",
+                            typeName = roomDoc.getString("roomType") ?: typeLabel,
+                            size = roomDoc.getString("size") ?: "3 x 3 m",
+                            priceIdr = (roomDoc.getLong("priceMonthlyIdr") ?: basePrice.toLong()).toInt(),
+                            isAvailable = isAvail,
+                            facilities = rFac
+                        )
+                    }.sortedBy { it.name }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.w(TAG, "Gagal memuat subkoleksi rooms untuk $kosId: ${e.message}")
+                    emptyList()
+                }
+                val kos = mapDocumentToUiModel(doc, realRooms).copy(isFavorite = isFav)
                 _knownProperties.value = listOf(kos) + _knownProperties.value.filter { it.id != kos.id }
                 return@withContext kos
             }
+            return@withContext null
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.e(TAG, "Error fetching property detail from Firestore: ${e.message}", e)
         }
@@ -505,22 +666,36 @@ class PropertyRepository @Inject constructor(
         return@withContext localMatch?.copy(isFavorite = isFav)
     }
 
-    private fun mapDocumentToUiModel(doc: DocumentSnapshot): KosUiModel {
+    private fun mapDocumentToUiModel(
+        doc: DocumentSnapshot,
+        realRooms: List<RoomUiModel> = emptyList()
+    ): KosUiModel {
         val id = doc.getString("id") ?: doc.id
-        val name = doc.getString("name") ?: "Kos Madiun"
+        val name = doc.getString("name") ?: "Kos KOSIN"
         val propertyType = doc.getString("propertyType") ?: "campur"
         val district = doc.getString("district") ?: "Taman"
         val address = doc.getString("address") ?: "Kota Madiun"
         val latitude = doc.getDouble("latitude") ?: -7.6298
         val longitude = doc.getDouble("longitude") ?: 111.5239
-        val priceIdr = (doc.getLong("priceMonthlyIdr") ?: doc.getLong("priceIdr") ?: 650000L).toInt()
-        val defaultImage = doc.getString("imageUrl") ?: "file:///android_asset/kos_putra_madiun_jaya.png"
-        val facilities = (doc.get("facilities") as? List<*>)?.mapNotNull { it?.toString() } ?: listOf("WiFi", "AC", "KM Dalam")
-        val totalRooms = (doc.getLong("totalRooms") ?: 4L).toInt()
-        val availableRooms = (doc.getLong("availableRooms") ?: 2L).toInt()
-        val rating = (doc.getDouble("rating") ?: 4.8).toFloat()
+        val priceIdr = (doc.getLong("priceMonthlyIdr") ?: doc.getLong("priceIdr") ?: 0L).toInt()
+        val defaultImage = doc.getString("imageUrl") ?: ""
+        val additionalImages = (doc.get("additionalImages") as? List<*>)
+            ?.mapNotNull { it?.toString()?.takeIf { url -> url.isNotBlank() && url != defaultImage } }
+            ?: emptyList()
+        val facilities = (doc.get("facilities") as? List<*>)?.mapNotNull { it?.toString() } ?: emptyList()
+        val docTotalRooms = (doc.getLong("totalRooms") ?: 0L).toInt()
+        val docAvailableRooms = (doc.getLong("availableRooms") ?: docTotalRooms.toLong()).toInt()
+        val totalRooms = if (realRooms.isNotEmpty()) realRooms.size else docTotalRooms
+        val availableRooms = if (realRooms.isNotEmpty()) realRooms.count { it.isAvailable } else docAvailableRooms
+        val rating = (doc.getDouble("rating") ?: 5.0).toFloat()
+        val reviewCount = (doc.getLong("reviewCount") ?: 0L).toInt()
         val rules = (doc.get("rules") as? List<*>)?.mapNotNull { it?.toString() }?.filter { it.isNotBlank() }
-            ?: listOf("Gerbang malam 23:00", "Kamar dilarang merokok", "Tamu lawan jenis di lobi", "Hewan peliharaan tidak diizinkan")
+            ?: emptyList()
+        val createdAt = when (val raw = doc.get("createdAt")) {
+            is Number -> raw.toLong()
+            is com.google.firebase.Timestamp -> raw.toDate().time
+            else -> 0L
+        }
 
         return KosUiModel(
             id = id,
@@ -532,25 +707,139 @@ class PropertyRepository @Inject constructor(
             longitude = longitude,
             priceIdr = priceIdr,
             imageUrl = defaultImage,
+            additionalImages = additionalImages,
             availableRooms = availableRooms,
             totalRooms = totalRooms,
             isFavorite = _favoriteIds.value.contains(id),
             rating = rating,
-            reviewCount = 18,
+            reviewCount = reviewCount,
             primaryBadge = doc.getString("primaryBadge") ?: "Baru Terdaftar",
             secondaryBadge = doc.getString("secondaryBadge") ?: propertyType.replaceFirstChar { it.uppercase() },
             facilities = facilities,
-            description = doc.getString("description") ?: "Kos nyaman, bersih, dan aman di lingkungan strategis Kota Madiun.",
-            ownerName = doc.getString("ownerName") ?: "Pemilik Kos Madiun",
-            ownerPhone = doc.getString("contactWhatsapp") ?: doc.getString("ownerPhone") ?: "6287757771142",
+            description = doc.getString("description") ?: "Kos nyaman dan strategis di Kota Madiun.",
+            ownerName = doc.getString("ownerName") ?: "Pemilik Kos",
+            ownerPhone = doc.getString("contactWhatsapp") ?: doc.getString("ownerPhone") ?: "",
+            ownerId = doc.getString("ownerId").orEmpty(),
             rules = rules,
-            rooms = listOf(
-                RoomUiModel(id = "$id-r1", name = "Kamar A1", floor = "Lantai 1", typeName = "Tipe Standar", size = "3 x 3 m", priceIdr = priceIdr, isAvailable = true),
-                RoomUiModel(id = "$id-r2", name = "Kamar A2", floor = "Lantai 1", typeName = "Tipe Standar", size = "3 x 3 m", priceIdr = priceIdr, isAvailable = true),
-                RoomUiModel(id = "$id-r3", name = "Kamar A3", floor = "Lantai 1", typeName = "Tipe Standar", size = "3 x 3 m", priceIdr = priceIdr, isAvailable = false),
-                RoomUiModel(id = "$id-r4", name = "Kamar A4", floor = "Lantai 1", typeName = "Tipe Standar", size = "3 x 3 m", priceIdr = priceIdr, isAvailable = false)
-            )
+            rooms = realRooms,
+            createdAt = createdAt
         )
+    }
+
+    suspend fun submitInquiry(
+        kos: KosUiModel,
+        applicantName: String,
+        applicantPhone: String,
+        message: String
+    ): Result<KosInquiryItem> = withContext(Dispatchers.IO) {
+        val uid = firebaseAuth.currentUser?.uid
+            ?: return@withContext Result.failure(Exception("Silakan masuk ke akun KOSIN terlebih dahulu untuk mengirim pengajuan minat."))
+        val trimmedName = applicantName.trim()
+        if (trimmedName.length < 3) {
+            return@withContext Result.failure(Exception("Nama lengkap minimal 3 karakter."))
+        }
+        val phoneCheck = PhoneValidator.validateIndonesianPhone(applicantPhone)
+        if (!phoneCheck.isValid || phoneCheck.normalizedE164.isNullOrBlank()) {
+            return@withContext Result.failure(Exception(phoneCheck.errorMessage ?: "Nomor WhatsApp tidak valid."))
+        }
+        val cleanKosId = kos.id.trim()
+        if (cleanKosId.isBlank()) {
+            return@withContext Result.failure(Exception("Data kos tidak valid."))
+        }
+
+        try {
+            val resolvedOwnerId = kos.ownerId.ifBlank {
+                runCatching {
+                    firestore.collection("properties").document(cleanKosId).get().await().getString("ownerId").orEmpty()
+                }.getOrDefault("")
+            }
+            val inquiryId = "inq-${System.currentTimeMillis()}-${UUID.randomUUID().toString().take(6)}"
+            val createdAtMs = System.currentTimeMillis()
+            val cleanMessage = message.trim().ifBlank {
+                "Halo, saya tertarik dengan ${kos.name} dan ingin mengajukan minat sewa."
+            }
+            val payload = hashMapOf(
+                "id" to inquiryId,
+                "userId" to uid,
+                "ownerId" to resolvedOwnerId,
+                "kosId" to cleanKosId,
+                "kosName" to kos.name,
+                "kosAddress" to kos.address,
+                "kosImageUrl" to kos.imageUrl,
+                "priceMonthlyIdr" to kos.priceIdr,
+                "applicantName" to trimmedName,
+                "applicantPhone" to phoneCheck.normalizedE164,
+                "message" to cleanMessage,
+                "status" to "Menunggu",
+                "createdAt" to createdAtMs
+            )
+            firestore.collection("inquiries").document(inquiryId).set(payload).await()
+            Result.success(
+                KosInquiryItem(
+                    id = inquiryId,
+                    kosId = cleanKosId,
+                    kosName = kos.name,
+                    kosAddress = kos.address,
+                    kosImageUrl = kos.imageUrl,
+                    priceMonthlyIdr = kos.priceIdr,
+                    ownerId = resolvedOwnerId,
+                    userId = uid,
+                    applicantName = trimmedName,
+                    applicantPhone = phoneCheck.normalizedE164,
+                    message = cleanMessage,
+                    status = "Menunggu",
+                    createdAt = createdAtMs
+                )
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "Gagal mengirim pengajuan minat ke Firestore: ${e.message}", e)
+            Result.failure(
+                Exception("Gagal mengirim pengajuan minat: ${e.localizedMessage ?: "Periksa koneksi internet Anda."}")
+            )
+        }
+    }
+
+    suspend fun getUserInquiries(): Result<List<KosInquiryItem>> = withContext(Dispatchers.IO) {
+        val uid = firebaseAuth.currentUser?.uid
+            ?: return@withContext Result.failure(Exception("Silakan masuk terlebih dahulu untuk melihat riwayat pengajuan."))
+        try {
+            val snapshot = firestore.collection("inquiries")
+                .whereEqualTo("userId", uid)
+                .get()
+                .await()
+            val list = snapshot.documents.map { doc ->
+                val createdAt = when (val raw = doc.get("createdAt")) {
+                    is Number -> raw.toLong()
+                    is com.google.firebase.Timestamp -> raw.toDate().time
+                    else -> 0L
+                }
+                KosInquiryItem(
+                    id = doc.getString("id") ?: doc.id,
+                    kosId = doc.getString("kosId").orEmpty(),
+                    kosName = doc.getString("kosName").orEmpty(),
+                    kosAddress = doc.getString("kosAddress").orEmpty(),
+                    kosImageUrl = doc.getString("kosImageUrl").orEmpty(),
+                    priceMonthlyIdr = (doc.getLong("priceMonthlyIdr") ?: 0L).toInt(),
+                    ownerId = doc.getString("ownerId").orEmpty(),
+                    userId = doc.getString("userId").orEmpty(),
+                    applicantName = doc.getString("applicantName").orEmpty(),
+                    applicantPhone = doc.getString("applicantPhone").orEmpty(),
+                    message = doc.getString("message").orEmpty(),
+                    status = doc.getString("status").orEmpty().ifBlank { "Menunggu" },
+                    createdAt = createdAt
+                )
+            }.sortedByDescending { it.createdAt }
+            Result.success(list)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "Gagal memuat riwayat pengajuan kos: ${e.message}", e)
+            Result.failure(
+                Exception("Gagal memuat riwayat pengajuan: ${e.localizedMessage ?: "Periksa koneksi internet Anda."}")
+            )
+        }
     }
 
     /**

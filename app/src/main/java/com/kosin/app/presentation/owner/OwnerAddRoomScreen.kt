@@ -659,6 +659,9 @@ fun OwnerAddRoomScreen(
                         photoUri = selectedPhotoUri,
                         tenantName = finalTenantName,
                         tenantPhone = finalTenantPhone,
+                        onError = { errMsg ->
+                            Toast.makeText(context, errMsg, Toast.LENGTH_LONG).show()
+                        },
                         onSuccess = {
                             Toast.makeText(context, "$cleanName berhasil ditambahkan ke ${currentSelectedProperty.name}!", Toast.LENGTH_SHORT).show()
                             onSaveSuccess()

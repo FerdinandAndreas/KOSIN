@@ -34,7 +34,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.filled.Apartment
 import androidx.compose.material.icons.filled.Bed
 import androidx.compose.material.icons.filled.CheckCircle
@@ -80,6 +79,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import com.kosin.app.R
 import com.kosin.app.core.theme.PlusJakartaSansFamily
 import com.kosin.app.core.util.CurrencyUtils
 import com.kosin.app.data.remote.dto.KosUiModel
@@ -142,6 +142,7 @@ fun OwnerDashboardScreen(
     val roomsList by viewModel.roomsList.collectAsState()
     val invoicesList by viewModel.invoicesList.collectAsState()
     val chatConversations by viewModel.chatConversations.collectAsState()
+    val activities by viewModel.activities.collectAsState()
 
     // State pencarian
     var searchQuery by remember { mutableStateOf("") }
@@ -157,30 +158,21 @@ fun OwnerDashboardScreen(
                 status = inv.status,
                 amountIdr = inv.amountIdr,
                 dueDate = inv.dueDate,
-                chatId = when {
-                    inv.tenantName.contains("Andi", ignoreCase = true) -> "andi"
-                    inv.tenantName.contains("Naufal", ignoreCase = true) -> "naufal"
-                    inv.tenantName.contains("Seto", ignoreCase = true) -> "seto"
-                    inv.tenantName.contains("Iqbal", ignoreCase = true) -> "iqbal"
-                    inv.tenantName.contains("Ahmad", ignoreCase = true) -> "ahmad"
-                    inv.tenantName.contains("Dedi", ignoreCase = true) -> "dedi"
-                    inv.tenantName.contains("Bagas", ignoreCase = true) -> "bagas"
-                    inv.tenantName.contains("Cahyo", ignoreCase = true) -> "cahyo"
-                    else -> inv.chatId.ifBlank { "naufal" }
-                }
+                chatId = inv.chatId
             )
         }.toMutableList()
 
         chatConversations.filter { !it.isOfficial }.forEach { chat ->
             if (list.none { it.name.contains(chat.name, ignoreCase = true) || chat.name.contains(it.name, ignoreCase = true) }) {
+                val fallbackPropName = featuredKos.name.ifBlank { ownerProperties.firstOrNull()?.name.orEmpty() }.ifBlank { "Properti Kos" }
                 list.add(
                     OwnerTenantSearchItem(
                         id = "chat-${chat.id}",
                         name = chat.name,
-                        roomInfo = "Kos Putra Mandiri - ${chat.roomTag}",
+                        roomInfo = "$fallbackPropName - ${chat.roomTag}",
                         status = "Sewa Aktif",
-                        amountIdr = 650000,
-                        dueDate = "10 Nov 2026",
+                        amountIdr = featuredKos.priceIdr,
+                        dueDate = "-",
                         chatId = chat.id
                     )
                 )
@@ -316,8 +308,9 @@ fun OwnerDashboardScreen(
                             onClick = onSwitchToSeekerMode
                         )
                         HeaderCircleButton(
-                            icon = Icons.AutoMirrored.Filled.Chat,
-                            contentDescription = "Chat",
+                            painterRes = R.drawable.ic_whatsapp,
+                            iconTint = Color(0xFF16A34A),
+                            contentDescription = "WhatsApp Penghuni",
                             onClick = onNavigateToChat
                         )
                         HeaderCircleButton(
@@ -437,9 +430,9 @@ fun OwnerDashboardScreen(
                         .offset(y = (-10).dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    val effectiveTotalProps = if (totalProperties > 0) totalProperties else ownerProperties.size.coerceAtLeast(1)
-                    val effectiveAvailRooms = if (availableRooms > 0) availableRooms else (if (featuredKos.availableRooms > 0) featuredKos.availableRooms else 3)
-                    val effectiveOccRooms = if (occupiedRooms > 0) occupiedRooms else (if (featuredKos.totalRooms > effectiveAvailRooms) featuredKos.totalRooms - effectiveAvailRooms else 8)
+                    val effectiveTotalProps = totalProperties.coerceAtLeast(ownerProperties.size)
+                    val effectiveAvailRooms = availableRooms
+                    val effectiveOccRooms = occupiedRooms
 
                     // Baris 1: Total Properti (Kos Dimiliki) & Total Properti (Siap Dihuni)
                     Row(
@@ -753,7 +746,7 @@ fun OwnerDashboardScreen(
 
                                     val displayTotalRooms = featuredKos.totalRooms
                                     val displayAvailRooms = featuredKos.availableRooms
-                                    val displayOccupiedRooms = (featuredKos.totalRooms - featuredKos.availableRooms).coerceAtLeast(0)
+                                    val displayOccupiedRooms = viewModel.getOccupiedCountForProperty(featuredKos)
 
                                     // Baris 3 Stat Kamar (Total | Tersedia | Terisi) Sesuai Daftar Kamar Riil
                                     Row(
@@ -853,7 +846,7 @@ fun OwnerDashboardScreen(
 
                                     Column {
                                         Text(
-                                            text = "5",
+                                            text = overdueInvoices.toString(),
                                             fontFamily = PlusJakartaSansFamily,
                                             fontSize = 18.sp,
                                             fontWeight = FontWeight.Bold,
@@ -915,7 +908,7 @@ fun OwnerDashboardScreen(
 
                             Spacer(modifier = Modifier.height(10.dp))
 
-                            if (viewModel.activities.isEmpty()) {
+                            if (activities.isEmpty()) {
                                 Text(
                                     text = "Belum ada aktivitas terbaru.",
                                     fontFamily = PlusJakartaSansFamily,
@@ -924,7 +917,7 @@ fun OwnerDashboardScreen(
                                     modifier = Modifier.padding(vertical = 8.dp)
                                 )
                             } else {
-                                viewModel.activities.forEach { activity ->
+                                activities.forEach { activity ->
                                     ActivityRowItem(item = activity)
                                     Spacer(modifier = Modifier.height(8.dp))
                                 }
@@ -1240,22 +1233,22 @@ private fun TenantSearchResultCard(
                         onClick = onChatClick,
                         modifier = Modifier.height(32.dp),
                         shape = RoundedCornerShape(16.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEDE8FF)),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDCFCE7)),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Filled.Chat,
+                            painter = androidx.compose.ui.res.painterResource(id = R.drawable.ic_whatsapp),
                             contentDescription = null,
-                            tint = PrimaryPurple,
+                            tint = Color(0xFF16A34A),
                             modifier = Modifier.size(14.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = "Chat",
+                            text = "WhatsApp",
                             fontFamily = PlusJakartaSansFamily,
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold,
-                            color = PrimaryPurple
+                            color = Color(0xFF15803D)
                         )
                     }
 
@@ -1578,7 +1571,9 @@ private fun CategorySubHeader(
 
 @Composable
 private fun HeaderCircleButton(
-    icon: ImageVector,
+    icon: ImageVector? = null,
+    painterRes: Int? = null,
+    iconTint: Color = PrimaryPurple,
     contentDescription: String,
     onClick: () -> Unit
 ) {
@@ -1590,12 +1585,21 @@ private fun HeaderCircleButton(
             .clickable { onClick() },
         contentAlignment = Alignment.Center
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = contentDescription,
-            tint = PrimaryPurple,
-            modifier = Modifier.size(18.dp)
-        )
+        if (painterRes != null) {
+            Icon(
+                painter = androidx.compose.ui.res.painterResource(id = painterRes),
+                contentDescription = contentDescription,
+                tint = iconTint,
+                modifier = Modifier.size(19.dp)
+            )
+        } else if (icon != null) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = iconTint,
+                modifier = Modifier.size(18.dp)
+            )
+        }
     }
 }
 

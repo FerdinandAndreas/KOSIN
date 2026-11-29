@@ -93,12 +93,12 @@ class FavoriteViewModel @Inject constructor(
 
         val totalSemua = allFavs.size
         val totalTersedia = allFavs.count { it.availableRooms > 0 }
-        val totalPenuh = allFavs.count { it.availableRooms == 0 }
+        val totalPenuh = allFavs.count { it.availableRooms <= 0 }
 
         // Filter status kamar (Semua / Tersedia / Penuh)
         val statusFiltered = when (status) {
             "Tersedia" -> allFavs.filter { it.availableRooms > 0 }
-            "Penuh" -> allFavs.filter { it.availableRooms == 0 }
+            "Penuh" -> allFavs.filter { it.availableRooms <= 0 }
             else -> allFavs
         }
 

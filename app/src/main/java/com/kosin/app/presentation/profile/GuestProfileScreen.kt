@@ -60,7 +60,6 @@ private val ProfileBg = Color(0xFFFFFFFF)
 fun GuestProfileScreen(
     onNavigateToLogin: () -> Unit,
     onNavigateToRegister: () -> Unit,
-    onDemoLogin: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current

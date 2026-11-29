@@ -1,5 +1,6 @@
 package com.kosin.app.presentation.map
 
+import android.Manifest
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -10,7 +11,9 @@ import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.BitmapDrawable
-import android.location.Geocoder
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -54,8 +57,12 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -64,10 +71,12 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -93,11 +102,17 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.kosin.app.core.theme.PlusJakartaSansFamily
+import com.kosin.app.core.util.BindMapViewLifecycle
 import com.kosin.app.core.util.CurrencyUtils
+import com.kosin.app.core.util.KosFilterUtils
+import com.kosin.app.core.util.MapLocationHelper
 import com.kosin.app.data.remote.dto.KosUiModel
 import com.kosin.app.presentation.catalog.FilterBottomSheet
-import com.kosin.app.presentation.home.HomeUiState
-import com.kosin.app.presentation.home.HomeViewModel
+import kotlinx.coroutines.launch
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
 import org.osmdroid.events.MapEventsReceiver
 import org.osmdroid.tileprovider.tilesource.ITileSource
 import org.osmdroid.tileprovider.tilesource.OnlineTileSourceBase
@@ -110,59 +125,37 @@ import org.osmdroid.views.overlay.MapEventsOverlay
 import org.osmdroid.views.overlay.Marker
 
 // ============================================================================
-// Tile Sources Google Maps Asli (Realistis, Tajam & Presisi)
+// Tile Sources Terbuka Resmi Berbasis HTTPS (OpenStreetMap & OpenTopoMap)
 // ============================================================================
-private val GoogleMapsRoadmapSource = object : OnlineTileSourceBase(
-    "GoogleMapsRoadmap",
-    0, 20, 256, ".png",
+private val OsmHumanitarianSource = object : OnlineTileSourceBase(
+    "OSMHumanitarian",
+    0, 19, 256, ".png",
     arrayOf(
-        "https://mt0.google.com/vt/lyrs=m",
-        "https://mt1.google.com/vt/lyrs=m",
-        "https://mt2.google.com/vt/lyrs=m",
-        "https://mt3.google.com/vt/lyrs=m"
+        "https://a.tile.openstreetmap.fr/hot/",
+        "https://b.tile.openstreetmap.fr/hot/"
     )
 ) {
     override fun getTileURLString(pMapTileIndex: Long): String {
         val zoom = MapTileIndex.getZoom(pMapTileIndex)
         val x = MapTileIndex.getX(pMapTileIndex)
         val y = MapTileIndex.getY(pMapTileIndex)
-        return "$baseUrl&x=$x&y=$y&z=$zoom"
+        return "$baseUrl$zoom/$x/$y$mImageFilenameEnding"
     }
 }
 
-private val GoogleMapsSatelliteSource = object : OnlineTileSourceBase(
-    "GoogleMapsSatellite",
-    0, 20, 256, ".jpg",
+private val CyclOsmTerrainSource = object : OnlineTileSourceBase(
+    "CyclOSM",
+    0, 19, 256, ".png",
     arrayOf(
-        "https://mt0.google.com/vt/lyrs=y",
-        "https://mt1.google.com/vt/lyrs=y",
-        "https://mt2.google.com/vt/lyrs=y",
-        "https://mt3.google.com/vt/lyrs=y"
+        "https://a.tile-cyclosm.openstreetmap.fr/cyclosm/",
+        "https://b.tile-cyclosm.openstreetmap.fr/cyclosm/"
     )
 ) {
     override fun getTileURLString(pMapTileIndex: Long): String {
         val zoom = MapTileIndex.getZoom(pMapTileIndex)
         val x = MapTileIndex.getX(pMapTileIndex)
         val y = MapTileIndex.getY(pMapTileIndex)
-        return "$baseUrl&x=$x&y=$y&z=$zoom"
-    }
-}
-
-private val GoogleMapsTerrainSource = object : OnlineTileSourceBase(
-    "GoogleMapsTerrain",
-    0, 20, 256, ".png",
-    arrayOf(
-        "https://mt0.google.com/vt/lyrs=p",
-        "https://mt1.google.com/vt/lyrs=p",
-        "https://mt2.google.com/vt/lyrs=p",
-        "https://mt3.google.com/vt/lyrs=p"
-    )
-) {
-    override fun getTileURLString(pMapTileIndex: Long): String {
-        val zoom = MapTileIndex.getZoom(pMapTileIndex)
-        val x = MapTileIndex.getX(pMapTileIndex)
-        val y = MapTileIndex.getY(pMapTileIndex)
-        return "$baseUrl&x=$x&y=$y&z=$zoom"
+        return "$baseUrl$zoom/$x/$y$mImageFilenameEnding"
     }
 }
 
@@ -239,82 +232,176 @@ private fun MapFilterFunnelIcon(
 fun MapScreen(
     onNavigateToDetail: (kosId: String) -> Unit,
     modifier: Modifier = Modifier,
-    viewModel: HomeViewModel = hiltViewModel()
+    viewModel: MapViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val selectedDistrict by viewModel.selectedDistrict.collectAsState()
+    val selectedType by viewModel.selectedType.collectAsState()
+    val minPrice by viewModel.minPrice.collectAsState()
+    val maxPrice by viewModel.maxPrice.collectAsState()
+    val selectedFacilities by viewModel.selectedFacilities.collectAsState()
+    val sortBy by viewModel.sortBy.collectAsState()
+
     val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
     val keyboardController = LocalSoftwareKeyboardController.current
 
+    val allProperties = when (val state = uiState) {
+        is MapUiState.Success -> state.allProperties
+        else -> emptyList()
+    }
     val kosPins = when (val state = uiState) {
-        is HomeUiState.Success -> state.allProperties
+        is MapUiState.Success -> state.filteredProperties
         else -> emptyList()
     }
 
     var selectedKos by remember { mutableStateOf<KosUiModel?>(null) }
     var mapViewInstance by remember { mutableStateOf<MapView?>(null) }
-    var selectedDistrictChip by remember { mutableStateOf("Kartoharjo") }
-    var searchQuery by remember { mutableStateOf("Kartoharjo, Madiun") }
+    val markerBitmapCache = remember { mutableMapOf<String, BitmapDrawable>() }
+    var selectedDistrictChip by remember { mutableStateOf("Semua") }
+    var searchQuery by remember { mutableStateOf("") }
     var showFilterSheet by remember { mutableStateOf(false) }
+    var showSortMenu by remember { mutableStateOf(false) }
     var showLayerSheet by remember { mutableStateOf(false) }
 
-    // Lapisan Peta Aktif (Default: Google Maps Asli)
-    var currentTileSource by remember { mutableStateOf<ITileSource>(GoogleMapsRoadmapSource) }
+    // Lapisan Peta Aktif (Default: OpenStreetMap MAPNIK resmi)
+    var currentTileSource by remember { mutableStateOf<ITileSource>(TileSourceFactory.MAPNIK) }
 
-    // Titik Pusat Default
+    // Titik Pusat Default (Alun-alun / Pusat Kota Madiun)
     val defaultCenter = remember { GeoPoint(-7.625120, 111.528410) }
 
-    androidx.compose.runtime.LaunchedEffect(Unit) {
-        viewModel.loadProperties()
-    }
+    BindMapViewLifecycle(mapViewInstance)
 
-    // Otomatis pilih kos pertama untuk pratinjau seperti mockup Figma Image 2
-    androidx.compose.runtime.LaunchedEffect(kosPins) {
-        if (selectedKos == null && kosPins.isNotEmpty()) {
-            selectedKos = kosPins.firstOrNull()
+    fun moveToBestCurrentLocation(requestIfMissing: Boolean = false, launcher: (() -> Unit)? = null) {
+        if (!MapLocationHelper.hasLocationPermission(context)) {
+            if (requestIfMissing && launcher != null) {
+                launcher()
+            } else {
+                mapViewInstance?.controller?.animateTo(defaultCenter)
+                mapViewInstance?.controller?.setZoom(15.2)
+            }
+            return
+        }
+        val gpsPoint = MapLocationHelper.getBestLastKnownPoint(context)
+        if (gpsPoint != null) {
+            mapViewInstance?.controller?.animateTo(gpsPoint)
+            mapViewInstance?.controller?.setZoom(16.0)
+        } else {
+            mapViewInstance?.controller?.animateTo(defaultCenter)
+            mapViewInstance?.controller?.setZoom(15.2)
+            Toast.makeText(context, "Lokasi GPS belum tersedia, menampilkan pusat Kota Madiun.", Toast.LENGTH_SHORT).show()
         }
     }
 
-    // Fungsi Pencarian Lokasi Realistis
+    val locationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { grants ->
+        val granted = grants[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+            grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        if (granted) {
+            moveToBestCurrentLocation()
+        } else {
+            mapViewInstance?.controller?.animateTo(defaultCenter)
+            mapViewInstance?.controller?.setZoom(15.2)
+            Toast.makeText(context, "Izin lokasi ditolak, menampilkan pusat Kota Madiun.", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        viewModel.loadProperties()
+    }
+
+    LaunchedEffect(kosPins, selectedKos, mapViewInstance) {
+        val mapView = mapViewInstance ?: return@LaunchedEffect
+        updateMapMarkers(
+            context = context,
+            mapView = mapView,
+            kosList = kosPins,
+            selectedKos = selectedKos,
+            iconCache = markerBitmapCache
+        ) { kos ->
+            selectedKos = kos
+            mapView.controller.animateTo(GeoPoint(kos.latitude, kos.longitude))
+        }
+    }
+
+    // Sinkronkan pratinjau terpilih terhadap daftar pin yang lolos filter/urutkan
+    LaunchedEffect(kosPins) {
+        selectedKos = when {
+            kosPins.isEmpty() -> null
+            selectedKos == null -> kosPins.firstOrNull()
+            kosPins.none { it.id == selectedKos?.id } -> kosPins.firstOrNull()
+            else -> kosPins.firstOrNull { it.id == selectedKos?.id }
+        }
+    }
+
+    // Fungsi Pencarian Lokasi Asinkron (Dispatchers.IO / GeocodeListener API 33+ agar tidak blokir Main Thread)
     fun performLocationSearch(query: String) {
         val q = query.trim().lowercase()
         if (q.isBlank()) return
 
-        val targetPoint = resolveLocationPoint(q, context)
-        if (targetPoint != null) {
-            val isRegional = q.contains("magetan") || q.contains("ngawi") || q.contains("ponorogo") || q.contains("caruban")
-            mapViewInstance?.controller?.animateTo(targetPoint)
-            mapViewInstance?.controller?.setZoom(if (isRegional) 14.0 else 15.8)
-
-            val matchingKos = kosPins.find {
-                it.district.contains(q, ignoreCase = true) ||
+        val matchingKos = kosPins.find {
+            it.district.contains(q, ignoreCase = true) ||
                 it.name.contains(q, ignoreCase = true) ||
                 it.address.contains(q, ignoreCase = true)
+        } ?: allProperties.find {
+            it.district.contains(q, ignoreCase = true) ||
+                it.name.contains(q, ignoreCase = true) ||
+                it.address.contains(q, ignoreCase = true)
+        }
+
+        val knownPoint = KNOWN_LOCATIONS.entries.firstOrNull { (key, _) -> q.contains(key) }?.value
+        if (knownPoint != null) {
+            val isRegional = q.contains("magetan") || q.contains("ngawi") || q.contains("ponorogo") || q.contains("caruban")
+            mapViewInstance?.controller?.animateTo(knownPoint)
+            mapViewInstance?.controller?.setZoom(if (isRegional) 14.0 else 15.8)
+            if (matchingKos != null && kosPins.any { it.id == matchingKos.id }) {
+                selectedKos = matchingKos
             }
-            selectedKos = matchingKos
+            return
+        }
+
+        coroutineScope.launch {
+            val geocodedPoint = MapLocationHelper.geocodeQuery(context, query)
+                ?: matchingKos?.let { GeoPoint(it.latitude, it.longitude) }
+            if (geocodedPoint != null) {
+                val isRegional = q.contains("magetan") || q.contains("ngawi") || q.contains("ponorogo") || q.contains("caruban")
+                mapViewInstance?.controller?.animateTo(geocodedPoint)
+                mapViewInstance?.controller?.setZoom(if (isRegional) 14.0 else 15.8)
+                if (matchingKos != null && kosPins.any { it.id == matchingKos.id }) {
+                    selectedKos = matchingKos
+                }
+            }
         }
     }
 
     // Modal Filter Bottom Sheet jika dibuka dari Peta
     if (showFilterSheet) {
         FilterBottomSheet(
-            currentMinPrice = 350000,
-            currentMaxPrice = 2000000,
-            currentType = "Semua",
-            currentDistrict = selectedDistrictChip,
-            currentFacilities = emptySet(),
+            currentMinPrice = minPrice,
+            currentMaxPrice = maxPrice,
+            currentType = selectedType,
+            currentDistrict = selectedDistrict,
+            currentFacilities = selectedFacilities,
             totalMatchingKos = kosPins.size,
+            allProperties = allProperties,
             onDismiss = { showFilterSheet = false },
-            onApplyFilter = { _, _, type, district, _ ->
-                selectedDistrictChip = district
-                searchQuery = "$district, Madiun"
-                performLocationSearch(district)
-                viewModel.onCategorySelect(type)
+            onApplyFilter = { newMin, newMax, newType, newDistrict, newFacs ->
+                viewModel.applyFilterSheet(newMin, newMax, newType, newDistrict, newFacs)
+                selectedDistrictChip = newDistrict
+                if (!newDistrict.equals("Semua", ignoreCase = true)) {
+                    searchQuery = "$newDistrict, Madiun"
+                    performLocationSearch(newDistrict)
+                } else {
+                    searchQuery = ""
+                }
             },
             onResetFilter = {
-                selectedDistrictChip = "Kartoharjo"
-                searchQuery = "Kartoharjo, Madiun"
-                performLocationSearch("Kartoharjo")
-                viewModel.onCategorySelect("Semua")
+                viewModel.resetFilters()
+                selectedDistrictChip = "Semua"
+                searchQuery = ""
+                mapViewInstance?.controller?.animateTo(defaultCenter)
+                mapViewInstance?.controller?.setZoom(14.8)
             }
         )
     }
@@ -383,57 +470,57 @@ fun MapScreen(
                     contentPadding = PaddingValues(horizontal = 20.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    // 1. Standar (Roadmap Asli dari Assets)
+                    // 1. OpenStreetMap Standar (Default Resmi)
                     item {
                         MapStyleOptionCard(
-                            title = "Standar",
+                            title = "Standar OSM",
                             assetFileName = "petastandar.webp",
-                            isSelected = currentTileSource == GoogleMapsRoadmapSource,
-                            onClick = {
-                                currentTileSource = GoogleMapsRoadmapSource
-                                mapViewInstance?.setTileSource(GoogleMapsRoadmapSource)
-                                showLayerSheet = false
-                            }
-                        )
-                    }
-
-                    // 2. Satelit (Hybrid Aerial dari Assets)
-                    item {
-                        MapStyleOptionCard(
-                            title = "Satelit",
-                            assetFileName = "petasatelit.webp",
-                            isSelected = currentTileSource == GoogleMapsSatelliteSource,
-                            onClick = {
-                                currentTileSource = GoogleMapsSatelliteSource
-                                mapViewInstance?.setTileSource(GoogleMapsSatelliteSource)
-                                showLayerSheet = false
-                            }
-                        )
-                    }
-
-                    // 3. Medan (Terrain & Kontur Elevasi dari Assets)
-                    item {
-                        MapStyleOptionCard(
-                            title = "Medan (Terrain)",
-                            assetFileName = "petamedan.webp",
-                            isSelected = currentTileSource == GoogleMapsTerrainSource,
-                            onClick = {
-                                currentTileSource = GoogleMapsTerrainSource
-                                mapViewInstance?.setTileSource(GoogleMapsTerrainSource)
-                                showLayerSheet = false
-                            }
-                        )
-                    }
-
-                    // 4. OpenStreetMap (Klasik Komunitas dari Assets)
-                    item {
-                        MapStyleOptionCard(
-                            title = "OpenStreetMap",
-                            assetFileName = "petaopenstreet.webp",
                             isSelected = currentTileSource == TileSourceFactory.MAPNIK,
                             onClick = {
                                 currentTileSource = TileSourceFactory.MAPNIK
                                 mapViewInstance?.setTileSource(TileSourceFactory.MAPNIK)
+                                showLayerSheet = false
+                            }
+                        )
+                    }
+
+                    // 2. Humanitarian OSM (Detail Bangunan & Jalan)
+                    item {
+                        MapStyleOptionCard(
+                            title = "Humanitarian",
+                            assetFileName = "petasatelit.webp",
+                            isSelected = currentTileSource == OsmHumanitarianSource,
+                            onClick = {
+                                currentTileSource = OsmHumanitarianSource
+                                mapViewInstance?.setTileSource(OsmHumanitarianSource)
+                                showLayerSheet = false
+                            }
+                        )
+                    }
+
+                    // 3. Medan / Kontur (OpenTopo / CyclOSM)
+                    item {
+                        MapStyleOptionCard(
+                            title = "Medan (Topo)",
+                            assetFileName = "petamedan.webp",
+                            isSelected = currentTileSource == TileSourceFactory.OpenTopo,
+                            onClick = {
+                                currentTileSource = TileSourceFactory.OpenTopo
+                                mapViewInstance?.setTileSource(TileSourceFactory.OpenTopo)
+                                showLayerSheet = false
+                            }
+                        )
+                    }
+
+                    // 4. Jalur Kota & Sepeda (CyclOSM)
+                    item {
+                        MapStyleOptionCard(
+                            title = "CyclOSM",
+                            assetFileName = "petaopenstreet.webp",
+                            isSelected = currentTileSource == CyclOsmTerrainSource,
+                            onClick = {
+                                currentTileSource = CyclOsmTerrainSource
+                                mapViewInstance?.setTileSource(CyclOsmTerrainSource)
                                 showLayerSheet = false
                             }
                         )
@@ -444,7 +531,7 @@ fun MapScreen(
     }
 
     Box(modifier = modifier.fillMaxSize().background(Color.White)) {
-        // 1. Layer Peta Fullscreen (Default: Google Maps Asli)
+        // 1. Layer Peta Fullscreen (Default: OpenStreetMap Resmi)
         AndroidView(
             factory = { ctx ->
                 MapView(ctx).apply {
@@ -463,19 +550,10 @@ fun MapScreen(
                         override fun longPressHelper(p: GeoPoint?): Boolean = false
                     })
                     overlays.add(0, mapEventsOverlay)
-
-                    updateMapMarkers(ctx, this, kosPins, selectedKos) { kos ->
-                        selectedKos = kos
-                        controller.animateTo(GeoPoint(kos.latitude, kos.longitude))
-                    }
                 }
             },
             update = { mapView ->
                 mapViewInstance = mapView
-                updateMapMarkers(context, mapView, kosPins, selectedKos) { kos ->
-                    selectedKos = kos
-                    mapView.controller.animateTo(GeoPoint(kos.latitude, kos.longitude))
-                }
             },
             modifier = Modifier.fillMaxSize()
         )
@@ -595,6 +673,7 @@ fun MapScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 val chips = listOf(
+                    "Semua" to defaultCenter,
                     "Kartoharjo" to GeoPoint(-7.618340, 111.512410),
                     "Taman" to GeoPoint(-7.635120, 111.534250),
                     "Dekat UNIPMA" to GeoPoint(-7.644500, 111.536000),
@@ -610,9 +689,31 @@ fun MapScreen(
                             .clip(RoundedCornerShape(50))
                             .background(if (isSelected) MapPurplePrimary else Color.White.copy(alpha = 0.95f))
                             .clickable {
-                                selectedDistrictChip = label
-                                searchQuery = if (label == "Magetan") "Magetan" else "$label, Madiun"
-                                performLocationSearch(label)
+                                if (label == "Semua") {
+                                    selectedDistrictChip = "Semua"
+                                    searchQuery = ""
+                                    viewModel.onDistrictFilter("Semua")
+                                    mapViewInstance?.controller?.animateTo(defaultCenter)
+                                    mapViewInstance?.controller?.setZoom(14.8)
+                                } else if (label in listOf("Kartoharjo", "Taman", "Manguharjo")) {
+                                    val nextChip = if (isSelected) "Semua" else label
+                                    selectedDistrictChip = nextChip
+                                    viewModel.onDistrictFilter(nextChip)
+                                    if (nextChip == "Semua") {
+                                        searchQuery = ""
+                                        mapViewInstance?.controller?.animateTo(defaultCenter)
+                                        mapViewInstance?.controller?.setZoom(14.8)
+                                    } else {
+                                        searchQuery = "$nextChip, Madiun"
+                                        performLocationSearch(nextChip)
+                                    }
+                                } else {
+                                    selectedDistrictChip = label
+                                    viewModel.onDistrictFilter("Semua")
+                                    searchQuery = if (label == "Magetan") "Magetan" else "$label, Madiun"
+                                    mapViewInstance?.controller?.animateTo(geo)
+                                    mapViewInstance?.controller?.setZoom(if (label == "Magetan") 14.0 else 15.6)
+                                }
                             }
                             .padding(horizontal = 14.dp, vertical = 6.dp),
                         contentAlignment = Alignment.Center
@@ -658,8 +759,14 @@ fun MapScreen(
                     .clip(CircleShape)
                     .background(Color.White)
                     .clickable {
-                        mapViewInstance?.controller?.animateTo(defaultCenter)
-                        mapViewInstance?.controller?.setZoom(15.2)
+                        moveToBestCurrentLocation(requestIfMissing = true) {
+                            locationPermissionLauncher.launch(
+                                arrayOf(
+                                    Manifest.permission.ACCESS_FINE_LOCATION,
+                                    Manifest.permission.ACCESS_COARSE_LOCATION
+                                )
+                            )
+                        }
                     },
                 contentAlignment = Alignment.Center
             ) {
@@ -730,80 +837,62 @@ fun MapScreen(
             }
         }
 
-        // 4. Dynamic Compact Card Overlay
-        AnimatedVisibility(
-            visible = selectedKos != null,
-            enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
-            exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(),
+        // 4. Persistent Counter/Sort Bar & Dynamic Compact Card Overlay
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .align(Alignment.BottomCenter)
-                .padding(start = 14.dp, end = 14.dp, bottom = 8.dp)
+                .padding(start = 14.dp, end = 14.dp, bottom = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            selectedKos?.let { kos ->
-                val assetBitmap = remember(kos.imageUrl) {
-                    if (kos.imageUrl.startsWith("file:///android_asset/")) {
-                        val filename = kos.imageUrl.removePrefix("file:///android_asset/")
-                        try {
-                            context.assets.open(filename).use { stream ->
-                                val options = BitmapFactory.Options().apply {
-                                    inPreferredConfig = Bitmap.Config.ARGB_8888
-                                }
-                                BitmapFactory.decodeStream(stream, null, options)?.asImageBitmap()
-                            }
-                        } catch (e: Exception) {
-                            null
-                        }
-                    } else null
-                }
-
-                Column(
+            // Counter & Sorting Strip selalu tampil saat data selesai dimuat meski hasil 0
+            if (uiState !is MapUiState.Loading) {
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // Counter & Sorting Strip Sesuai Mockup Figma (Image 2)
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        modifier = Modifier
+                            .shadow(elevation = 2.dp, shape = RoundedCornerShape(50))
+                            .clip(RoundedCornerShape(50))
+                            .background(Color.White)
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Row(
+                        Box(
                             modifier = Modifier
-                                .shadow(elevation = 2.dp, shape = RoundedCornerShape(50))
-                                .clip(RoundedCornerShape(50))
-                                .background(Color.White)
-                                .padding(horizontal = 12.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(8.dp)
-                                    .clip(CircleShape)
-                                    .background(Color(0xFF008254))
-                            )
-                            Text(
-                                text = "${kosPins.size} Kos tersedia di sekitar",
-                                fontFamily = PlusJakartaSansFamily,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MapTextDark
-                            )
-                        }
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(if (kosPins.isNotEmpty()) Color(0xFF008254) else Color(0xFF94A3B8))
+                        )
+                        Text(
+                            text = if (uiState is MapUiState.Error) {
+                                "Gagal memuat data peta"
+                            } else {
+                                "${kosPins.size} Kos tersedia di sekitar"
+                            },
+                            fontFamily = PlusJakartaSansFamily,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MapTextDark
+                        )
+                    }
 
-                        // Urutkan ▾ Pill Button
+                    Box {
                         Row(
                             modifier = Modifier
                                 .shadow(elevation = 2.dp, shape = RoundedCornerShape(50))
                                 .clip(RoundedCornerShape(50))
                                 .background(Color.White)
-                                .clickable { showFilterSheet = true }
+                                .clickable { showSortMenu = true }
                                 .padding(horizontal = 12.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Text(
-                                text = "Urutkan",
+                                text = "Urutkan: $sortBy",
                                 fontFamily = PlusJakartaSansFamily,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
@@ -816,7 +905,154 @@ fun MapScreen(
                                 modifier = Modifier.size(16.dp)
                             )
                         }
+
+                        DropdownMenu(
+                            expanded = showSortMenu,
+                            onDismissRequest = { showSortMenu = false },
+                            containerColor = Color.White
+                        ) {
+                            KosFilterUtils.sortOptions.forEach { option ->
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = option,
+                                            fontFamily = PlusJakartaSansFamily,
+                                            fontSize = 13.sp,
+                                            fontWeight = if (option == sortBy) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (option == sortBy) MapPurplePrimary else MapTextDark
+                                        )
+                                    },
+                                    trailingIcon = if (option == sortBy) {
+                                        {
+                                            Icon(
+                                                imageVector = Icons.Default.Check,
+                                                contentDescription = null,
+                                                tint = MapPurplePrimary,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                    } else null,
+                                    onClick = {
+                                        viewModel.onSortChange(option)
+                                        showSortMenu = false
+                                    }
+                                )
+                            }
+                        }
                     }
+                }
+            }
+
+            if (uiState is MapUiState.Error) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = (uiState as MapUiState.Error).message,
+                            fontFamily = PlusJakartaSansFamily,
+                            fontSize = 12.sp,
+                            color = MapTextDark,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Button(
+                            onClick = { viewModel.loadProperties(forceRefresh = true) },
+                            shape = RoundedCornerShape(50),
+                            colors = ButtonDefaults.buttonColors(containerColor = MapPurplePrimary),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+                        ) {
+                            Text(
+                                text = "Muat Ulang",
+                                fontFamily = PlusJakartaSansFamily,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
+                            )
+                        }
+                    }
+                }
+            } else if (uiState is MapUiState.Success && kosPins.isEmpty()) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = if (allProperties.isEmpty()) {
+                                "Belum ada properti kos terdaftar di peta."
+                            } else {
+                                "Tidak ada kos yang cocok dengan filter aktif."
+                            },
+                            fontFamily = PlusJakartaSansFamily,
+                            fontSize = 12.sp,
+                            color = MapTextDark,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Button(
+                            onClick = {
+                                if (allProperties.isEmpty()) {
+                                    viewModel.loadProperties()
+                                } else {
+                                    viewModel.resetFilters()
+                                    selectedDistrictChip = "Semua"
+                                    searchQuery = ""
+                                }
+                            },
+                            shape = RoundedCornerShape(50),
+                            colors = ButtonDefaults.buttonColors(containerColor = MapPurplePrimary),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+                        ) {
+                            Text(
+                                text = if (allProperties.isEmpty()) "Segarkan" else "Reset Filter",
+                                fontFamily = PlusJakartaSansFamily,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
+                            )
+                        }
+                    }
+                }
+            }
+
+            AnimatedVisibility(
+                visible = selectedKos != null,
+                enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
+                exit = slideOutVertically(targetOffsetY = { it }) + fadeOut()
+            ) {
+                selectedKos?.let { kos ->
+                    val assetBitmap = remember(kos.imageUrl) {
+                        if (kos.imageUrl.startsWith("file:///android_asset/")) {
+                            val filename = kos.imageUrl.removePrefix("file:///android_asset/")
+                            try {
+                                context.assets.open(filename).use { stream ->
+                                    val options = BitmapFactory.Options().apply {
+                                        inPreferredConfig = Bitmap.Config.ARGB_8888
+                                    }
+                                    BitmapFactory.decodeStream(stream, null, options)?.asImageBitmap()
+                                }
+                            } catch (e: Exception) {
+                                null
+                            }
+                        } else null
+                    }
+                    val isRoomAvailable = kos.availableRooms > 0
 
                     // Card Kos Kompak & Elegan
                     Card(
@@ -846,7 +1082,7 @@ fun MapScreen(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                // Thumbnail Kompak Bulat (84 x 84 dp) dengan badge "Tersedia" (Figma Image 2)
+                                // Thumbnail Kompak Bulat (84 x 84 dp) dengan badge status kamar dinamis (UI-08)
                                 Box(
                                     modifier = Modifier
                                         .size(84.dp)
@@ -879,11 +1115,11 @@ fun MapScreen(
                                             .align(Alignment.TopCenter)
                                             .padding(top = 4.dp)
                                             .clip(RoundedCornerShape(50))
-                                            .background(MapGreenAvailable)
+                                            .background(if (isRoomAvailable) MapGreenAvailable else Color(0xFFDC2626))
                                             .padding(horizontal = 6.dp, vertical = 1.dp)
                                     ) {
                                         Text(
-                                            text = "Tersedia",
+                                            text = if (isRoomAvailable) "Tersedia (${kos.availableRooms})" else "Penuh",
                                             fontFamily = PlusJakartaSansFamily,
                                             fontSize = 9.sp,
                                             fontWeight = FontWeight.SemiBold,
@@ -1057,17 +1293,17 @@ fun MapScreen(
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
-                                        text = "Lihat Rincian",
-                                        fontFamily = PlusJakartaSansFamily,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = Color.White
-                                    )
-                                }
+                                    text = "Lihat Rincian",
+                                    fontFamily = PlusJakartaSansFamily,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color.White
+                                )
                             }
                         }
                     }
                 }
+            }
             }
         }
     }
@@ -1216,36 +1452,14 @@ private fun MapStyleOptionCard(
 }
 
 /**
- * Menyelesaikan string pencarian lokasi menjadi GeoPoint secara realistis
- */
-private fun resolveLocationPoint(query: String, context: Context): GeoPoint? {
-    val q = query.trim().lowercase()
-
-    // 1. Cek kamus titik terkenal (Madiun, Magetan, Ngawi, Ponorogo, dll.)
-    for ((key, point) in KNOWN_LOCATIONS) {
-        if (q.contains(key)) return point
-    }
-
-    // 2. Fallback Geocoder resmi Android jika online
-    return try {
-        val geocoder = Geocoder(context)
-        val results = geocoder.getFromLocationName(query, 1)
-        if (!results.isNullOrEmpty()) {
-            GeoPoint(results[0].latitude, results[0].longitude)
-        } else null
-    } catch (e: Exception) {
-        null
-    }
-}
-
-/**
- * Memperbarui marker OsmDroid di peta dengan pin custom sesuai Figma Node: 367:7614 & 367:7638
+ * Memperbarui marker OsmDroid di peta dengan pin custom serta cache drawable agar tidak membuat ulang bitmap setiap recomposition (ERR-01).
  */
 private fun updateMapMarkers(
     context: Context,
     mapView: MapView,
     kosList: List<KosUiModel>,
     selectedKos: KosUiModel?,
+    iconCache: MutableMap<String, BitmapDrawable>,
     onSelect: (KosUiModel) -> Unit
 ) {
     val eventsOverlay = mapView.overlays.firstOrNull { it is MapEventsOverlay }
@@ -1254,18 +1468,38 @@ private fun updateMapMarkers(
         mapView.overlays.add(eventsOverlay)
     }
 
+    val placedCoordinates = mutableListOf<Pair<Double, Double>>()
     kosList.forEach { kos ->
+        val overlappingCount = placedCoordinates.count { (lat, lon) ->
+            abs(lat - kos.latitude) < 0.00018 && abs(lon - kos.longitude) < 0.00018
+        }
+        val (displayLat, displayLon) = if (overlappingCount > 0) {
+            val angle = (overlappingCount - 1) * (PI / 3.0)
+            val radius = 0.00028 * (1 + (overlappingCount - 1) / 6)
+            Pair(
+                kos.latitude + radius * sin(angle),
+                kos.longitude + radius * cos(angle)
+            )
+        } else {
+            Pair(kos.latitude, kos.longitude)
+        }
+        placedCoordinates.add(kos.latitude to kos.longitude)
+
         val isSelected = selectedKos?.id == kos.id
         val priceText = when {
             kos.priceIdr >= 1000000 -> "%.1fjt".format(kos.priceIdr / 1000000f).replace(".0", "")
             else -> "${kos.priceIdr / 1000}rb"
         }
+        val cacheKey = "$priceText|$isSelected"
+        val cachedDrawable = iconCache.getOrPut(cacheKey) {
+            createPriceMarkerBitmap(context, priceText, isSelected)
+        }
 
         val marker = Marker(mapView).apply {
-            position = GeoPoint(kos.latitude, kos.longitude)
+            position = GeoPoint(displayLat, displayLon)
             title = kos.name
             snippet = CurrencyUtils.formatRupiah(kos.priceIdr)
-            icon = createPriceMarkerBitmap(context, priceText, isSelected)
+            icon = cachedDrawable
             setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
             setOnMarkerClickListener { _, _ ->
                 onSelect(kos)

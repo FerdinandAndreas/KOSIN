@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.DirectionsCar
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Kitchen
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.MyLocation
@@ -110,20 +111,20 @@ fun OwnerEditPropertyScreen(
     val context = LocalContext.current
     val property = remember(propertyId) { viewModel.getPropertyById(propertyId) }
 
-    var kosName by remember { mutableStateOf(property?.name ?: "Kos Putra Mandiri") }
-    var kosAddress by remember { mutableStateOf(property?.address ?: "Jl. Anggrek No. 12, Madiun") }
-    var latitude by remember { mutableDoubleStateOf(property?.latitude ?: -7.6298) }
-    var longitude by remember { mutableDoubleStateOf(property?.longitude ?: 111.5239) }
-    var propertyType by remember {
+    var kosName by remember(property) { mutableStateOf(property?.name ?: "") }
+    var kosAddress by remember(property) { mutableStateOf(property?.address ?: "") }
+    var latitude by remember(property) { mutableDoubleStateOf(property?.latitude ?: -7.6298) }
+    var longitude by remember(property) { mutableDoubleStateOf(property?.longitude ?: 111.5239) }
+    var propertyType by remember(property) {
         mutableStateOf(
-            property?.propertyType?.replaceFirstChar { it.uppercase() } ?: "Putra"
+            property?.propertyType?.ifBlank { "Campur" }?.replaceFirstChar { it.uppercase() } ?: "Campur"
         )
     }
-    var totalRoomsText by remember { mutableStateOf((property?.totalRooms ?: 12).toString()) }
-    var priceText by remember { mutableStateOf((property?.priceIdr ?: 650000).toString()) }
-    var rulesText by remember { mutableStateOf(property?.rules?.joinToString("\n") { "- $it" } ?: "") }
+    var totalRoomsText by remember(property) { mutableStateOf((property?.totalRooms ?: 1).toString()) }
+    var priceText by remember(property) { mutableStateOf((property?.priceIdr ?: 650000).toString()) }
+    var rulesText by remember(property) { mutableStateOf(property?.rules?.joinToString("\n") { "- $it" } ?: "") }
     var selectedPhotoUri by remember { mutableStateOf<Uri?>(null) }
-    val currentImageUrl = property?.imageUrl ?: "file:///android_asset/kos_putra_madiun_jaya.png"
+    val currentImageUrl = property?.imageUrl.orEmpty()
 
     var showFullscreenMapDialog by remember { mutableStateOf(false) }
     var showDeleteConfirmDialog by remember { mutableStateOf(false) }
@@ -180,7 +181,12 @@ fun OwnerEditPropertyScreen(
                 Button(
                     onClick = {
                         showDeleteConfirmDialog = false
-                        viewModel.deleteProperty(propertyId) {
+                        viewModel.deleteProperty(
+                            propertyId = propertyId,
+                            onError = { errMsg ->
+                                Toast.makeText(context, errMsg, Toast.LENGTH_LONG).show()
+                            }
+                        ) {
                             Toast.makeText(context, "Properti '$kosName' berhasil dihapus.", Toast.LENGTH_SHORT).show()
                             onDeleteSuccess()
                         }
@@ -344,6 +350,9 @@ fun OwnerEditPropertyScreen(
 
             Spacer(modifier = Modifier.height(10.dp))
 
+            var previewMapView by remember { mutableStateOf<MapView?>(null) }
+            com.kosin.app.core.util.BindMapViewLifecycle(previewMapView)
+
             // Preview Map Box dengan Center Pin
             Box(
                 modifier = Modifier
@@ -361,9 +370,11 @@ fun OwnerEditPropertyScreen(
                             setMultiTouchControls(false)
                             controller.setZoom(16.0)
                             controller.setCenter(GeoPoint(latitude, longitude))
+                            previewMapView = this
                         }
                     },
                     update = { view ->
+                        previewMapView = view
                         view.controller.setCenter(GeoPoint(latitude, longitude))
                     },
                     modifier = Modifier.fillMaxSize()
@@ -721,7 +732,7 @@ fun OwnerEditPropertyScreen(
                             .padding(6.dp)
                             .clip(RoundedCornerShape(12.dp))
                     )
-                } else {
+                } else if (currentImageUrl.isNotBlank()) {
                     AsyncImage(
                         model = ImageRequest.Builder(context)
                             .data(currentImageUrl)
@@ -760,6 +771,23 @@ fun OwnerEditPropertyScreen(
                                 color = Color.White
                             )
                         }
+                    }
+                } else {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(
+                            imageVector = Icons.Default.Home,
+                            contentDescription = "Pilih Foto Properti",
+                            tint = PrimaryPurple,
+                            modifier = Modifier.size(30.dp)
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "Ketuk untuk unggah foto properti",
+                            fontFamily = PlusJakartaSansFamily,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = TextMuted
+                        )
                     }
                 }
             }
@@ -831,6 +859,9 @@ fun OwnerEditPropertyScreen(
                         onSuccess = {
                             Toast.makeText(context, "Perubahan properti '$cleanName' berhasil disimpan!", Toast.LENGTH_SHORT).show()
                             onSaveSuccess()
+                        },
+                        onError = { errMsg ->
+                            Toast.makeText(context, errMsg, Toast.LENGTH_LONG).show()
                         }
                     )
                 },

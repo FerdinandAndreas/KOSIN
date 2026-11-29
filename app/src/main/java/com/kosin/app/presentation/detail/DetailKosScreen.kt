@@ -1,13 +1,17 @@
 package com.kosin.app.presentation.detail
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
@@ -52,6 +57,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -79,12 +85,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.AsyncImage
+import com.kosin.app.core.theme.BadgeOccupiedBg
+import com.kosin.app.core.theme.BadgeOccupiedText
 import com.kosin.app.core.theme.PlusJakartaSansFamily
 import com.kosin.app.core.util.CurrencyUtils
 import com.kosin.app.data.remote.dto.KosUiModel
@@ -116,63 +125,131 @@ fun DetailKosScreen(
     }
 
     val liveKos by viewModel.kos.collectAsState()
+    val isLoading by viewModel.isLoading.collectAsState()
     val context = LocalContext.current
+
+    if (liveKos == null) {
+        Scaffold(
+            topBar = {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Color(0xFFFBF8FF))
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = onNavigateBack, modifier = Modifier.size(38.dp)) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Kembali",
+                            tint = DetailTextDark
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Detail Kos",
+                        fontFamily = PlusJakartaSansFamily,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = DetailTextDark
+                    )
+                }
+            },
+            containerColor = Color(0xFFFBF8FF),
+            modifier = modifier.fillMaxSize()
+        ) { paddingValues ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues)
+                    .padding(24.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                if (isLoading) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        CircularProgressIndicator(color = DetailPurplePrimary)
+                        Text(
+                            text = "Memuat detail kos...",
+                            fontFamily = PlusJakartaSansFamily,
+                            fontSize = 13.sp,
+                            color = DetailTextMuted
+                        )
+                    }
+                } else {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.LocationOn,
+                            contentDescription = null,
+                            tint = DetailPurplePrimary,
+                            modifier = Modifier.size(44.dp)
+                        )
+                        Text(
+                            text = "Kos tidak ditemukan",
+                            fontFamily = PlusJakartaSansFamily,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = DetailTextDark
+                        )
+                        Text(
+                            text = "Data kos mungkin sudah dihapus pemilik atau jaringan sedang bermasalah.",
+                            fontFamily = PlusJakartaSansFamily,
+                            fontSize = 12.5.sp,
+                            color = DetailTextMuted,
+                            textAlign = TextAlign.Center
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Button(
+                                onClick = { viewModel.loadKosDetail(kosId) },
+                                colors = ButtonDefaults.buttonColors(containerColor = DetailPurplePrimary),
+                                shape = RoundedCornerShape(20.dp)
+                            ) {
+                                Text("Coba Lagi", color = Color.White, fontWeight = FontWeight.SemiBold)
+                            }
+                            TextButton(onClick = onNavigateBack) {
+                                Text("Kembali", color = DetailPurplePrimary, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return
+    }
+
+    val kos = liveKos!!
+    val userProfile by viewModel.currentUserProfile.collectAsState()
+    val isSubmittingInquiry by viewModel.isSubmittingInquiry.collectAsState()
+    val inquiryError by viewModel.inquiryError.collectAsState()
 
     var showInquirySheet by remember { mutableStateOf(false) }
     var showSuccessDialog by remember { mutableStateOf(false) }
     var isDescriptionExpanded by remember { mutableStateOf(false) }
+    var showAllFacilities by remember { mutableStateOf(false) }
     var currentPhotoIndex by remember { mutableIntStateOf(0) }
 
-    // Mock Detail Kos default sebagai fallback
-    val defaultKos = remember(kosId) {
-        KosUiModel(
-            id = kosId,
-            name = "Kos Putra Mandiri",
-            propertyType = "putra",
-            district = "Kartoharjo",
-            address = "Jl. Anggrek No. 12, Oro-oro Ombo, Kota Madiun",
-            latitude = -7.625120,
-            longitude = 111.528410,
-            priceIdr = 800000,
-            imageUrl = "https://images.unsplash.com/photo-1555854877-bab0e564b8d5?w=800&auto=format&fit=crop&q=80",
-            additionalImages = listOf(
-                "https://images.unsplash.com/photo-1522771739844-6a9f6d5f14af?w=800&auto=format&fit=crop&q=80",
-                "https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?w=800&auto=format&fit=crop&q=80",
-                "https://images.unsplash.com/photo-1595526114035-0d45ed16cfbf?w=800&auto=format&fit=crop&q=80",
-                "https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?w=800&auto=format&fit=crop&q=80",
-                "https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?w=800&auto=format&fit=crop&q=80"
-            ),
-            availableRooms = 2,
-            totalRooms = 6,
-            isFavorite = false,
-            rating = 4.7f,
-            reviewCount = 32,
-            facilities = listOf("WiFi Cepat", "AC Dingin", "KM Dalam", "Parkir Motor"),
-            description = "Kos putra eksklusif dengan suasana tenang, bersih, dan asri di jantung kota Madiun. Dilengkapi sistem keamanan CCTV 24 jam serta lingkungan yang sangat ramah dan bebas banjir.",
-            ownerName = "Pak Budi",
-            ownerPhone = "6287757771142",
-            rooms = listOf(
-                RoomUiModel("r1", "Kamar A1 (Lantai 1)", "Lantai 1", "Tipe Standar", "3x3.5 m • Jendela Luar", 800000, true),
-                RoomUiModel("r2", "Kamar A2 (Lantai 1)", "Lantai 1", "Tipe Standar", "3x3.5 m • Dekat Dapur", 800000, true),
-                RoomUiModel("r3", "Kamar A3 (Lantai 2)", "Lantai 2", "Tipe Standar", "3x3.5 m • Balkon Pribadi", 800000, true)
-            )
-        )
-    }
-
-    val kos = liveKos ?: defaultKos
-
     val gallery = remember(kos) {
-        listOf(kos.imageUrl) + kos.additionalImages
+        (listOf(kos.imageUrl) + kos.additionalImages).filter { it.isNotBlank() }.distinct()
     }
 
     // Modal Bottom Sheet untuk Formulir Kirim Minat Sewa
     if (showInquirySheet) {
-        var inquiryName by remember { mutableStateOf("") }
-        var inquiryPhone by remember { mutableStateOf("") }
-        var inquiryMessage by remember { mutableStateOf("Halo, saya tertarik dengan ${kos.name} dan ingin mengajukan minat sewa.") }
+        var inquiryName by remember(userProfile?.fullName) { mutableStateOf(userProfile?.fullName.orEmpty()) }
+        var inquiryPhone by remember(userProfile?.phone) { mutableStateOf(userProfile?.phone.orEmpty()) }
+        var inquiryMessage by remember(kos.id) { mutableStateOf("Halo, saya tertarik dengan ${kos.name} dan ingin mengajukan minat sewa.") }
 
         ModalBottomSheet(
-            onDismissRequest = { showInquirySheet = false },
+            onDismissRequest = {
+                if (!isSubmittingInquiry) {
+                    viewModel.clearInquiryError()
+                    showInquirySheet = false
+                }
+            },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
             containerColor = Color.White
@@ -194,7 +271,13 @@ fun DetailKosScreen(
                         fontWeight = FontWeight.Bold,
                         color = DetailTextDark
                     )
-                    IconButton(onClick = { showInquirySheet = false }) {
+                    IconButton(
+                        enabled = !isSubmittingInquiry,
+                        onClick = {
+                            viewModel.clearInquiryError()
+                            showInquirySheet = false
+                        }
+                    ) {
                         Icon(Icons.Default.Close, contentDescription = "Tutup")
                     }
                 }
@@ -203,7 +286,10 @@ fun DetailKosScreen(
 
                 OutlinedTextField(
                     value = inquiryName,
-                    onValueChange = { inquiryName = it },
+                    onValueChange = {
+                        inquiryName = it
+                        viewModel.clearInquiryError()
+                    },
                     label = { Text("Nama Lengkap") },
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
@@ -218,8 +304,11 @@ fun DetailKosScreen(
 
                 OutlinedTextField(
                     value = inquiryPhone,
-                    onValueChange = { inquiryPhone = it },
-                    label = { Text("Nomor WhatsApp") },
+                    onValueChange = {
+                        inquiryPhone = it
+                        viewModel.clearInquiryError()
+                    },
+                    label = { Text("Nomor WhatsApp (cth: 081234567890)") },
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
                     colors = OutlinedTextFieldDefaults.colors(
@@ -244,28 +333,56 @@ fun DetailKosScreen(
                     modifier = Modifier.fillMaxWidth()
                 )
 
+                if (!inquiryError.isNullOrBlank()) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = inquiryError.orEmpty(),
+                        fontFamily = PlusJakartaSansFamily,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = Color(0xFFDC2626)
+                    )
+                }
+
                 Spacer(modifier = Modifier.height(20.dp))
 
                 Button(
                     onClick = {
-                        showInquirySheet = false
-                        showSuccessDialog = true
+                        viewModel.submitInquiry(
+                            kos = kos,
+                            applicantName = inquiryName,
+                            applicantPhone = inquiryPhone,
+                            message = inquiryMessage,
+                            onSuccess = {
+                                showInquirySheet = false
+                                showSuccessDialog = true
+                            }
+                        )
                     },
+                    enabled = !isSubmittingInquiry,
                     shape = RoundedCornerShape(50),
                     colors = ButtonDefaults.buttonColors(containerColor = DetailPurplePrimary),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(50.dp)
                 ) {
-                    Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Kirim Pengajuan Minat",
-                        fontFamily = PlusJakartaSansFamily,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White
-                    )
+                    if (isSubmittingInquiry) {
+                        CircularProgressIndicator(
+                            color = Color.White,
+                            modifier = Modifier.size(20.dp),
+                            strokeWidth = 2.dp
+                        )
+                    } else {
+                        Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Kirim Pengajuan Minat",
+                            fontFamily = PlusJakartaSansFamily,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
+                    }
                 }
             }
         }
@@ -312,6 +429,7 @@ fun DetailKosScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(Color(0xFFFBF8FF).copy(alpha = 0.95f))
+                    .statusBarsPadding()
                     .padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
@@ -352,7 +470,11 @@ fun DetailKosScreen(
                                 putExtra(Intent.EXTRA_SUBJECT, kos.name)
                                 putExtra(Intent.EXTRA_TEXT, "Lihat kos ${kos.name} di Madiun dengan harga ${CurrencyUtils.formatRupiah(kos.priceIdr)}/bln: https://kosin.id/kos/${kos.id}")
                             }
-                            context.startActivity(Intent.createChooser(shareIntent, "Bagikan Kos"))
+                            try {
+                                context.startActivity(Intent.createChooser(shareIntent, "Bagikan Kos"))
+                            } catch (_: ActivityNotFoundException) {
+                                Toast.makeText(context, "Tidak ada aplikasi untuk membagikan.", Toast.LENGTH_SHORT).show()
+                            }
                         },
                         modifier = Modifier.size(38.dp)
                     ) {
@@ -402,26 +524,33 @@ fun DetailKosScreen(
                         .background(DetailPurpleSoftBtn)
                         .clickable {
                             val draftMessage = "Halo Pemilik ${kos.name}, saya melihat listing kos Anda di aplikasi KOSIN dan berminat untuk menanyakan ketersediaan kamar."
-                            val cleanPhone = kos.ownerPhone
-                                .replace("+", "")
-                                .replace("-", "")
-                                .replace(" ", "")
-                                .let { if (it.startsWith("0")) "62" + it.substring(1) else it }
-                                .ifBlank { "6287757771142" }
-                            val intent = Intent(Intent.ACTION_VIEW).apply {
-                                data = Uri.parse("https://api.whatsapp.com/send?phone=$cleanPhone&text=${Uri.encode(draftMessage)}")
-                            }
-                            context.startActivity(intent)
+                            com.kosin.app.core.util.WhatsAppHelper.openWhatsApp(
+                                context = context,
+                                phone = kos.ownerPhone,
+                                message = draftMessage,
+                                emptyPhoneMessage = "Nomor WhatsApp pemilik kos belum tersedia."
+                            )
                         },
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = "Hubungi Pemilik",
-                        fontFamily = PlusJakartaSansFamily,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color.White
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            painter = androidx.compose.ui.res.painterResource(id = com.kosin.app.R.drawable.ic_whatsapp),
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = "Hubungi Pemilik",
+                            fontFamily = PlusJakartaSansFamily,
+                            fontSize = 14.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color.White
+                        )
+                    }
                 }
 
                 // Tombol Kirim Minat Kos (Gradient Ungu Tegas)
@@ -756,7 +885,11 @@ fun DetailKosScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            // Badge Bebas Air
+                            // Badge Tag Kos dari Fasilitas/Badge
+                            val highlightTag = when {
+                                kos.facilities.any { it.contains("Air", ignoreCase = true) || it.contains("PDAM", ignoreCase = true) } -> "Termasuk Air"
+                                else -> kos.primaryBadge?.takeIf { it.isNotBlank() } ?: "Kos ${kos.district.ifBlank { "Madiun" }}"
+                            }
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(6.dp))
@@ -774,7 +907,7 @@ fun DetailKosScreen(
                                         modifier = Modifier.size(11.dp)
                                     )
                                     Text(
-                                        text = "Bebas Air",
+                                        text = highlightTag,
                                         fontFamily = PlusJakartaSansFamily,
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.SemiBold,
@@ -790,7 +923,11 @@ fun DetailKosScreen(
                                 modifier = Modifier.clickable {
                                     val mapIntentUri = Uri.parse("geo:${kos.latitude},${kos.longitude}?q=${kos.latitude},${kos.longitude}(${Uri.encode(kos.name)})")
                                     val mapIntent = Intent(Intent.ACTION_VIEW, mapIntentUri)
-                                    context.startActivity(mapIntent)
+                                    try {
+                                        context.startActivity(mapIntent)
+                                    } catch (_: ActivityNotFoundException) {
+                                        Toast.makeText(context, "Aplikasi peta tidak terpasang di perangkat ini.", Toast.LENGTH_SHORT).show()
+                                    }
                                 }
                             ) {
                                 Icon(
@@ -821,6 +958,9 @@ fun DetailKosScreen(
                         .padding(horizontal = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    val allFacs = remember(kos.facilities) {
+                        kos.facilities.filter { it.isNotBlank() }.distinct()
+                    }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -833,61 +973,79 @@ fun DetailKosScreen(
                             fontWeight = FontWeight.Medium,
                             color = DetailTextDark
                         )
-                        Text(
-                            text = "Lihat Semua",
-                            fontFamily = PlusJakartaSansFamily,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = DetailPurplePrimary,
-                            textDecoration = TextDecoration.Underline
-                        )
+                        if (allFacs.size > 4) {
+                            Text(
+                                text = if (showAllFacilities) "Tutup" else "Lihat Semua (${allFacs.size})",
+                                fontFamily = PlusJakartaSansFamily,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = DetailPurplePrimary,
+                                textDecoration = TextDecoration.Underline,
+                                modifier = Modifier.clickable { showAllFacilities = !showAllFacilities }
+                            )
+                        }
                     }
 
-                    // 4 Tiles Row
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        val keyFacs = listOf(
-                            "WiFi Cepat" to Icons.Default.Wifi,
-                            "AC Dingin" to Icons.Default.AcUnit,
-                            "KM Dalam" to Icons.Default.Bathtub,
-                            "Parkir Motor" to Icons.Default.DirectionsCar
+                    if (allFacs.isEmpty()) {
+                        Text(
+                            text = "Belum ada rincian fasilitas tercatat.",
+                            fontFamily = PlusJakartaSansFamily,
+                            fontSize = 12.sp,
+                            color = DetailTextMuted
                         )
-
-                        keyFacs.forEach { (name, icon) ->
-                            Column(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(DetailPurpleLight)
-                                    .padding(vertical = 12.dp, horizontal = 4.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center
-                            ) {
-                                Box(
+                    } else {
+                        val visibleFacs = if (showAllFacilities) allFacs else allFacs.take(4)
+                        @OptIn(ExperimentalLayoutApi::class)
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            maxItemsInEachRow = 4
+                        ) {
+                            visibleFacs.forEach { name ->
+                                val icon = when {
+                                    name.contains("Wi", ignoreCase = true) -> Icons.Default.Wifi
+                                    name.contains("AC", ignoreCase = true) -> Icons.Default.AcUnit
+                                    name.contains("KM", ignoreCase = true) || name.contains("Mandi", ignoreCase = true) -> Icons.Default.Bathtub
+                                    name.contains("Parkir", ignoreCase = true) -> Icons.Default.DirectionsCar
+                                    name.contains("Kasur", ignoreCase = true) || name.contains("Tempat Tidur", ignoreCase = true) -> Icons.Default.Bed
+                                    else -> Icons.Default.CheckCircle
+                                }
+                                Column(
                                     modifier = Modifier
-                                        .size(40.dp)
-                                        .shadow(elevation = 1.dp, shape = CircleShape)
-                                        .clip(CircleShape)
-                                        .background(Color.White),
-                                    contentAlignment = Alignment.Center
+                                        .weight(1f, fill = true)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(DetailPurpleLight)
+                                        .padding(vertical = 12.dp, horizontal = 4.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center
                                 ) {
-                                    Icon(
-                                        imageVector = icon,
-                                        contentDescription = name,
-                                        tint = DetailPurplePrimary,
-                                        modifier = Modifier.size(18.dp)
+                                    Box(
+                                        modifier = Modifier
+                                            .size(40.dp)
+                                            .shadow(elevation = 1.dp, shape = CircleShape)
+                                            .clip(CircleShape)
+                                            .background(Color.White),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = icon,
+                                            contentDescription = name,
+                                            tint = DetailPurplePrimary,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Text(
+                                        text = name,
+                                        fontFamily = PlusJakartaSansFamily,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Normal,
+                                        color = DetailTextDark,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Text(
-                                    text = name,
-                                    fontFamily = PlusJakartaSansFamily,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Normal,
-                                    color = DetailTextDark
-                                )
                             }
                         }
                     }
@@ -935,7 +1093,7 @@ fun DetailKosScreen(
                         }
 
                         Text(
-                            text = "Tipe Standar",
+                            text = "Tipe ${kos.propertyType.ifBlank { "Campur" }.replaceFirstChar { it.uppercase() }}",
                             fontFamily = PlusJakartaSansFamily,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
@@ -943,12 +1101,24 @@ fun DetailKosScreen(
                         )
                     }
 
-                    // List of Rooms (A1, A2, A3)
-                    val roomsToDisplay = if (kos.rooms.isNotEmpty()) kos.rooms else listOf(
-                        RoomUiModel("r1", "Kamar A1 (Lantai 1)", "Lantai 1", "Tipe Standar", "3x3.5 m • Jendela Luar", 800000, true),
-                        RoomUiModel("r2", "Kamar A2 (Lantai 1)", "Lantai 1", "Tipe Standar", "3x3.5 m • Dekat Dapur", 800000, true),
-                        RoomUiModel("r3", "Kamar A3 (Lantai 2)", "Lantai 2", "Tipe Standar", "3x3.5 m • Balkon Pribadi", 800000, true)
-                    )
+                    // Daftar Kamar Nyata dari Firestore (SYNC-04)
+                    val roomsToDisplay = kos.rooms
+                    if (roomsToDisplay.isEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color.White)
+                                .padding(14.dp)
+                        ) {
+                            Text(
+                                text = "Tersedia ${kos.availableRooms} dari ${kos.totalRooms} kamar. Hubungi pemilik untuk rincian unit kamar.",
+                                fontFamily = PlusJakartaSansFamily,
+                                fontSize = 12.sp,
+                                color = DetailTextMuted
+                            )
+                        }
+                    }
 
                     roomsToDisplay.forEachIndexed { index, room ->
                         val code = "A${index + 1}"
@@ -1004,7 +1174,7 @@ fun DetailKosScreen(
                                 Box(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(50))
-                                        .background(DetailGreenRoomBg)
+                                        .background(if (room.isAvailable) DetailGreenRoomBg else BadgeOccupiedBg)
                                         .padding(horizontal = 8.dp, vertical = 2.dp)
                                 ) {
                                     Text(
@@ -1012,7 +1182,7 @@ fun DetailKosScreen(
                                         fontFamily = PlusJakartaSansFamily,
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = DetailGreenRoomText
+                                        color = if (room.isAvailable) DetailGreenRoomText else BadgeOccupiedText
                                     )
                                 }
                                 Spacer(modifier = Modifier.height(2.dp))

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Laporan Progres &amp; Hasil Perbaikan Bug Audit — KOSIN</title>
+  <title>Buku Induk Progres &amp; Hasil Perbaikan Bug Audit — KOSIN</title>
   <style>
     :root {
       --primary: #5341cd;
@@ -11,20 +11,28 @@
       --primary-light: #ece9ff;
       --primary-subtle: #f6f5ff;
       --ink: #1b1736;
-      --muted: #64748b;
+      --muted: #5b5772;
       --border: #e2e8f0;
       --surface: #ffffff;
       --bg: #f8fafc;
-      --success-bg: #dcfce7;
-      --success-fg: #15803d;
+      --done-bg: #dcfce7;
+      --done-fg: #15803d;
+      --partial-bg: #fef3c7;
+      --partial-fg: #b45309;
+      --todo-bg: #f1f5f9;
+      --todo-fg: #334155;
+      --blocked-bg: #f3e8ff;
+      --blocked-fg: #6b21a8;
+      --critical-bg: #fee2e2;
+      --critical-fg: #b91c1c;
       --high-bg: #ffedd5;
       --high-fg: #c2410c;
       --medium-bg: #fef3c7;
       --medium-fg: #b45309;
+      --low-bg: #e2e8f0;
+      --low-fg: #334155;
       --info-bg: #e0f2fe;
       --info-fg: #0369a1;
-      --card-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -2px rgba(0, 0, 0, 0.05);
-      --card-shadow-hover: 0 10px 15px -3px rgba(83, 65, 205, 0.08), 0 4px 6px -4px rgba(83, 65, 205, 0.08);
     }
 
     * {
@@ -34,14 +42,15 @@
     }
 
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
       color: var(--ink);
       background: var(--bg);
-      line-height: 1.6;
-      font-size: 14px;
+      line-height: 1.55;
+      font-size: 13.5px;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
     }
 
-    /* Header Nav */
     header.topbar {
       background: linear-gradient(135deg, var(--primary-dark) 0%, var(--primary) 100%);
       color: #ffffff;
@@ -49,8 +58,8 @@
       box-shadow: 0 4px 12px rgba(49, 37, 139, 0.2);
     }
 
-    .topbar-content {
-      max-width: 1200px;
+    .topbar-inner {
+      max-width: 1180px;
       margin: 0 auto;
       display: flex;
       flex-wrap: wrap;
@@ -60,596 +69,594 @@
     }
 
     .brand-title {
-      font-size: 24px;
+      font-size: 22px;
       font-weight: 800;
-      letter-spacing: -0.5px;
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
-
-    .brand-title span.badge {
-      background: rgba(255, 255, 255, 0.2);
-      font-size: 12px;
-      font-weight: 600;
-      padding: 4px 10px;
-      border-radius: 999px;
-      letter-spacing: normal;
-    }
-
-    .topbar-meta {
-      font-size: 13px;
-      color: rgba(255, 255, 255, 0.85);
-      display: flex;
-      gap: 20px;
-    }
-
-    /* Container */
-    .container {
-      max-width: 1200px;
-      margin: 32px auto;
-      padding: 0 24px;
-    }
-
-    /* Card */
-    .card {
-      background: var(--surface);
-      border-radius: 14px;
-      border: 1px solid var(--border);
-      box-shadow: var(--card-shadow);
-      padding: 24px 28px;
-      margin-bottom: 24px;
-      transition: all 0.2s ease;
-    }
-
-    .card:hover {
-      box-shadow: var(--card-shadow-hover);
-    }
-
-    .section-title {
-      font-size: 18px;
-      font-weight: 700;
-      color: var(--ink);
-      margin-bottom: 16px;
+      letter-spacing: -0.3px;
       display: flex;
       align-items: center;
       gap: 10px;
+      flex-wrap: wrap;
     }
 
-    .section-title::before {
-      content: "";
-      width: 4px;
-      height: 20px;
-      background: var(--primary);
-      border-radius: 4px;
-      display: inline-block;
-    }
-
-    /* Badges */
-    .badge {
-      display: inline-block;
-      font-size: 11px;
+    .pill-header {
+      background: rgba(255, 255, 255, 0.2);
+      font-size: 11.5px;
       font-weight: 700;
-      text-transform: uppercase;
-      padding: 3px 9px;
-      border-radius: 6px;
-      letter-spacing: 0.5px;
+      padding: 4px 10px;
+      border-radius: 999px;
     }
 
-    .badge-success { background: var(--success-bg); color: var(--success-fg); }
-    .badge-high { background: var(--high-bg); color: var(--high-fg); }
-    .badge-medium { background: var(--medium-bg); color: var(--medium-fg); }
-    .badge-info { background: var(--info-bg); color: var(--info-fg); }
-    .badge-primary { background: var(--primary-light); color: var(--primary); }
+    .topbar-meta {
+      font-size: 12.5px;
+      color: #e9e5ff;
+      margin-top: 6px;
+    }
 
-    /* Key Stats Grid */
-    .stats-grid {
+    .btn-print {
+      background: #ffffff;
+      color: var(--primary-dark);
+      border: none;
+      padding: 10px 18px;
+      border-radius: 10px;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .container {
+      max-width: 1180px;
+      margin: 24px auto;
+      padding: 0 20px 40px;
+    }
+
+    .summary-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-      gap: 16px;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
       margin-bottom: 24px;
     }
 
     .stat-card {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 18px 20px;
-      display: flex;
-      align-items: center;
-      gap: 16px;
+      border-radius: 14px;
+      padding: 16px 18px;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+      page-break-inside: avoid;
+      break-inside: avoid;
     }
 
-    .stat-icon {
-      width: 44px;
-      height: 44px;
-      border-radius: 10px;
-      background: var(--primary-light);
-      color: var(--primary);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 20px;
-      font-weight: bold;
-    }
-
-    .stat-info h4 {
+    .stat-label {
       font-size: 12px;
-      color: var(--muted);
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-      margin-bottom: 4px;
-    }
-
-    .stat-info .value {
-      font-size: 18px;
       font-weight: 700;
-      color: var(--ink);
-    }
-
-    /* Table */
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      margin-top: 12px;
-    }
-
-    th {
-      background: #f1f5f9;
-      color: var(--muted);
-      font-weight: 600;
-      text-align: left;
-      font-size: 12px;
       text-transform: uppercase;
-      letter-spacing: 0.5px;
-      padding: 12px 16px;
-      border-bottom: 2px solid var(--border);
+      letter-spacing: 0.4px;
+      color: var(--muted);
     }
 
-    td {
-      padding: 14px 16px;
-      border-bottom: 1px solid var(--border);
-      vertical-align: top;
+    .stat-value {
+      font-size: 28px;
+      font-weight: 800;
+      margin: 4px 0;
     }
 
-    tr:last-child td {
-      border-bottom: none;
-    }
-
-    tr:hover td {
-      background: #fafbff;
-    }
-
-    /* Code & File tag */
-    code, .code-tag {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 12.5px;
-      background: #f1f5f9;
-      color: #0f172a;
-      padding: 2px 6px;
-      border-radius: 4px;
-      border: 1px solid #e2e8f0;
-    }
-
-    pre {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    .stat-sub {
       font-size: 12px;
-      background: #0f172a;
-      color: #f8fafc;
-      padding: 16px 20px;
-      border-radius: 8px;
-      overflow-x: auto;
-      margin: 12px 0;
-      line-height: 1.5;
+      color: var(--muted);
     }
 
-    /* Feature Item Card */
-    .feature-card {
-      border-left: 4px solid var(--primary);
-      padding: 20px 24px;
+    .card {
       background: var(--surface);
-      border-radius: 0 12px 12px 0;
-      border-top: 1px solid var(--border);
-      border-right: 1px solid var(--border);
-      border-bottom: 1px solid var(--border);
-      margin-bottom: 20px;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px 24px;
+      margin-bottom: 22px;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
     }
 
-    .feature-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      margin-bottom: 12px;
-    }
-
-    .feature-header h3 {
-      font-size: 16px;
-      font-weight: 700;
+    .section-title {
+      font-size: 17px;
+      font-weight: 800;
       color: var(--ink);
+      margin-bottom: 14px;
+      padding-left: 12px;
+      border-left: 4px solid var(--primary);
     }
 
-    .feature-body p {
+    .sub-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--primary-dark);
+      margin: 16px 0 8px;
+    }
+
+    .callout {
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin-bottom: 16px;
+      border: 1px solid #ddd6fe;
+      background: var(--primary-subtle);
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+
+    .callout-warn {
+      border-color: #fde68a;
+      background: #fffbeb;
+    }
+
+    .batch-block {
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px 18px;
+      margin-bottom: 16px;
+      background: #ffffff;
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+
+    .batch-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
       margin-bottom: 10px;
-      color: #334155;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
     }
 
-    .feature-body ul {
-      margin-left: 20px;
-      margin-bottom: 12px;
-      color: #334155;
+    ul, ol {
+      padding-left: 20px;
+      margin: 6px 0 10px;
     }
 
-    .feature-body li {
+    li {
       margin-bottom: 6px;
     }
 
-    .callout-box {
+    code {
+      font-family: Consolas, "Courier New", monospace;
+      background: #f1f5f9;
+      padding: 1px 5px;
+      border-radius: 5px;
+      font-size: 12px;
+      color: #0f172a;
+    }
+
+    a {
+      color: var(--primary);
+      text-decoration: none;
+      font-weight: 600;
+    }
+
+    a:hover {
+      text-decoration: underline;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 10px 0 18px;
+      font-size: 12.5px;
+    }
+
+    th, td {
+      border: 1px solid var(--border);
+      padding: 8px 10px;
+      text-align: left;
+      vertical-align: top;
+    }
+
+    th {
       background: var(--primary-subtle);
-      border-left: 3px solid var(--primary);
-      border-radius: 0 8px 8px 0;
-      padding: 12px 16px;
-      margin: 12px 0;
-      font-size: 13px;
+      color: var(--primary-dark);
+      font-weight: 700;
     }
 
-    /* Next Steps List */
-    .next-step-item {
+    tr {
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .st-done { background: var(--done-bg); color: var(--done-fg); }
+    .st-partial { background: var(--partial-bg); color: var(--partial-fg); }
+    .st-todo { background: var(--todo-bg); color: var(--todo-fg); }
+    .st-blocked { background: var(--blocked-bg); color: var(--blocked-fg); }
+
+    .sev-critical { background: var(--critical-bg); color: var(--critical-fg); }
+    .sev-high { background: var(--high-bg); color: var(--high-fg); }
+    .sev-medium { background: var(--medium-bg); color: var(--medium-fg); }
+    .sev-low { background: var(--low-bg); color: var(--low-fg); }
+    .sev-info { background: var(--info-bg); color: var(--info-fg); }
+
+    .step-row {
       display: flex;
-      gap: 14px;
-      padding: 12px 0;
+      gap: 12px;
+      align-items: flex-start;
+      padding: 10px 0;
       border-bottom: 1px dashed var(--border);
+      page-break-inside: avoid;
+      break-inside: avoid;
     }
 
-    .next-step-item:last-child {
+    .step-row:last-child {
       border-bottom: none;
     }
 
-    .step-number {
-      width: 28px;
-      height: 28px;
-      border-radius: 50%;
-      background: var(--primary-light);
-      color: var(--primary);
-      font-weight: 700;
+    .step-num {
+      width: 26px;
+      height: 26px;
+      border-radius: 999px;
+      background: var(--primary);
+      color: #ffffff;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 13px;
+      font-weight: 700;
+      font-size: 12px;
       flex-shrink: 0;
+      margin-top: 2px;
     }
 
-    /* Footer */
+    pre.prompt-box {
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 14px 16px;
+      border-radius: 12px;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 12px;
+      white-space: pre-wrap;
+      line-height: 1.5;
+      margin-top: 10px;
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+
     footer {
       text-align: center;
-      padding: 32px 0 48px;
       color: var(--muted);
-      font-size: 13px;
+      font-size: 12px;
+      padding: 16px 20px 32px;
     }
 
-    @media (max-width: 768px) {
-      .topbar-content { flex-direction: column; align-items: flex-start; }
-      .feature-header { flex-direction: column; gap: 8px; }
-      .stats-grid { grid-template-columns: 1fr; }
+    @media print {
+      @page {
+        size: A4 portrait;
+        margin: 12mm;
+      }
+      body {
+        background: #ffffff;
+        font-size: 11.5px;
+      }
+      .btn-print {
+        display: none;
+      }
+      .container {
+        margin: 10px auto;
+        padding: 0;
+      }
+      .card, .stat-card, .batch-block {
+        box-shadow: none;
+      }
     }
   </style>
 </head>
 <body>
-
-  <!-- Topbar -->
   <header class="topbar">
-    <div class="topbar-content">
+    <div class="topbar-inner">
       <div>
         <div class="brand-title">
-          KOSIN Android App
-          <span class="badge">v1.0.0</span>
+          Buku Induk Progres &amp; Hasil Perbaikan Audit — KOSIN
+          <span class="pill-header">Single Living Ledger</span>
         </div>
-        <div style="font-size: 13px; opacity: 0.9; margin-top: 4px;">
-          Laporan Kemajuan &amp; Hasil Perbaikan Bug Audit (Serah Terima Pengembang)
+        <div class="topbar-meta">
+          Aplikasi: <code>com.kosin.app</code> (v1.0.0, API 26&ndash;35) &bull; Pembaruan: 29 November 2026 &bull;
+          Baseline Git: <code>428ef72</code> + <code>67bde2a</code> + Fase 1&ndash;4 &bull;
+          Acuan: <a href="./QA_AUDIT_REPORT.html" style="color:#ffffff; text-decoration:underline;">QA_AUDIT_REPORT</a> &amp;
+          <a href="./POST_AUDIT_HANDOFF_PROMPT.md" style="color:#ffffff; text-decoration:underline;">POST_AUDIT_HANDOFF_PROMPT.md</a>
         </div>
       </div>
-      <div class="topbar-meta">
-        <div><strong>Tanggal:</strong> 29 November 2026</div>
-        <div><strong>Status Kompilasi:</strong> <span class="badge badge-success" style="font-size: 12px;">BUILD SUCCESSFUL</span></div>
-      </div>
+      <button class="btn-print" onclick="window.print()">Cetak / Simpan PDF</button>
     </div>
   </header>
 
-  <div class="container">
-
-    <!-- Ringkasan Statistik -->
-    <div class="stats-grid">
+  <main class="container">
+    <section class="summary-grid">
       <div class="stat-card">
-        <div class="stat-icon">&#10003;</div>
-        <div class="stat-info">
-          <h4>Status Build</h4>
-          <div class="value" style="color: var(--success-fg);">100% Bersih</div>
-        </div>
+        <div class="stat-label">Total Temuan Audit</div>
+        <div class="stat-value" style="color: var(--primary-dark);">58 + 1</div>
+        <div class="stat-sub">58 Temuan (<code>BUG/SEC/SYNC/UI/ERR</code>) + <code>BLK-06</code></div>
       </div>
       <div class="stat-card">
-        <div class="stat-icon">&#128736;</div>
-        <div class="stat-info">
-          <h4>Bug Audit Diperbaiki</h4>
-          <div class="value">2 Bug Prioritas</div>
-        </div>
+        <div class="stat-label">Selesai Penuh</div>
+        <div class="stat-value" style="color: var(--done-fg);">54</div>
+        <div class="stat-sub"><code>BUG</code> (15/15) + <code>SYNC</code> (10/10) + <code>UI</code> (13/13) + <code>ERR</code> (5/5) + <code>SEC</code> (11/15)</div>
       </div>
       <div class="stat-card">
-        <div class="stat-icon">&#128179;</div>
-        <div class="stat-info">
-          <h4>Fitur Baru Dibuat</h4>
-          <div class="value">1 Frame Pembayaran</div>
-        </div>
+        <div class="stat-label">Selesai Parsial</div>
+        <div class="stat-value" style="color: var(--partial-fg);">4</div>
+        <div class="stat-sub"><code>SEC-04/05/08/15</code> (Sisa sisi Server / Console)</div>
       </div>
       <div class="stat-card">
-        <div class="stat-icon">&#128196;</div>
-        <div class="stat-info">
-          <h4>File Dimodifikasi</h4>
-          <div class="value">11 File Kotlin</div>
-        </div>
+        <div class="stat-label">Belum / Blocked</div>
+        <div class="stat-value" style="color: var(--critical-fg);">0 + 1</div>
+        <div class="stat-sub">0 Temuan kode tersisa + <code>BLK-06</code> Rules siap deploy</div>
       </div>
-    </div>
+    </section>
 
-    <!-- Informasi Serah Terima -->
-    <div class="card">
-      <div class="section-title">Informasi Dokumen Serah Terima</div>
-      <p style="color: #475569; margin-bottom: 12px;">
-        Dokumen ini dibuat agar anggota tim atau pengembang yang melanjutkan pengerjaan proyek KOSIN dapat langsung memahami konteks, modul yang disentuh, dan hasil pengujian tanpa perlu menggali percakapan terdahulu. Seluruh kode yang dibahas telah selesai diuji dan lolos kompilasi <code>compileDebugKotlin</code>.
-      </p>
-      <div class="callout-box">
-        <strong>Dokumen Terkait:</strong> Laporan audit QA lengkap sebelumnya tersedia di <code>QA_AUDIT_REPORT.md</code> dan <code>QA_AUDIT_REPORT.html</code> (oleh Ferdinand).
+    <section class="card">
+      <div class="section-title">Riwayat Pekerjaan Terverifikasi (Chronological Log)</div>
+      <div class="callout">
+        <strong>Aturan Estafet Lintas Akun:</strong> Histori sesi sebelumnya tetap dipertahankan (<em>append-only</em>) dan disinkronkan ulang ke kode aktual pada branch <code>main</code> agar tidak ada fitur yang hilang atau status keliru ketika berpindah akun.
       </div>
-    </div>
 
-    <!-- Rincian Pekerjaan Selesai -->
-    <div class="card">
-      <div class="section-title">Pekerjaan &amp; Bug yang Telah Diperbaiki</div>
-
-      <!-- Item 1: Fitur Pembayaran -->
-      <div class="feature-card">
-        <div class="feature-header">
+      <div class="batch-block">
+        <div class="batch-header">
           <div>
-            <h3>1. Frame Detail Pembayaran Tagihan Penghuni (Tenant Payment Detail)</h3>
-            <div style="font-size: 12px; color: var(--muted); margin-top: 4px;">Peningkatan UI/UX &amp; Sinkronisasi Lintas Peran Penghuni - Pemilik</div>
+            <strong>Sesi 0A (Commit <code>428ef72</code>) &mdash; Modul Pengaduan Lintas Peran &amp; Beranda Pengelola Kos</strong>
           </div>
-          <span class="badge badge-primary">Fitur Baru</span>
+          <span class="badge st-done">TERKOMPILASI (assembleDebug OK)</span>
         </div>
-        <div class="feature-body">
-          <p><strong>Latar Belakang:</strong> Sebelumnya antarmuka pembayaran tagihan di sisi penghuni kos hanya berupa modal dialog/pop-up sederhana yang kurang representatif dan minim pilihan aksi.</p>
-          <p><strong>Implementasi yang Dilakukan:</strong></p>
-          <ul>
-            <li>Membuat composable layar baru <code>TenantPaymentDetailScreen.kt</code> sesuai desain mockup lengkap:
-              <ul>
-                <li>Kartu kos dengan gambar, alamat, dan nomor kamar aktif (<code>Kamar 01</code>).</li>
-                <li>Rincian tagihan nominal (<code>Rp 750.000</code>), tanggal jatuh tempo (<code>25 November 2026</code>), dan badge status (<code>Belum Dibayar</code> / <code>Menunggu Verifikasi</code> / <code>Lunas</code>).</li>
-                <li>Pilihan interaktif metode pembayaran: <strong>BNI, BTN, BRI, BCA, Mandiri, QRIS, Tunai</strong>.</li>
-                <li>Komponen upload foto bukti transfer dengan dukungan galeri gambar &amp; preview foto responsif.</li>
-                <li>Tombol <strong>"Kirim Bukti Pembayaran"</strong> yang memperbarui status invoice pada Firestore.</li>
-              </ul>
-            </li>
-            <li>Mengintegrasikan navigasi ke <code>Screen.TenantPaymentDetail</code> di <code>MainActivity.kt</code>, dipanggil dari tombol bayar di <code>TenantBillsScreen.kt</code> dan kartu tagihan <code>TenantDashboardScreen.kt</code>.</li>
-            <li>Menghubungkan alur verifikasi dengan layar pemilik kos di <code>OwnerPaymentVerificationScreen.kt</code>.</li>
-          </ul>
-        </div>
+        <p style="margin-bottom:8px;">
+          Mengubah Akses Cepat Pemilik Kos menjadi 4 kartu sejajar (<em>Kelola Properti</em>, <em>Kelola Kamar</em>, <em>Kelola Tagihan</em>, <em>Pengaduan</em>) serta membangun pengiriman &amp; penanganan Pengaduan real-time ke koleksi Firestore <code>complaints</code>.
+          Menutup aspek pengaduan pada <code>SYNC-07</code>, <code>UI-12</code> (parsial: <code>OwnerComplaintDetail</code>), &amp; <code>ERR-04</code> (parsial: WhatsApp pelapor).
+        </p>
+        <ul>
+          <li><code>app/src/main/java/com/kosin/app/data/local/SessionManager.kt</code>: Tambah <code>TenantHousingContext</code> (<code>propertyId</code>, <code>ownerId</code>, <code>roomId</code>, <code>roomCode</code>, <code>kosName</code>, <code>roomName</code>, <code>kosAddress</code>, <code>kosImageUrl</code>, <code>kosType</code>, <code>tenantPhone</code>) beserta pembersihan saat logout/disconnect.</li>
+          <li><code>app/src/main/java/com/kosin/app/presentation/owner/OwnerViewModel.kt</code>: Tambah <code>ComplaintStatus</code> (<em>Baru</em>, <em>Diproses</em>, <em>Selesai</em>), <code>OwnerComplaintItem</code>, listener real-time Firestore <code>complaints</code> (Pemilik &amp; Penghuni), <code>submitTenantComplaint(...)</code>, dan <code>updateComplaintStatus(...)</code>.</li>
+          <li><code>app/src/main/java/com/kosin/app/presentation/owner/OwnerDashboardScreen.kt</code>: Penyelarasan tinggi 4 kartu Akses Cepat + navigasi <code>onNavigateToComplaints</code>.</li>
+          <li><code>app/src/main/java/com/kosin/app/presentation/owner/OwnerComplaintsScreen.kt</code> <em>(Baru)</em> &amp; <code>OwnerComplaintDetailScreen.kt</code> <em>(Baru)</em>: Filter chip (<em>Semua</em>, <em>Baru</em>, <em>Diproses</em>, <em>Selesai</em>), detail pengaduan + pratinjau foto, tombol WhatsApp penghuni, transisi <em>Mulai Proses</em> &rarr; <em>Tandai Selesai</em>, dan pop-up animasi interaktif <code>AnimatedCompletionShieldIcon</code> (spring bounce + <code>PathMeasure</code> + halo pulse + tap-to-replay).</li>
+          <li><code>app/src/main/java/com/kosin/app/presentation/tenant/TenantComplaintScreen.kt</code> &amp; <code>TenantDashboardScreen.kt</code>: Submit pengaduan nyata ke Firestore + daftar <em>Riwayat Pengaduan Saya</em>.</li>
+          <li><code>app/src/main/java/com/kosin/app/core/navigation/Screen.kt</code> &amp; <code>MainActivity.kt</code>: Registrasi rute <code>OwnerComplaints</code> &amp; <code>OwnerComplaintDetail</code>.</li>
+          <li><strong>Verifikasi:</strong> <code>.\gradlew.bat assembleDebug</code> lulus (42 task; belum diuji runtime UI Maestro di emulator).</li>
+        </ul>
       </div>
 
-      <!-- Item 2: BUG-08 -->
-      <div class="feature-card" style="border-left-color: var(--high-fg);">
-        <div class="feature-header">
+      <div class="batch-block">
+        <div class="batch-header">
           <div>
-            <h3>2. BUG-08 — Alur "Tambah Kos Baru" &amp; Navigasi Kelola Properti Pemilik</h3>
-            <div style="font-size: 12px; color: var(--muted); margin-top: 4px;">Dashboard Pemilik &amp; Manajemen Kamar / Properti</div>
+            <strong>Sesi 0B (Commit <code>67bde2a</code>) &mdash; <code>BUG-03</code>, <code>BUG-08</code>, &amp; Detail Pembayaran Penghuni</strong>
           </div>
-          <span class="badge badge-high">Severity: HIGH</span>
+          <span class="badge st-partial">SELESAI + CATATAN REKONSILIASI</span>
         </div>
-        <div class="feature-body">
-          <p><strong>Masalah Awal:</strong></p>
-          <ul>
-            <li>Pada <code>OwnerDashboardScreen</code> saat pemilik baru belum memiliki kos sama sekali, tombol <em>"Tambah Kos Baru"</em> menavigasikan pengguna ke <code>OwnerRooms</code> (tambah kamar), sehingga pemilik dipaksa membuat kamar tanpa memiliki properti induk.</li>
-            <li>Pada layar daftar properti, tombol <em>"Kelola"</em> pada properti kedua mengabaikan ID properti (membuka ID hardcoded).</li>
-            <li>Pada <code>OwnerAddPropertyScreen</code>, teks tombol simpan keliru tertulis <em>"Simpan Kamar"</em>.</li>
-          </ul>
-          <p><strong>Perbaikan yang Diterapkan:</strong></p>
-          <ul>
-            <li>Mengubah aksi klik tombol <em>"Tambah Kos Baru"</em> di <code>OwnerDashboardScreen.kt</code> agar langsung mengarah ke rute <code>Screen.OwnerAddProperty</code>.</li>
-            <li>Memperbaiki konfigurasi rute <code>OwnerRooms</code> di <code>MainActivity.kt</code> dan <code>OwnerPropertiesScreen.kt</code> agar menerima parameter <code>propertyId</code> dinamis.</li>
-            <li>Memperbarui teks tombol di <code>OwnerAddPropertyScreen.kt</code> menjadi <strong>"Simpan Properti"</strong>.</li>
-          </ul>
+        <ul>
+          <li><code>BUG-03</code> &rarr; Ditambahkan <code>FacilityUtils.kt</code> (normalisasi sinonim + logika <code>AND</code> <code>matchesAll</code>) di <code>CatalogViewModel.kt</code>, serta counter dinamis real-time <code>dynamicMatchingKos</code> di <code>FilterBottomSheet.kt</code> &amp; <code>CatalogScreen.kt</code>.</li>
+          <li><code>BUG-08</code> &rarr; <code>OwnerDashboardScreen.kt</code> mengarahkan tombol <em>Tambah Kos Baru</em> ke <code>OwnerAddProperty</code>; <code>Screen.kt</code>, <code>MainActivity.kt</code>, &amp; <code>OwnerRoomsScreen.kt</code> mendukung argumen <code>propertyId</code> (<code>OwnerPropertiesScreen.kt</code> sudah mengirim <code>kos.id</code>); label CTA <code>OwnerAddPropertyScreen.kt</code> diubah ke <em>Simpan Properti</em>.</li>
+          <li><strong>Fitur Pembayaran Penghuni</strong> &rarr; Ditambahkan <code>TenantPaymentDetailScreen.kt</code> (pilih metode + unggah bukti via <code>submitTenantPayment()</code> ke koleksi <code>invoices</code>) + render <code>proofImageUrl</code> pada <code>OwnerPaymentVerificationScreen.kt</code> &amp; sinkronisasi status ke <code>TenantBillsScreen</code> / <code>TenantInvoiceHistoryScreen</code>.</li>
+          <li><strong>Verifikasi (tercatat di commit):</strong> <code>.\gradlew compileDebugKotlin</code> lulus (belum diuji runtime UI maupun unit test).</li>
+        </ul>
+
+        <div class="callout callout-warn" style="margin-top:12px; margin-bottom:0;">
+          <strong>Catatan Rekonsiliasi Kode Aktual pada <code>67bde2a</code> (Harus Diselesaikan di Fase 2 &amp; 3):</strong>
+          <ol style="margin-bottom:0;">
+            <li><code>CatalogViewModel.kt</code> masih menyisakan default <code>_maxPrice = 2000000</code> (sehingga <code>BUG-09</code> berstatus <strong>PARSIAL</strong>).</li>
+            <li><code>OwnerViewModel.kt</code> menyertakan kembali <code>defaultInvoices</code> hardcoded (<em>Andi Pratama</em>, <em>Naufal Rizqi</em>, <em>Kos Putra Mandiri</em>), fallback <code>"750000"</code>/<code>"Kos Putra Mandiri"</code> di <code>submitTenantPayment()</code>, tanpa <code>ownerId</code> dan tanpa loader tagihan Firestore per akun.</li>
+            <li><code>TenantPaymentDetailScreen.kt</code> (baris 104&ndash;110) &amp; <code>TenantInvoiceHistoryScreen.kt</code> masih memakai fallback statis (<em>Kos Putra Mandiri</em>, <em>Rp. 750.000</em>, <em>25 November 2026</em>, riwayat statis Oktober/Juni).</li>
+            <li><code>Screen.OwnerRooms.createRoute(propertyId)</code> di <code>Screen.kt</code> belum menggunakan <code>Uri.encode(...)</code> (<code>UI-12</code>).</li>
+          </ol>
         </div>
       </div>
 
-      <!-- Item 3: BUG-03 -->
-      <div class="feature-card" style="border-left-color: var(--medium-fg);">
-        <div class="feature-header">
+      <div class="batch-block">
+        <div class="batch-header">
           <div>
-            <h3>3. BUG-03 — Filter Fasilitas Katalog Selalu 0 Kos &amp; Counter Realtime</h3>
-            <div style="font-size: 12px; color: var(--muted); margin-top: 4px;">Katalog Properti &amp; Filter Bottom Sheet</div>
+            <strong>Sesi 1 (Working Tree Pasca <code>67bde2a</code>) &mdash; Fase 1 <code>P0</code> Keamanan, Autentikasi, &amp; Rules Server</strong>
           </div>
-          <span class="badge badge-medium">Severity: MEDIUM</span>
+          <span class="badge st-done">BUILD + UNIT TEST 5/5 LULUS</span>
         </div>
-        <div class="feature-body">
-          <p><strong>Masalah Awal:</strong></p>
-          <ul>
-            <li>Ketika pengguna mencentang filter fasilitas di katalog (seperti <em>"WiFi Cepat"</em>, <em>"AC Dingin"</em>, <em>"KM Dalam"</em>, <em>"Parkir Motor"</em>, <em>"Dapur Bersama"</em>, <em>"Kasur &amp; Lemari"</em>), hasil selalu mengembalikan <code>0 Kos</code> ("Kos Tidak Ditemukan").</li>
-            <li>Penyebabnya adalah inkonsistensi penamaan string fasilitas antara UI dan Firestore (<code>"Wi-Fi"</code> vs <code>"WiFi Cepat"</code>), penggunaan substring yang tidak cocok, serta logika filter yang sebelumnya tidak sesuai.</li>
-            <li>Badge counter pada tombol <em>"Terapkan Filter (X Kos)"</em> bersifat statis dan tidak bereaksi saat slider atau filter digeser di dalam sheet.</li>
-          </ul>
-          <p><strong>Perbaikan yang Diterapkan:</strong></p>
-          <ul>
-            <li>Membuat file utility baru <code>FacilityUtils.kt</code> untuk melakukan normalisasi sinonim fasilitas dan pengecekan wajib lengkap (logika <strong>AND</strong> dengan <code>matchesAll</code>).</li>
-            <li>Mengintegrasikan <code>FacilityUtils.matchesAll</code> ke dalam penyaringan di <code>CatalogViewModel.kt</code>.</li>
-            <li>Meneruskan data properti lengkap ke <code>FilterBottomSheet.kt</code> dan menambahkan komputasi reaktif <code>dynamicMatchingKos</code> sehingga jumlah kos pada tombol filter terhitung secara dinamis dan real-time.</li>
-          </ul>
-        </div>
+        <ul>
+          <li><code>SEC-01</code>, <code>SEC-03</code>, <code>SEC-12</code> &rarr; Menghapus backdoor substring (<code>demo</code>/<code>kuswanto</code>/<code>naufal</code>), <code>loginDemoUser</code>, penyimpanan password plaintext <code>reg_pwd_*</code>, serta <code>.delete()</code> read-path di <code>PropertyRepository.kt</code>; memisahkan <code>NetworkUnavailable</code> agar offline tidak lolos login maupun memicu lockout salah sandi; respons <code>resetPassword()</code> disamakan netral.</li>
+          <li><code>SEC-02</code>, <code>SEC-04</code>, <code>SEC-08</code> &rarr; Mewajibkan <code>firebaseAuth.currentUser</code> aktif pada registrasi pemilik, tambah properti, &amp; klaim kamar; menghapus Level 1/2/4/5/7 (pemalsuan <code>KOS-*</code> sintetis) dan menggantinya dengan lookup server + <strong>Firestore Transaction</strong> atomik yang memeriksa status <code>occupied</code>; memaksa <code>isOwner = false</code> &amp; <code>isAdmin = false</code> pada daftar awal; serta menambah rate limiting klien untuk Daftar, Reset Sandi, dan Klaim Kode Kamar.</li>
+          <li><code>SEC-05</code>, <code>SEC-06</code>, <code>SEC-07</code>, <code>SEC-13</code> &rarr; Menghapus hardcoded <code>DEFAULT_IMGBB_API_KEY</code> (pindah ke <code>BuildConfig</code> dari <code>local.properties</code>), memblokir unggahan KTP/Selfie KYC ke ImgBB publik dan menyimpannya terenkripsi di <code>noBackupFilesDir/kyc_private/</code>, mengenkripsi seluruh PII DataStore via <code>AndroidKeystoreCipher</code> (AES-256-GCM), masking NIK di <code>OwnerProfileScreen.kt</code>, membersihkan <code>KEY_ROOMS_REGISTRY</code> &amp; sisa <code>reg_*</code> saat logout, menyetel <code>allowBackup="false"</code> + rules backup XML, dan menambah <code>network_security_config.xml</code> (<code>cleartextTrafficPermitted="false"</code>).</li>
+          <li><code>BLK-06</code> &amp; Unit Test &rarr; Menyusun <a href="./firestore.rules">firestore.rules</a> &amp; <a href="./storage.rules">storage.rules</a> siap deploy serta menambahkan <code>SecurityHardeningTest.kt</code> (5 kasus uji JVM: <code>AesGcmCodec</code>, <code>PasswordValidator</code>, <code>LockoutInfo</code>, &amp; <code>AuthSecurityException</code>).</li>
+          <li><strong>Verifikasi Aktual:</strong> <code>.\gradlew.bat testDebugUnitTest assembleDebug --offline --no-daemon --console=plain</code> &rarr; <strong>BUILD SUCCESSFUL</strong> (51 task: 28 executed); JUnit XML <code>SecurityHardeningTest</code> <strong>5/5 passed, 0 failed, 0 skipped</strong> (0.104s). Uji runtime emulator &amp; deploy rules ke Firebase Console <code>kosin-mdn</code> belum dijalankan.</li>
+        </ul>
       </div>
 
-    </div>
+      <div class="batch-block">
+        <div class="batch-header">
+          <div>
+            <strong>Sesi 2 (Working Tree Lanjutan) &mdash; Fase 2 <code>P0&ndash;P1</code> Sinkronisasi State, Kamar Nyata, &amp; Penghapusan Mock</strong>
+          </div>
+          <span class="badge st-done">BUILD + UNIT TEST 7/7 LULUS</span>
+        </div>
+        <ul>
+          <li><code>SYNC-02</code>, <code>SYNC-03</code>, <code>SYNC-06</code> &rarr; Menambahkan observasi <code>sessionManager.userSession</code> + <code>resetAllOwnerAndTenantInMemoryState()</code> di <code>OwnerViewModel.kt</code> &amp; <code>clearSessionCaches()</code> di <code>PropertyRepository.kt</code>; memprioritaskan <code>remoteList</code>, menyentralkan <code>updateProperty()</code>/<code>deleteProperty()</code>/<code>updatePropertyRoomCounts()</code>; mengarahkan <code>updateRoom</code>/<code>deleteRoom</code> ke <code>room.propertyId</code>; membersihkan kamar &amp; <code>room_codes</code> yatim; serta menambah tombol &amp; dialog <em>Hapus Kamar</em> pada <code>OwnerEditRoomScreen.kt</code> &amp; <code>OwnerRoomsScreen.kt</code>.</li>
+          <li><code>SYNC-04</code>, <code>SYNC-05</code>, <code>BUG-02</code> &rarr; Membaca subkoleksi <code>rooms</code> nyata &amp; <code>additionalImages</code> di <code>getPropertyDetail()</code> (menghapus kamar palsu <code>A1..A4</code> &amp; <code>reviewCount=18</code>), menghapus <code>defaultRooms</code>/<code>defaultInvoices</code> &amp; KPI hardcoded (<code>1/3/8/5</code>) di <code>OwnerDashboardScreen.kt</code>, mempertahankan status <code>Perbaikan</code> lewat <code>RoomStatusUtils.kt</code> &amp; <code>getOccupiedCountForProperty()</code>, serta menghapus fallback <code>defaultKos</code> di <code>DetailKosScreen.kt</code> (ganti state loading &amp; <em>Kos tidak ditemukan</em>).</li>
+          <li><code>SYNC-08</code>, <code>SYNC-10</code>, sisa <code>SYNC-07</code> &rarr; Mempersistensikan <code>KEY_GENDER</code> di <code>SessionManager.kt</code>, mengubah <code>OwnerRegistrationData.kt</code> menjadi imutabel (<code>val</code>/<code>List</code>) dengan <code>updateKtpPhotoUri</code>/<code>updateSelfiePhotoUri</code>, memulihkan <code>nik</code> &amp; <code>domicileAddress</code> (prioritas domisili di <code>OwnerProfileScreen.kt</code>), mempropagasi error CRUD lewat <code>onError</code>, menambah <code>BackHandler</code> di <code>TenantDashboardScreen.kt</code>, menghapus fallback <em>Kos Putra Mandiri Kamar A2</em> di <code>UserProfileScreen.kt</code>, serta menghubungkan <code>submitTenantPayment()</code> &amp; <code>TenantPaymentDetailScreen.kt</code> ke konteks/tagihan nyata.</li>
+          <li><strong>Verifikasi Aktual:</strong> <code>.\gradlew.bat testDebugUnitTest assembleDebug --offline --no-daemon --console=plain</code> &rarr; <strong>BUILD SUCCESSFUL</strong> (51 task: 10 executed, 41 up-to-date); JUnit XML total <strong>7/7 passed, 0 failed, 0 skipped</strong> (<code>SecurityHardeningTest</code> 5/5 + <code>RoomStatsAndStatusTest</code> 2/2). Uji runtime emulator belum dijalankan.</li>
+        </ul>
+      </div>
 
-    <!-- Ringkasan File Terdampak -->
-    <div class="card">
-      <div class="section-title">Daftar File yang Dibuat &amp; Diubah</div>
+      <div class="batch-block">
+        <div class="batch-header">
+          <div>
+            <strong>Sesi 3 (Working Tree Lanjutan) &mdash; Fase 3 <code>P1&ndash;P2</code> Bug Fungsional, Tagihan/Riwayat Penghuni, &amp; Integrasi Nyata</strong>
+          </div>
+          <span class="badge st-done">BUILD + UNIT TEST 11/11 LULUS</span>
+        </div>
+        <ul>
+          <li><code>BUG-01</code>, <code>BUG-04</code>..<code>07</code>, <code>BUG-09</code>, <code>UI-08</code>, <code>UI-09</code>, <code>UI-10</code> <em>(parsial)</em>, <code>UI-12</code> &rarr; Memusatkan filter/sortir <code>createdAt DESC</code> di <code>KosFilterUtils.kt</code>; menambah <code>MapViewModel.kt</code> &amp; menyambungkan filter 5 kriteria + chip <em>Semua</em> + dropdown <em>Urutkan</em> + bar counter mandiri + <em>de-overlap</em> marker &amp; badge ketersediaan dinamis di <code>MapScreen.kt</code>; mempropagasi <code>getPublishedPropertiesResult()</code> ke <code>UiState.Error</code> &amp; reload jaringan tombol <em>Segarkan</em> di <code>Home*</code>/<code>Catalog*</code>; menyamakan <code>maxPrice = 3_500_000</code>; membedakan data kosong vs filter 0 hasil di <code>HomeScreen.kt</code>; mengarahkan <code>BottomNavBar.kt</code> ke <code>Screen.Home.route</code>; menambah <code>finishOnce()</code> Onboarding &amp; <code>BackHandler</code> di <code>TenantLoginScreen.kt</code>; meneruskan <code>typeFilter</code> Home &rarr; Catalog; serta menerapkan <code>Uri.encode</code>/<code>decode</code> di seluruh rute berparameter <code>Screen.kt</code> &amp; <code>MainActivity.kt</code>.</li>
+          <li><code>SEC-09</code>, <code>SYNC-01</code>, <code>SYNC-09</code>, <code>BUG-10</code>, <code>BUG-11</code>, <code>UI-11</code> <em>(parsial)</em> &rarr; Menambah <code>PhoneValidator.kt</code> (tolak `+62` 8-digit &amp; normalisasi E.164), menghapus <code>password.trim()</code> diam-diam di <code>AuthViewModel.kt</code>, memisahkan banner <code>ResetPasswordUiState.Success</code> &amp; mempertahankan <code>Suspended</code> lintas rotasi (<code>rememberSaveable</code>), mengimplementasikan <code>AuthRepository.changePassword()</code> (re-autentikasi + <code>PasswordValidator</code>) di <code>TenantProfileScreen.kt</code> &amp; <code>UserProfileScreen.kt</code>, menyimpan <em>Kirim Minat Kos</em> &amp; menampilkan <code>InquiryHistoryScreen.kt</code> dari Firestore <code>inquiries</code>, mengunci <code>toggleFavorite</code> via <code>favoritesMutex.withLock</code>, menolak URL lokal pada properti/kamar publik via <code>ImageUploadHelper.kt</code>, menambah pemilih kecamatan asli, serta menambah fallback avatar <code>Icons.Default.Person</code>.</li>
+          <li><code>SYNC-07</code>, <code>BUG-12</code>, <code>BUG-13</code>, <code>BUG-15</code>, <code>UI-05</code> <em>(parsial)</em>, <code>ERR-04</code> <em>(parsial)</em> &rarr; Menambahkan <code>WhatsAppHelper.kt</code> &amp; vektor logo <code>ic_whatsapp.xml</code> menggantikan ikon/tombol pesan internal di seluruh layar Penghuni &amp; Pemilik; memperbarui <code>CurrencyUtils.kt</code> ke <code>Locale.forLanguageTag("id-ID")</code> &amp; bulk generate kode undangan <code>"ALL"</code> ter-<code>await()</code>; mempertahankan tipe <code>"Campur"</code>; menghubungkan <code>TenantBillsScreen.kt</code>, <code>TenantInvoiceHistoryScreen.kt</code>, <code>TenantHousingInfoScreen.kt</code>, <code>TenantProfileScreen.kt</code>, <code>OwnerEditPropertyScreen.kt</code>, &amp; <code>OwnerChatDetailScreen.kt</code> ke data nyata <code>OwnerViewModel.kt</code> serta membersihkan seluruh sisa string mock (<em>Kos Putra Mandiri</em>, <em>Kuswanto Hadi</em>, <em>Andi Pratama</em>, <em>Oktober/Juni</em> statis, <em>Rp 750.000</em>).</li>
+          <li><strong>Verifikasi Aktual:</strong> Menambahkan <code>Fase3ValidationAndFilterTest.kt</code> (4 unit test JVM). <code>.\gradlew.bat testDebugUnitTest assembleDebug --offline --no-daemon --console=plain</code> &rarr; <strong>BUILD SUCCESSFUL in 2m 47s</strong> (51 task: 18 executed); JUnit XML total <strong>11/11 passed, 0 failed, 0 skipped</strong> (<code>SecurityHardeningTest</code> 5/5 + <code>Fase3ValidationAndFilterTest</code> 4/4 + <code>RoomStatsAndStatusTest</code> 2/2). Uji runtime emulator &amp; deploy rules Firebase Console belum dijalankan.</li>
+        </ul>
+      </div>
+
+      <div class="batch-block">
+        <div class="batch-header">
+          <div>
+            <strong>Sesi 4 (Working Tree Finalisasi Kode) &mdash; Fase 4 <code>P2&ndash;P3</code> UI Android 15, Performa, Release R8, &amp; Cleanup</strong>
+          </div>
+          <span class="badge st-done">BUILD + R8 + UNIT TEST 14/14 LULUS</span>
+        </div>
+        <ul>
+          <li><code>UI-01</code>, <code>UI-02</code>, <code>UI-05</code>, <code>UI-07</code> &rarr; Mengaktifkan <code>enableEdgeToEdge</code> di <code>MainActivity.kt</code>, <code>windowLightStatusBar = true</code> di <code>themes.xml</code>, pengubah kontras status bar reaktif per rute, <code>statusBarsPadding()</code> di <code>AuthScreen.kt</code> &amp; <code>DetailKosScreen.kt</code>, copy Login vs Daftar &amp; tautan modal Syarat/Privasi, perbaikan tinggi &amp; padding <code>UserProfileScreen.kt</code> bebas klip navbar, serta pengaktifan bel Beranda, Pengaturan, <em>Lihat Semua (X)</em> Detail Kos, &amp; <em>Edit Akun</em> Pemilik (<code>PhoneValidator</code>).</li>
+          <li><code>UI-03</code>, <code>UI-04</code>, <code>UI-06</code>, <code>UI-10</code>, <code>UI-11</code>, <code>UI-13</code> &rarr; Badge tipe konsisten di <code>CatalogScreen</code>/<code>KosCard</code>/<code>OwnerPropertiesScreen</code> (<code>KosTypeBadge</code>), warna merah <code>BadgeOccupiedBg</code>/<code>Text</code> untuk status <em>Penuh</em>/<em>Terisi</em>, fasilitas dinamis Detail Kos, menonaktifkan tombol <em>Bagikan</em> saat 0 favorit + <code>CurrencyUtils</code>, <code>.shadow()</code> sebelum <code>.clip()</code>, <code>isAgreed = false</code> &amp; semua 5 bank termasuk <em>Bank Jatim</em> di <code>OwnerRegisterStep3Screen</code>, hapus tab mati <em>Draft (0)</em>, betulkan copy obrolan Pemilik, expose <code>activities</code> sebagai <code>StateFlow</code>, serta pasang <code>key</code> stabil di seluruh <code>LazyColumn</code>/<code>LazyRow</code>.</li>
+          <li><code>ERR-01</code>..<code>ERR-05</code>, <code>SEC-14</code>, <code>SEC-15</code> <em>(parsial)</em> &rarr; Menambah <code>OsmdroidLifecycleHelper.kt</code> (<code>BindMapViewLifecycle</code> di 5 <code>MapView</code> &amp; <code>MapLocationHelper</code> GPS + Geocoder off Main Thread), cache drawable pin peta, ganti tile tidak resmi <code>mt*.google.com</code> ke OpenStreetMap/OpenTopo HTTPS resmi, <code>produceState(Dispatchers.IO)</code> aset banner, deduplikasi fetch <code>PropertyRepository</code>, sampling bitmap <code>calculateInSampleSize</code> anti-OOM + rethrow <code>CancellationException</code>, pelindung <code>ActivityNotFoundException</code> di semua intent eksternal, <code>enableOnBackInvokedCallback="true"</code>, &amp; <code>firebaseAuth.setLanguageCode("id")</code>.</li>
+          <li><code>SEC-10</code>, <code>SEC-11</code>, <code>BUG-14</code>, &amp; Unit Test &rarr; Menambah <code>AppLogger.kt</code> (<code>BuildConfig.DEBUG</code>), <a href="./app/proguard-rules.pro">app/proguard-rules.pro</a>, serta <code>isMinifyEnabled = true</code> &amp; <code>isShrinkResources = true</code> pada <code>app/build.gradle.kts</code>; menghapus 4 DTO Supabase usang + <code>SearchInputBar.kt</code> + <code>resolveBannerAsset</code>; menambah <code>Fase4UiAndHardeningTest.kt</code> (3 unit test). Verifikasi <code>.\gradlew.bat testDebugUnitTest assembleDebug minifyReleaseWithR8 --offline --no-daemon --console=plain</code> &rarr; <strong>BUILD SUCCESSFUL in 5m 9s</strong> (83 task); JUnit XML total <strong>14/14 passed, 0 failed, 0 skipped</strong>. Uji emulator &amp; deploy Firebase Console belum dijalankan.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="section-title">Matriks Status Lengkap 58 Temuan + <code>BLK-06</code></div>
+
+      <div class="sub-title">A. Keamanan &amp; Autentikasi (<code>SEC-01</code> s.d. <code>SEC-15</code> + <code>BLK-06</code>)</div>
       <table>
         <thead>
-          <tr>
-            <th>Nama File</th>
-            <th>Tipe Perubahan</th>
-            <th>Deskripsi Perubahan</th>
-          </tr>
+          <tr><th style="width:82px;">ID</th><th style="width:92px;">Severity</th><th>Judul Ringkas</th><th style="width:92px;">Status</th><th style="width:86px;">Fase</th><th>Catatan Target</th></tr>
         </thead>
         <tbody>
-          <tr>
-            <td><code>core/util/FacilityUtils.kt</code></td>
-            <td><span class="badge badge-success">File Baru</span></td>
-            <td>Normalisasi nama sinonim fasilitas kos &amp; evaluasi logika AND <code>matchesAll()</code>.</td>
-          </tr>
-          <tr>
-            <td><code>presentation/tenant/TenantPaymentDetailScreen.kt</code></td>
-            <td><span class="badge badge-success">File Baru</span></td>
-            <td>Layar detail pembayaran lengkap, pemilihan bank/QRIS, upload foto bukti, &amp; sinkronisasi.</td>
-          </tr>
-          <tr>
-            <td><code>core/navigation/Screen.kt</code></td>
-            <td><span class="badge badge-info">Dimodifikasi</span></td>
-            <td>Rute baru <code>TenantPaymentDetail</code> &amp; dukungan parameter <code>propertyId</code> pada <code>OwnerRooms</code>.</td>
-          </tr>
-          <tr>
-            <td><code>MainActivity.kt</code></td>
-            <td><span class="badge badge-info">Dimodifikasi</span></td>
-            <td>NavHost composable untuk detail pembayaran penghuni dan passing argumen ID properti pemilik.</td>
-          </tr>
-          <tr>
-            <td><code>presentation/tenant/TenantBillsScreen.kt</code></td>
-            <td><span class="badge badge-info">Dimodifikasi</span></td>
-            <td>Navigasi tombol bayar tagihan menuju ke <code>TenantPaymentDetail</code>.</td>
-          </tr>
-          <tr>
-            <td><code>presentation/tenant/TenantDashboardScreen.kt</code></td>
-            <td><span class="badge badge-info">Dimodifikasi</span></td>
-            <td>Banner tagihan beranda penghuni membuka layar <code>TenantPaymentDetail</code>.</td>
-          </tr>
-          <tr>
-            <td><code>presentation/owner/OwnerDashboardScreen.kt</code></td>
-            <td><span class="badge badge-info">Dimodifikasi</span></td>
-            <td>Tombol "Tambah Kos Baru" saat belum memiliki kos diarahkan ke <code>OwnerAddProperty</code>.</td>
-          </tr>
-          <tr>
-            <td><code>presentation/owner/OwnerAddPropertyScreen.kt</code></td>
-            <td><span class="badge badge-info">Dimodifikasi</span></td>
-            <td>Perubahan label tombol aksi dari "Simpan Kamar" menjadi "Simpan Properti".</td>
-          </tr>
-          <tr>
-            <td><code>presentation/catalog/CatalogViewModel.kt</code></td>
-            <td><span class="badge badge-info">Dimodifikasi</span></td>
-            <td>Implementasi filter fasilitas terkanonikalisasi menggunakan <code>FacilityUtils.matchesAll</code>.</td>
-          </tr>
-          <tr>
-            <td><code>presentation/catalog/FilterBottomSheet.kt</code></td>
-            <td><span class="badge badge-info">Dimodifikasi</span></td>
-            <td>Dukungan realtime dynamic matching counter pada tombol simpan filter sheet.</td>
-          </tr>
-          <tr>
-            <td><code>presentation/catalog/CatalogScreen.kt</code></td>
-            <td><span class="badge badge-info">Dimodifikasi</span></td>
-            <td>Passing daftar properti lengkap ke <code>FilterBottomSheet</code> untuk counter dinamis.</td>
-          </tr>
+          <tr><td><code>SEC-01</code></td><td><span class="badge sev-critical">CRITICAL</span></td><td>Backdoor substring email (<code>demo</code>, <code>kuswanto</code>, <code>naufal</code>) &amp; <code>loginDemoUser</code></td><td><span class="badge st-done">SELESAI</span></td><td>&mdash;</td><td>Selesai di Fase 1 (<code>AuthRepository</code>, <code>Profile*</code>, <code>GuestProfile*</code>)</td></tr>
+          <tr><td><code>SEC-02</code></td><td><span class="badge sev-critical">CRITICAL</span></td><td>Klaim kode kamar sintetis (<code>KOS-*</code> Level 7) tanpa verifikasi kepemilikan</td><td><span class="badge st-done">SELESAI</span></td><td>&mdash;</td><td>Level 1/2/4/5/7 dihapus; klaim via Transaction + <code>firestore.rules</code> siap deploy</td></tr>
+          <tr><td><code>SEC-03</code></td><td><span class="badge sev-critical">CRITICAL</span></td><td>Password plaintext DataStore (<code>reg_pwd_*</code>) &amp; login offline tanpa Firebase</td><td><span class="badge st-done">SELESAI</span></td><td>&mdash;</td><td>Hapus total <code>reg_pwd_*</code>, tambah scrub legacy &amp; <code>NetworkUnavailable</code></td></tr>
+          <tr><td><code>SEC-04</code></td><td><span class="badge sev-critical">CRITICAL</span></td><td>Otorisasi role (<code>isOwner</code>, <code>isAdmin</code>) &amp; registrasi pemilik hanya di klien</td><td><span class="badge st-partial">PARSIAL</span></td><td>Fase 1 (Console)</td><td>Guard klien &amp; draf rules selesai; Custom Claims butuh Cloud Functions</td></tr>
+          <tr><td><code>SEC-05</code></td><td><span class="badge sev-high">HIGH</span></td><td>API Key ImgBB hardcoded &amp; unggah KYC (KTP/Selfie) publik</td><td><span class="badge st-partial">PARSIAL</span></td><td>Fase 1 (Console)</td><td>Key ImgBB dihapus &amp; KYC terenkripsi lokal; migrasi Storage tunggu Console aktif</td></tr>
+          <tr><td><code>SEC-06</code></td><td><span class="badge sev-high">HIGH</span></td><td>Penyimpanan plaintext PII (NIK, rekening bank, kontak penyewa)</td><td><span class="badge st-done">SELESAI</span></td><td>&mdash;</td><td><code>AndroidKeystoreCipher</code> AES-256-GCM, wipe logout, &amp; masking NIK UI</td></tr>
+          <tr><td><code>SEC-07</code></td><td><span class="badge sev-high">HIGH</span></td><td><code>android:allowBackup="true"</code> pada <code>AndroidManifest.xml</code></td><td><span class="badge st-done">SELESAI</span></td><td>&mdash;</td><td><code>allowBackup="false"</code> + <code>backup_rules.xml</code> &amp; <code>data_extraction_rules.xml</code></td></tr>
+          <tr><td><code>SEC-08</code></td><td><span class="badge sev-high">HIGH</span></td><td>Rate limiting lokal saja &amp; tidak mencakup Daftar/Reset/Klaim Kode</td><td><span class="badge st-partial">PARSIAL</span></td><td>Fase 1 / Console</td><td>Guard klien Daftar/Reset/Klaim selesai; pembatasan server / App Check belum</td></tr>
+          <tr><td><code>SEC-09</code></td><td><span class="badge sev-high">HIGH</span></td><td>Dialog <em>Ubah Kata Sandi</em> Penghuni no-op &amp; aturan 6 karakter</td><td><span class="badge st-done">SELESAI</span></td><td>&mdash;</td><td>Selesai di Fase 3 (<code>AuthRepository.changePassword</code> + <code>PasswordValidator</code> + <code>Tenant/UserProfile</code>)</td></tr>
+          <tr><td><code>SEC-10</code></td><td><span class="badge sev-medium">MEDIUM</span></td><td>Pencatatan PII (email, UID, URL foto) ke Logcat tanpa guard</td><td><span class="badge st-done">SELESAI</span></td><td>&mdash;</td><td>Selesai di Fase 4 (<code>AppLogger</code> <code>BuildConfig.DEBUG</code> + R8 strip <code>Log</code>)</td></tr>
+          <tr><td><code>SEC-11</code></td><td><span class="badge sev-medium">MEDIUM</span></td><td>Release build <code>isMinifyEnabled = false</code> &amp; <code>proguard-rules.pro</code> hilang</td><td><span class="badge st-done">SELESAI</span></td><td>&mdash;</td><td>Selesai di Fase 4 (<a href="./app/proguard-rules.pro">proguard-rules.pro</a> + R8 minify OK)</td></tr>
+          <tr><td><code>SEC-12</code></td><td><span class="badge sev-medium">MEDIUM</span></td><td>Sisa cabang enumerasi di <code>resetPassword</code> &amp; <code>.delete()</code> di read path</td><td><span class="badge st-done">SELESAI</span></td><td>&mdash;</td><td>Respons netral <code>resetPassword</code> &amp; hapus <code>.delete()</code> di <code>PropertyRepository</code></td></tr>
+          <tr><td><code>SEC-13</code></td><td><span class="badge sev-low">LOW</span></td><td>Tidak ada <code>network_security_config</code> non-cleartext (API 26&ndash;27)</td><td><span class="badge st-done">SELESAI</span></td><td>&mdash;</td><td><code>res/xml/network_security_config.xml</code> (<code>cleartextTrafficPermitted="false"</code>)</td></tr>
+          <tr><td><code>SEC-14</code></td><td><span class="badge sev-low">LOW</span></td><td>Izin lokasi presisi tanpa implementasi GPS</td><td><span class="badge st-done">SELESAI</span></td><td>&mdash;</td><td>Selesai di Fase 4 (runtime permission + <code>LocationManager</code> GPS di Peta)</td></tr>
+          <tr><td><code>SEC-15</code></td><td><span class="badge sev-info">INFO</span></td><td>Ketiadaan Firebase App Check, tile Google non-resmi, &amp; <code>local.properties</code></td><td><span class="badge st-partial">PARSIAL</span></td><td>Console</td><td>Tile <code>mt*.google.com</code> diganti OSM/OpenTopo HTTPS resmi; App Check &amp; SHA-1 butuh Console</td></tr>
+          <tr><td><code>BLK-06</code></td><td><span class="badge sev-critical">BLOCKER</span></td><td>Tidak ada <code>firestore.rules</code> / <code>storage.rules</code> &amp; akses Console</td><td><span class="badge st-blocked">BLOCKED</span></td><td>Prasyarat</td><td>Template <code>.rules</code> sudah tersedia di root repo; tunggu deploy ke Console <code>kosin-mdn</code></td></tr>
         </tbody>
       </table>
-    </div>
 
-    <!-- Verifikasi Build -->
-    <div class="card">
-      <div class="section-title">Hasil Verifikasi Kompilasi (Build Status)</div>
-      <p style="color: #475569;">
-        Kompilasi dieksekusi dengan Gradle Wrapper menggunakan JDK 17 (Android Studio JBR):
-      </p>
-      <pre><code>$env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
-.\gradlew compileDebugKotlin
+      <div class="sub-title">B. Sinkronisasi &amp; Firebase (<code>SYNC-01</code> s.d. <code>SYNC-10</code>)</div>
+      <table>
+        <thead>
+          <tr><th style="width:82px;">ID</th><th style="width:92px;">Severity</th><th>Judul Ringkas</th><th style="width:92px;">Status</th><th style="width:86px;">Fase</th><th>Catatan Target</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>SYNC-01</code></td><td><span class="badge sev-critical">CRITICAL</span></td><td><em>Kirim Minat Kos</em> hanya dialog lokal tanpa simpan Firestore</td><td><span class="badge st-done">SELESAI</span></td><td>&mdash;</td><td>Selesai di Fase 3 (<code>inquiries</code> Firestore, <code>DetailKosScreen</code>, &amp; <code>InquiryHistoryScreen</code>)</td></tr>
+          <tr><td><code>SYNC-02</code></td><td><span class="badge sev-high">HIGH</span></td><td>State Owner bocor/tidak reload setelah Logout &rarr; Re-login</td><td><span class="badge st-done">SELESAI</span></td><td>&mdash;</td><td>Observasi <code>userSession</code> + reset lengkap &amp; reload otomatis di <code>OwnerViewModel</code></td></tr>
+          <tr><td><code>SYNC-03</code></td><td><span class="badge sev-high">HIGH</span></td><td><code>updateRoom</code>/<code>deleteRoom</code> ke <code>_featuredProperty.id</code>, tanpa hapus UI, kamar yatim</td><td><span class="badge st-done">SELESAI</span></td><td>&mdash;</td><td>Pakai <code>room.propertyId</code>, bersihkan <code>rooms</code>/<code>room_codes</code>, + UI Hapus Kamar</td></tr>
+          <tr><td><code>SYNC-04</code></td><td><span class="badge sev-high">HIGH</span></td><td><code>PropertyRepository</code> pakai kamar statis <code>A1..A4</code> / <code>01..04</code> &amp; <code>totalRooms = 4</code></td><td><span class="badge st-done">SELESAI</span></td><td>&mdash;</td><td><code>getPropertyDetail</code> muat subkoleksi <code>rooms</code> nyata &amp; <code>updatePropertyRoomCounts</code></td></tr>
+          <tr><td><code>SYNC-05</code></td><td><span class="badge sev-high">HIGH</span></td><td>KPI Dashboard <code>1/3/8/5</code> hardcoded, <code>defaultRooms</code>, &amp; <code>defaultInvoices</code></td><td><span class="badge st-done">SELESAI</span></td><td>&mdash;</td><td>Hapus mock, muat semua properti/tagihan, pertahankan <em>Perbaikan</em> (<code>RoomStatusUtils</code>)</td></tr>
+          <tr><td><code>SYNC-06</code></td><td><span class="badge sev-high">HIGH</span></td><td>Cache <code>_createdProperties</code> menimpa edit/hapus properti</td><td><span class="badge st-done">SELESAI</span></td><td>&mdash;</td><td><code>PropertyRepository.updateProperty</code>/<code>deleteProperty</code> &amp; prioritas <code>remoteList</code></td></tr>
+          <tr><td><code>SYNC-07</code></td><td><span class="badge sev-high">HIGH</span></td><td>Alur Tenant (<em>Bills/History/Complaint/HousingInfo</em>), <code>OwnerInvoices</code>, &amp; Chat mock</td><td><span class="badge st-done">SELESAI</span></td><td>&mdash;</td><td>Selesai di Fase 2&ndash;3 (Pengaduan, tagihan/riwayat/hunian/profil Penghuni, <code>OwnerInvoices</code>, WA pengganti chat internal, &amp; bersih mock)</td></tr>
+          <tr><td><code>SYNC-08</code></td><td><span class="badge sev-medium">MEDIUM</span></td><td>Default palsu <em>Kos Putra Mandiri Kamar 02</em>, drop <code>gender</code>, leak <code>AppMode</code></td><td><span class="badge st-done">SELESAI</span></td><td>&mdash;</td><td><code>KEY_GENDER</code>, hapus mock di <code>UserProfileScreen</code>, &amp; <code>BackHandler</code> di <code>TenantDashboard</code></td></tr>
+          <tr><td><code>SYNC-09</code></td><td><span class="badge sev-medium">MEDIUM</span></td><td>Race condition <code>toggleFavorite</code>, isolasi favorit, &amp; broken image URI</td><td><span class="badge st-done">SELESAI</span></td><td>&mdash;</td><td>Selesai di Fase 3 (<code>favoritesMutex.withLock</code>, kecamatan asli, &amp; blokir URL foto lokal publik)</td></tr>
+          <tr><td><code>SYNC-10</code></td><td><span class="badge sev-medium">MEDIUM</span></td><td>Mutasi langsung <code>OwnerRegistrationData</code>, error CRUD panggil <code>onSuccess</code></td><td><span class="badge st-done">SELESAI</span></td><td>&mdash;</td><td>Model imutabel <code>val</code>, propagasi <code>onError</code>, &amp; pulihkan <code>domicileAddress</code>/<code>nik</code></td></tr>
+        </tbody>
+      </table>
 
-> Task :app:compileDebugKotlin
-BUILD SUCCESSFUL in 22s
-17 actionable tasks: 6 executed, 11 up-to-date</code></pre>
-      <div style="margin-top: 10px; display: flex; align-items: center; gap: 8px; color: var(--success-fg); font-weight: 600;">
-        <span>&#10004;</span> Seluruh file Kotlin terkompilasi bersih tanpa error tipe data, dependensi, maupun sintaks.
-      </div>
-    </div>
+      <div class="sub-title">C. Bug Fungsional &amp; Logika (<code>BUG-01</code> s.d. <code>BUG-15</code>)</div>
+      <table>
+        <thead>
+          <tr><th style="width:82px;">ID</th><th style="width:92px;">Severity</th><th>Judul Ringkas</th><th style="width:92px;">Status</th><th style="width:86px;">Fase</th><th>Catatan Target</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>BUG-01</code></td><td><span class="badge sev-critical">CRITICAL</span></td><td>Filter harga/fasilitas Peta terbuang, baca <code>allProperties</code>, tombol <em>Urutkan</em> salah</td><td><span class="badge st-done">SELESAI</span></td><td>&mdash;</td><td>Selesai di Fase 3 (<code>MapViewModel</code> + filter 5 kriteria + chip <em>Semua</em> + dropdown <em>Urutkan</em> mandiri)</td></tr>
+          <tr><td><code>BUG-02</code></td><td><span class="badge sev-critical">CRITICAL</span></td><td><code>DetailKosScreen</code> tampilkan fallback mock <em>Kos Putra Mandiri</em></td><td><span class="badge st-done">SELESAI</span></td><td>&mdash;</td><td>Hapus <code>defaultKos</code> &amp; tambah loading/empty state di <code>DetailKosScreen</code></td></tr>
+          <tr><td><code>BUG-03</code></td><td><span class="badge sev-high">HIGH</span></td><td>Mismatch nama fasilitas Katalog &amp; logika OR alih-alih AND</td><td><span class="badge st-done">SELESAI</span></td><td>&mdash;</td><td>Selesai di <code>67bde2a</code> (<code>FacilityUtils</code>, <code>CatalogViewModel</code>)</td></tr>
+          <tr><td><code>BUG-04</code></td><td><span class="badge sev-high">HIGH</span></td><td>Pesan kosong palsu <em>Belum ada kos terdaftar</em> saat filter Home 0 hasil</td><td><span class="badge st-done">SELESAI</span></td><td>&mdash;</td><td>Selesai di Fase 3 (bandingkan <code>allKosList.isEmpty()</code> vs hasil filter 0 + CTA Reset/Segarkan)</td></tr>
+          <tr><td><code>BUG-05</code></td><td><span class="badge sev-high">HIGH</span></td><td>Tombol <em>Segarkan</em> hanya reset filter &amp; <code>UiState.Error</code> disembunyikan</td><td><span class="badge st-done">SELESAI</span></td><td>&mdash;</td><td>Selesai di Fase 3 (<code>getPublishedPropertiesResult()</code> &amp; <code>Error</code> + reload jaringan di <code>Home*</code>/<code>Catalog*</code>)</td></tr>
+          <tr><td><code>BUG-06</code></td><td><span class="badge sev-high">HIGH</span></td><td><code>BottomNavBar</code> pakai <code>findStartDestination()</code> (<code>Onboarding</code> yang di-pop)</td><td><span class="badge st-done">SELESAI</span></td><td>&mdash;</td><td>Selesai di Fase 3 (<code>BottomNavBar</code> &amp; <code>Screen.matchesBottomNavRoute</code> berjangkar <code>Home</code>)</td></tr>
+          <tr><td><code>BUG-07</code></td><td><span class="badge sev-high">HIGH</span></td><td>Double-trigger <code>OnboardingScreen</code> &amp; dead-end <code>TenantLogin</code> saat back</td><td><span class="badge st-done">SELESAI</span></td><td>&mdash;</td><td>Selesai di Fase 3 (<code>finishOnce()</code> Onboarding, <code>BackHandler</code> <code>TenantLogin</code>, &amp; fallback Home)</td></tr>
+          <tr><td><code>BUG-08</code></td><td><span class="badge sev-high">HIGH</span></td><td><em>Tambah Kos Baru</em> buka <code>AddRoom</code>, <em>Kelola</em> abaikan <code>kosId</code>, CTA salah</td><td><span class="badge st-done">SELESAI</span></td><td>&mdash;</td><td>Selesai di <code>67bde2a</code></td></tr>
+          <tr><td><code>BUG-09</code></td><td><span class="badge sev-medium">MEDIUM</span></td><td>Default <code>maxPrice = 2_000_000</code> di Katalog &amp; counter sheet statis</td><td><span class="badge st-done">SELESAI</span></td><td>&mdash;</td><td>Counter dinamis (<code>67bde2a</code>) + <code>DEFAULT_MAX_PRICE = 3_500_000</code> di <code>CatalogViewModel</code>/<code>FilterBottomSheet</code></td></tr>
+          <tr><td><code>BUG-10</code></td><td><span class="badge sev-medium">MEDIUM</span></td><td>Validasi HP <code>+62</code> 8-digit lolos &amp; password di-<code>trim()</code> pasca validasi</td><td><span class="badge st-done">SELESAI</span></td><td>&mdash;</td><td>Selesai di Fase 3 (<code>PhoneValidator</code> E.164 &amp; hapus <code>.trim()</code> kata sandi di <code>AuthViewModel</code>)</td></tr>
+          <tr><td><code>BUG-11</code></td><td><span class="badge sev-medium">MEDIUM</span></td><td>Countdown Lockout ter-reset dari tab/reset &amp; input hilang saat rotasi</td><td><span class="badge st-done">SELESAI</span></td><td>&mdash;</td><td>Selesai di Fase 3 (<code>ResetPasswordUiState.Success</code> terpisah, <code>Suspended</code> tahan reset, <code>rememberSaveable</code>)</td></tr>
+          <tr><td><code>BUG-12</code></td><td><span class="badge sev-medium">MEDIUM</span></td><td>Sortir <em>Terbaru</em> no-op &amp; tipe <em>Campur</em> dipaksa jadi <em>Putra</em></td><td><span class="badge st-done">SELESAI</span></td><td>&mdash;</td><td>Selesai di Fase 3 (<code>createdAt DESC</code> di <code>KosFilterUtils</code> &amp; preservasi tipe <em>Campur</em>)</td></tr>
+          <tr><td><code>BUG-13</code></td><td><span class="badge sev-low">LOW</span></td><td><code>CurrencyUtils</code> <code>Locale</code> deprecated &amp; <em>Generate Kode</em> non-awaited</td><td><span class="badge st-done">SELESAI</span></td><td>&mdash;</td><td>Selesai di Fase 3 (<code>Locale.forLanguageTag("id-ID")</code> &amp; <code>.await()</code> bulk generate <code>"ALL"</code>)</td></tr>
+          <tr><td><code>BUG-14</code></td><td><span class="badge sev-low">LOW</span></td><td>Dead code DTO Supabase &amp; edge cases Filter / <code>ProfileViewModel</code></td><td><span class="badge st-done">SELESAI</span></td><td>&mdash;</td><td>Selesai di Fase 4 (hapus 4 DTO Supabase + <code>SearchInputBar.kt</code> &amp; pakai <code>KosTypeBadge</code>)</td></tr>
+          <tr><td><code>BUG-15</code></td><td><span class="badge sev-medium">MEDIUM</span></td><td>Kontradiksi Tagihan Oktober, duplikat Juni &amp; chip Parkir, klaim keamanan palsu</td><td><span class="badge st-done">SELESAI</span></td><td>&mdash;</td><td>Selesai di Fase 3 (data dinamis <code>TenantBills/History/HousingInfo/Profile</code> + info perangkat nyata)</td></tr>
+        </tbody>
+      </table>
 
-    <!-- Panduan untuk Rekan Pengembang Berikutnya -->
-    <div class="card">
-      <div class="section-title">Panduan Lanjutan untuk Rekan Pengembang (Next Action Items)</div>
-      <p style="color: #475569; margin-bottom: 16px;">
-        Berikut adalah daftar bug prioritas dari laporan audit (<code>QA_AUDIT_REPORT.md</code>) yang direkomendasikan untuk dikerjakan selanjutnya:
-      </p>
+      <div class="sub-title">D. UI/UX, Navigasi, Performa, &amp; Error (<code>UI-01</code>..<code>13</code>, <code>ERR-01</code>..<code>05</code>)</div>
+      <table>
+        <thead>
+          <tr><th style="width:82px;">ID</th><th style="width:92px;">Severity</th><th>Judul Ringkas</th><th style="width:92px;">Status</th><th style="width:86px;">Fase</th><th>Catatan Target</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>UI-01</code></td><td><span class="badge sev-high">HIGH</span></td><td>Ikon status bar putih di atas putih &amp; back <code>AuthScreen</code> tertabrak jam</td><td><span class="badge st-done">SELESAI</span></td><td>&mdash;</td><td>Selesai di Fase 4 (<code>enableEdgeToEdge</code>, <code>windowLightStatusBar</code>, kontras per rute, &amp; <code>statusBarsPadding()</code>)</td></tr>
+          <tr><td><code>UI-02</code></td><td><span class="badge sev-medium">MEDIUM</span></td><td>Tombol bawah <code>UserProfileScreen</code> terpotong <code>BottomNavBar</code></td><td><span class="badge st-done">SELESAI</span></td><td>&mdash;</td><td>Selesai di Fase 4 (rapikan tinggi &amp; padding <code>UserProfileScreen.kt</code> bebas klip)</td></tr>
+          <tr><td><code>UI-03</code></td><td><span class="badge sev-medium">MEDIUM</span></td><td>Badge tipe kos (<em>Putra/Putri/Campur</em>) hilang di <code>CatalogScreen</code></td><td><span class="badge st-done">SELESAI</span></td><td>&mdash;</td><td>Selesai di Fase 4 (<code>CatalogScreen</code>, <code>KosCard</code>, &amp; <code>KosTypeBadge</code> Pemilik)</td></tr>
+          <tr><td><code>UI-04</code></td><td><span class="badge sev-medium">MEDIUM</span></td><td>Status <em>Terisi</em>/<em>Penuh</em> pakai hijau &amp; fasilitas Detail hardcoded</td><td><span class="badge st-done">SELESAI</span></td><td>&mdash;</td><td>Selesai di Fase 4 (badge merah <code>BadgeOccupied</code>, fasilitas dinamis + <em>Lihat Semua</em>, &amp; galeri unik)</td></tr>
+          <tr><td><code>UI-05</code></td><td><span class="badge sev-medium">MEDIUM</span></td><td>Kontrol mati (<em>Dead Controls</em>) &amp; tombol pesan &rarr; WhatsApp hybrid</td><td><span class="badge st-done">SELESAI</span></td><td>&mdash;</td><td>Selesai di Fase 3&ndash;4 (WhatsApp, dialog Profil, bel Beranda, <em>Lihat Semua</em> Detail, <em>Edit Akun</em> Pemilik, &amp; filter properti)</td></tr>
+          <tr><td><code>UI-06</code></td><td><span class="badge sev-medium">MEDIUM</span></td><td>Tombol <em>Bagikan</em> Favorit aktif saat 0 item &amp; clipping shadow</td><td><span class="badge st-done">SELESAI</span></td><td>&mdash;</td><td>Selesai di Fase 4 (disable Bagikan saat 0 + <code>CurrencyUtils</code>, <code>.shadow()</code> sebelum <code>.clip()</code>, &amp; <em>Baru Terdaftar</em>)</td></tr>
+          <tr><td><code>UI-07</code></td><td><span class="badge sev-medium">MEDIUM</span></td><td>Copy <em>Dengan mendaftar...</em> di Tab Masuk &amp; link Syarat/Privasi mati</td><td><span class="badge st-done">SELESAI</span></td><td>&mdash;</td><td>Selesai di Fase 4 (copy Masuk vs Daftar terpisah &amp; modal klik Syarat/Privasi di <code>AuthScreen.kt</code>)</td></tr>
+          <tr><td><code>UI-08</code></td><td><span class="badge sev-low">LOW</span></td><td>Pin Peta menumpuk &amp; kartu Peta hardcoded <em>Tersedia</em></td><td><span class="badge st-done">SELESAI</span></td><td>&mdash;</td><td>Selesai di Fase 3 (de-overlap pin + badge <em>Tersedia (X)</em> / <em>Penuh</em> di <code>MapScreen.kt</code>)</td></tr>
+          <tr><td><code>UI-09</code></td><td><span class="badge sev-info">INFO</span></td><td>Bentrok label aksesibilitas <em>Terbaru</em> dengan tombol sistem Android</td><td><span class="badge st-done">SELESAI</span></td><td>&mdash;</td><td>Selesai di Fase 3 (<code>semantics { contentDescription = "Urutkan Katalog: $sortBy" }</code> di <code>CatalogScreen.kt</code>)</td></tr>
+          <tr><td><code>UI-10</code></td><td><span class="badge sev-low">LOW</span></td><td><code>typeFilter</code> Home terbuang, <code>LazyColumn</code> tanpa <code>key</code>, <code>activities</code> non-reaktif</td><td><span class="badge st-done">SELESAI</span></td><td>&mdash;</td><td>Selesai di Fase 3&ndash;4 (<code>typeFilter</code> Home &rarr; Catalog, <code>activities</code> <code>StateFlow</code>, &amp; <code>key</code> di semua list)</td></tr>
+          <tr><td><code>UI-11</code></td><td><span class="badge sev-low">LOW</span></td><td>Tab <em>Draft (0)</em> mati &amp; avatar kosong tampil putih polos</td><td><span class="badge st-done">SELESAI</span></td><td>&mdash;</td><td>Selesai di Fase 3&ndash;4 (avatar placeholder + hapus tab mati <em>Draft (0)</em> diganti filter tipe)</td></tr>
+          <tr><td><code>UI-12</code></td><td><span class="badge sev-low">LOW</span></td><td>Argumen rute <code>Screen.kt</code> belum di-URL-encode (<code>Uri.encode</code>)</td><td><span class="badge st-done">SELESAI</span></td><td>&mdash;</td><td>Selesai di Fase 3 (<code>Uri.encode</code>/<code>decode</code> + guard kosong seluruh rute berparameter)</td></tr>
+          <tr><td><code>UI-13</code></td><td><span class="badge sev-medium">MEDIUM</span></td><td>Overlap <code>OwnerInviteCode</code>, hilang <em>Bank Jatim</em>, checkbox pre-checked, copy</td><td><span class="badge st-done">SELESAI</span></td><td>&mdash;</td><td>Selesai di Fase 4 (<code>isAgreed = false</code>, <code>FlowRow</code> 5 bank termasuk <em>Bank Jatim</em>, padding bawah, &amp; copy Pemilik)</td></tr>
+          <tr><td><code>ERR-01</code></td><td><span class="badge sev-high">HIGH</span></td><td>Leak lifecycle <code>MapView</code>, churn marker/bitmap, &amp; jank <em>Davey!</em></td><td><span class="badge st-done">SELESAI</span></td><td>&mdash;</td><td>Selesai di Fase 4 (<code>BindMapViewLifecycle</code> di 5 <code>MapView</code>, cache pin, IO banner, &amp; deduplikasi fetch)</td></tr>
+          <tr><td><code>ERR-02</code></td><td><span class="badge sev-high">HIGH</span></td><td>Pemanggilan sinkron <code>Geocoder</code> di Main Thread</td><td><span class="badge st-done">SELESAI</span></td><td>&mdash;</td><td>Selesai di Fase 4 (<code>MapLocationHelper.geocodeQuery</code> off Main Thread / API 33+ listener)</td></tr>
+          <tr><td><code>ERR-03</code></td><td><span class="badge sev-medium">MEDIUM</span></td><td>Leak <code>HttpURLConnection</code>, OOM decode bitmap, <code>CancellationException</code> tertelan</td><td><span class="badge st-done">SELESAI</span></td><td>&mdash;</td><td>Selesai di Fase 1 &amp; 4 (<code>calculateInSampleSize</code> anti-OOM, <code>disconnect</code>, &amp; rethrow <code>CancellationException</code>)</td></tr>
+          <tr><td><code>ERR-04</code></td><td><span class="badge sev-medium">MEDIUM</span></td><td>Potensi crash <code>ActivityNotFoundException</code> pada Intent eksternal</td><td><span class="badge st-done">SELESAI</span></td><td>&mdash;</td><td>Selesai di Fase 3&ndash;4 (seluruh <code>startActivity</code> WA/telepon/<code>geo:</code>/<code>createChooser</code> aman)</td></tr>
+          <tr><td><code>ERR-05</code></td><td><span class="badge sev-low">LOW</span></td><td>Peringatan <code>OnBackInvokedCallback</code> &amp; <code>X-Firebase-Locale null</code></td><td><span class="badge st-done">SELESAI</span></td><td>&mdash;</td><td>Selesai di Fase 4 (<code>enableOnBackInvokedCallback="true"</code> &amp; <code>setLanguageCode("id")</code>)</td></tr>
+        </tbody>
+      </table>
+    </section>
 
-      <div class="next-step-item">
-        <div class="step-number">1</div>
+    <section class="card">
+      <div class="section-title">Checkpoint Lanjutan (Tindak Lanjut Server &amp; Runtime QA)</div>
+
+      <div class="step-row">
+        <div class="step-num">1</div>
         <div>
-          <div style="display: flex; align-items: center; gap: 8px;">
-            <strong>BUG-01 — Filter &amp; Urutkan pada Layar Peta (MapScreen)</strong>
-            <span class="badge badge-high" style="background:#fee2e2; color:#b91c1c;">CRITICAL</span>
-          </div>
-          <p style="font-size: 13px; color: var(--muted); margin-top: 4px;">
-            Tombol <em>"Urutkan"</em> membuka sheet filter katalog alih-alih opsi sortir, filter harga &amp; fasilitas terbuang dari state peta, dan panel pratinjau bawah peta menghilang saat filter diterapkan.
+          <strong>Seluruh Perbaikan Kode Aplikasi Selesai (Fase 1&ndash;4)</strong>
+          <p style="color: var(--muted); font-size: 12.5px; margin-top: 2px;">
+            Seluruh <strong>58 temuan kode</strong> sisi klien telah ditangani (<strong>54 SELESAI</strong>, <strong>4 PARSIAL sisi Console/Server</strong>, <strong>0 BELUM</strong>), dengan 14/14 unit test JVM, <code>assembleDebug</code>, dan <code>minifyReleaseWithR8</code> lulus penuh.
           </p>
         </div>
       </div>
 
-      <div class="next-step-item">
-        <div class="step-number">2</div>
+      <div class="step-row">
+        <div class="step-num">2</div>
         <div>
-          <div style="display: flex; align-items: center; gap: 8px;">
-            <strong>BUG-04 — Pesan Kosong Palsu di Halaman Beranda</strong>
-            <span class="badge badge-medium">MEDIUM</span>
-          </div>
-          <p style="font-size: 13px; color: var(--muted); margin-top: 4px;">
-            Ketika filter kategori di Beranda menghasilkan 0 kos, muncul pesan keliru <em>"Belum ada kos terdaftar di Madiun"</em> (seolah database kosong). Seharusnya menampilkan pesan kontekstual sesuai kategori terpilih.
+          <strong>Tindak Lanjut Firebase &amp; Cloud Console (<code>BLK-06</code> &amp; sisa <code>SEC-04/05/08/15</code>)</strong>
+          <p style="color: var(--muted); font-size: 12.5px; margin-top: 2px;">
+            Deploy <a href="./firestore.rules">firestore.rules</a> &amp; aktifkan Firebase Storage lalu deploy <a href="./storage.rules">storage.rules</a> pada project <code>kosin-mdn</code>; aktifkan App Check (Play Integrity), pembatasan SHA-1 API Key Google Cloud Console, dan (disarankan) Cloud Functions / Custom Claims untuk promosi owner di produksi.
           </p>
         </div>
       </div>
 
-      <div class="next-step-item">
-        <div class="step-number">3</div>
+      <div class="step-row">
+        <div class="step-num">3</div>
         <div>
-          <div style="display: flex; align-items: center; gap: 8px;">
-            <strong>SEC-03 — Offline Plaintext Password Cache Bypass</strong>
-            <span class="badge badge-high" style="background:#fee2e2; color:#b91c1c;">CRITICAL</span>
-          </div>
-          <p style="font-size: 13px; color: var(--muted); margin-top: 4px;">
-            <code>SessionManager.kt</code> menyimpan password akun dalam plaintext di DataStore dan meloloskan login saat mode offline/Airplane tanpa validasi hash atau Firebase Auth.
+          <strong>Verifikasi Akhir End-to-End (Emulator &amp; Maestro)</strong>
+          <p style="color: var(--muted); font-size: 12.5px; margin-top: 2px;">
+            Pengujian UI/Firestore langsung serta eksekusi alur Maestro end-to-end pada emulator (<code>Pixel 9a</code>) sebelum commit/rilis.
           </p>
         </div>
       </div>
 
-      <div class="next-step-item">
-        <div class="step-number">4</div>
-        <div>
-          <div style="display: flex; align-items: center; gap: 8px;">
-            <strong>SYNC-02 &amp; SYNC-03 — Desinkronisasi Data Pemilik &amp; Kamar Yatim</strong>
-            <span class="badge badge-high">HIGH</span>
-          </div>
-          <p style="font-size: 13px; color: var(--muted); margin-top: 4px;">
-            Alur Logout $\rightarrow$ Re-login pemilik sempat menyebabkan daftar properti kosong sebelum cold restart, serta penghapusan properti di Firestore menyisakan dokumen kamar yatim.
-          </p>
-        </div>
+      <div style="margin-top: 16px;">
+        <strong>Prompt Siap Salin Jika Kuota Akun Habis:</strong>
+        <pre class="prompt-box">Saya melanjutkan perbaikan bug hasil audit pada proyek Android KOSIN karena kuota akun sebelumnya habis.
+
+Sebelum mengedit source code apa pun, lakukan langkah wajib berikut:
+1. Baca POST_AUDIT_HANDOFF_PROMPT.md, HASIL_PERBAIKAN_AUDIT.md, dan temuan terkait di QA_AUDIT_REPORT.md.
+2. Jalankan git status -s dan git log -n 10 --stat, lalu cek isi file .kt target agar status SELESAI/PARSIAL/BELUM akurat sesuai kode aktual.
+3. Sampaikan micro-batch prioritas berikutnya yang akan dikerjakan (mengikuti urutan di HASIL_PERBAIKAN_AUDIT.md) lalu lanjutkan sesuai persetujuan.
+
+Wajib: tanpa mock/bypass baru, jalankan verifikasi build/test setelah edit terakhir, perbarui HASIL_PERBAIKAN_AUDIT.md &amp; HASIL_PERBAIKAN_AUDIT.html (siap cetak PDF), laporkan perubahan per file + hasil uji, dan jangan git commit/push tanpa persetujuan saya.</pre>
       </div>
-
-      <div class="next-step-item">
-        <div class="step-number">5</div>
-        <div>
-          <div style="display: flex; align-items: center; gap: 8px;">
-            <strong>BUG-12 — Pemilihan Tipe Kos "Campur" Saat Registrasi Pemilik</strong>
-            <span class="badge badge-medium">MEDIUM</span>
-          </div>
-          <p style="font-size: 13px; color: var(--muted); margin-top: 4px;">
-            Form tambah properti sempat memaksa tipe <em>"Campur"</em> tersimpan sebagai <em>"Kos Putra"</em> sebelum aplikasi di-restart.
-          </p>
-        </div>
-      </div>
-
-    </div>
-
-  </div>
+    </section>
+  </main>
 
   <footer>
-    Laporan Serah Terima Progres Perbaikan Bug Audit &copy; 2026 Tim Pengembang KOSIN.
+    Buku Induk Progres &amp; Estafet Perbaikan Audit &copy; 2026 Tim Pengembang KOSIN &bull; Sinkron dengan <code>HASIL_PERBAIKAN_AUDIT.md</code>.
   </footer>
-
 </body>
 </html>

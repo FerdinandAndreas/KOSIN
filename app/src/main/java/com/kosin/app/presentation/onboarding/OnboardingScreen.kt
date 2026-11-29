@@ -16,7 +16,10 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -75,6 +78,14 @@ fun OnboardingScreen(
 
     // Overlay Transisi Halus Menuju Halaman Berikutnya
     val fadeOverlayAlpha = remember { Animatable(0f) }
+    var hasFinished by remember { mutableStateOf(false) }
+
+    fun finishOnce() {
+        if (!hasFinished) {
+            hasFinished = true
+            onOnboardingFinished()
+        }
+    }
 
     LaunchedEffect(Unit) {
         // --- FASE 1: Logo Masuk dari Atas & Berputar Menuju ke Tengah (0ms - 1700ms) ---
@@ -167,7 +178,7 @@ fun OnboardingScreen(
             animationSpec = tween(durationMillis = 500, easing = FastOutSlowInEasing)
         )
 
-        onOnboardingFinished()
+        finishOnce()
     }
 
     Box(
@@ -181,7 +192,7 @@ fun OnboardingScreen(
                 indication = null
             ) {
                 // Pengguna dapat mengetuk layar kapan saja untuk melewati animasi langsung
-                onOnboardingFinished()
+                finishOnce()
             },
         contentAlignment = Alignment.Center
     ) {

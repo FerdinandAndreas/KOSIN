@@ -30,4 +30,22 @@ sealed class AuthSecurityException(message: String) : Exception(message) {
     ) : AuthSecurityException(
         "Email atau kata sandi yang Anda masukkan salah"
     )
+
+    /**
+     * Dilemparkan saat permintaan autentikasi gagal karena perangkat sedang offline.
+     */
+    object NetworkUnavailable : AuthSecurityException(
+        "Tidak ada koneksi internet. Login memerlukan koneksi aktif ke server."
+    ) {
+        private fun readResolve(): Any = NetworkUnavailable
+    }
+
+    /**
+     * Dilemparkan saat Firebase menolak permintaan karena terlalu banyak percobaan.
+     */
+    object ServerRateLimited : AuthSecurityException(
+        "Terlalu banyak permintaan ke server. Silakan tunggu beberapa menit sebelum mencoba lagi."
+    ) {
+        private fun readResolve(): Any = ServerRateLimited
+    }
 }

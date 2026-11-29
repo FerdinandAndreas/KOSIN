@@ -1,15 +1,22 @@
 package com.kosin.app
 
+import android.app.Activity
+import android.graphics.Color as AndroidColor
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
 import kotlinx.coroutines.launch
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -48,6 +55,7 @@ import com.kosin.app.presentation.owner.OwnerRegisterStep2Screen
 import com.kosin.app.presentation.owner.OwnerRegisterStep3Screen
 import com.kosin.app.presentation.owner.OwnerRoomsScreen
 import com.kosin.app.presentation.owner.OwnerViewModel
+import com.kosin.app.presentation.profile.InquiryHistoryScreen
 import com.kosin.app.presentation.profile.ProfileScreen
 import com.kosin.app.presentation.tenant.TenantBillsScreen
 import com.kosin.app.presentation.tenant.TenantComplaintScreen
@@ -64,6 +72,16 @@ import dagger.hilt.android.AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.light(
+                AndroidColor.TRANSPARENT,
+                AndroidColor.TRANSPARENT
+            ),
+            navigationBarStyle = SystemBarStyle.light(
+                AndroidColor.TRANSPARENT,
+                AndroidColor.TRANSPARENT
+            )
+        )
         setContent {
             KosinTheme {
                 MainApp()
@@ -77,13 +95,29 @@ fun MainApp() {
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
+    val view = LocalView.current
+
+    if (!view.isInEditMode) {
+        val useLightStatusBarIcons = currentRoute !in setOf(
+            Screen.Onboarding.route,
+            Screen.OwnerDashboard.route,
+            Screen.TenantDashboard.route,
+            Screen.TenantLogin.route
+        )
+        SideEffect {
+            val window = (view.context as? Activity)?.window
+            if (window != null) {
+                WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = useLightStatusBarIcons
+            }
+        }
+    }
 
     // ViewModel Pemilik Kos Shared untuk Alur Registrasi & Dashboard
     val ownerViewModel: OwnerViewModel = hiltViewModel()
     val coroutineScope = rememberCoroutineScope()
 
     // Tampilkan Bottom Bar hanya pada 5 Tab Utama Pencari Kos (Onboarding tidak menampilkan bottom bar)
-    val isBottomBarVisible = currentRoute in Screen.bottomNavItems.map { it.route }
+    val isBottomBarVisible = Screen.matchesBottomNavRoute(currentRoute)
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -120,14 +154,14 @@ fun MainApp() {
                                     }
                                 }
                                 AppMode.TENANT -> {
-                                    val isConnected = ownerViewModel.isTenantConnected()
+                                    val isConnected = ownerViewModel.hasAuthenticatedUser() && ownerViewModel.isTenantConnected()
                                     if (isConnected) {
                                         navController.navigate(Screen.TenantDashboard.route) {
                                             popUpTo(Screen.Onboarding.route) { inclusive = true }
                                             launchSingleTop = true
                                         }
                                     } else {
-                                        navController.navigate(Screen.TenantLogin.route) {
+                                        navController.navigate(Screen.Home.route) {
                                             popUpTo(Screen.Onboarding.route) { inclusive = true }
                                             launchSingleTop = true
                                         }
@@ -149,16 +183,19 @@ fun MainApp() {
             composable(Screen.Home.route) {
                 HomeScreen(
                     onNavigateToCatalog = { typeFilter ->
-                        navController.navigate(Screen.Catalog.route) {
+                        val hasTypeFilter = !typeFilter.isNullOrBlank()
+                        navController.navigate(Screen.Catalog.createRoute(typeFilter)) {
                             popUpTo(Screen.Home.route) {
                                 saveState = true
                             }
                             launchSingleTop = true
-                            restoreState = true
+                            restoreState = !hasTypeFilter
                         }
                     },
                     onNavigateToDetail = { kosId ->
-                        navController.navigate(Screen.Detail.createRoute(kosId))
+                        if (kosId.isNotBlank()) {
+                            navController.navigate(Screen.Detail.createRoute(kosId))
+                        }
                     },
                     onNavigateToProfile = {
                         navController.navigate(Screen.Profile.route) {
@@ -173,10 +210,24 @@ fun MainApp() {
             }
 
             // 2. Frame Inti: Katalog Kos (Figma High Fidelity)
-            composable(Screen.Catalog.route) {
+            composable(
+                route = Screen.Catalog.route,
+                arguments = listOf(
+                    navArgument("typeFilter") {
+                        type = NavType.StringType
+                        nullable = true
+                        defaultValue = null
+                    }
+                )
+            ) { backStackEntry ->
+                val rawTypeFilter = backStackEntry.arguments?.getString("typeFilter")
+                val initialTypeFilter = rawTypeFilter?.let { android.net.Uri.decode(it) }
                 CatalogScreen(
+                    initialTypeFilter = initialTypeFilter,
                     onNavigateToDetail = { kosId ->
-                        navController.navigate(Screen.Detail.createRoute(kosId))
+                        if (kosId.isNotBlank()) {
+                            navController.navigate(Screen.Detail.createRoute(kosId))
+                        }
                     }
                 )
             }
@@ -185,7 +236,9 @@ fun MainApp() {
             composable(Screen.Map.route) {
                 MapScreen(
                     onNavigateToDetail = { kosId ->
-                        navController.navigate(Screen.Detail.createRoute(kosId))
+                        if (kosId.isNotBlank()) {
+                            navController.navigate(Screen.Detail.createRoute(kosId))
+                        }
                     }
                 )
             }
@@ -194,7 +247,7 @@ fun MainApp() {
             composable(Screen.Favorites.route) {
                 FavoriteScreen(
                     onNavigateToCatalog = {
-                        navController.navigate(Screen.Catalog.route) {
+                        navController.navigate(Screen.Catalog.createRoute(null)) {
                             popUpTo(Screen.Home.route) {
                                 saveState = true
                             }
@@ -203,7 +256,9 @@ fun MainApp() {
                         }
                     },
                     onNavigateToDetail = { kosId ->
-                        navController.navigate(Screen.Detail.createRoute(kosId))
+                        if (kosId.isNotBlank()) {
+                            navController.navigate(Screen.Detail.createRoute(kosId))
+                        }
                     }
                 )
             }
@@ -227,11 +282,18 @@ fun MainApp() {
                             },
                             onNeedsRegistration = {
                                 navController.navigate(Screen.OwnerOnboarding.route)
+                            },
+                            onRequiresAuth = {
+                                navController.navigate(Screen.Auth.createRoute(isRegister = false))
                             }
                         )
                     },
                     onNavigateToOccupiedKos = {
                         coroutineScope.launch {
+                            if (!ownerViewModel.hasAuthenticatedUser()) {
+                                navController.navigate(Screen.Auth.createRoute(isRegister = false))
+                                return@launch
+                            }
                             val isConnected = ownerViewModel.isTenantConnected()
                             if (isConnected) {
                                 ownerViewModel.switchToTenantMode {
@@ -245,6 +307,22 @@ fun MainApp() {
                                 }
                             }
                         }
+                    },
+                    onNavigateToInquiries = {
+                        navController.navigate(Screen.InquiryHistory.route) {
+                            launchSingleTop = true
+                        }
+                    }
+                )
+            }
+
+            composable(Screen.InquiryHistory.route) {
+                InquiryHistoryScreen(
+                    onNavigateBack = { navController.popBackStack() },
+                    onNavigateToDetail = { kosId ->
+                        if (kosId.isNotBlank()) {
+                            navController.navigate(Screen.Detail.createRoute(kosId))
+                        }
                     }
                 )
             }
@@ -254,7 +332,7 @@ fun MainApp() {
                 route = Screen.Detail.route,
                 arguments = listOf(navArgument("kosId") { type = NavType.StringType })
             ) { backStackEntry ->
-                val kosId = backStackEntry.arguments?.getString("kosId") ?: ""
+                val kosId = android.net.Uri.decode(backStackEntry.arguments?.getString("kosId") ?: "")
                 DetailKosScreen(
                     kosId = kosId,
                     onNavigateBack = {
@@ -405,7 +483,7 @@ fun MainApp() {
                 route = Screen.OwnerChatDetail.route,
                 arguments = listOf(navArgument("chatId") { type = NavType.StringType })
             ) { backStackEntry ->
-                val chatId = backStackEntry.arguments?.getString("chatId") ?: "iqbal"
+                val chatId = android.net.Uri.decode(backStackEntry.arguments?.getString("chatId") ?: "iqbal")
                 OwnerChatDetailScreen(
                     chatId = chatId,
                     viewModel = ownerViewModel,
@@ -422,13 +500,17 @@ fun MainApp() {
                         navController.navigate(Screen.OwnerAddProperty.route)
                     },
                     onNavigateToDetail = { kosId ->
-                        navController.navigate(Screen.Detail.createRoute(kosId))
+                        if (kosId.isNotBlank()) {
+                            navController.navigate(Screen.Detail.createRoute(kosId))
+                        }
                     },
                     onNavigateToRooms = { kosId ->
                         navController.navigate(Screen.OwnerRooms.createRoute(kosId))
                     },
                     onNavigateToEditProperty = { propertyId ->
-                        navController.navigate(Screen.OwnerEditProperty.createRoute(propertyId))
+                        if (propertyId.isNotBlank()) {
+                            navController.navigate(Screen.OwnerEditProperty.createRoute(propertyId))
+                        }
                     }
                 )
             }
@@ -449,7 +531,7 @@ fun MainApp() {
                 route = Screen.OwnerEditProperty.route,
                 arguments = listOf(navArgument("propertyId") { type = NavType.StringType })
             ) { backStackEntry ->
-                val propertyId = backStackEntry.arguments?.getString("propertyId") ?: ""
+                val propertyId = android.net.Uri.decode(backStackEntry.arguments?.getString("propertyId") ?: "")
                 OwnerEditPropertyScreen(
                     propertyId = propertyId,
                     viewModel = ownerViewModel,
@@ -472,7 +554,7 @@ fun MainApp() {
                     defaultValue = null
                 })
             ) { backStackEntry ->
-                val propertyId = backStackEntry.arguments?.getString("propertyId")
+                val propertyId = backStackEntry.arguments?.getString("propertyId")?.let { android.net.Uri.decode(it) }
                 OwnerRoomsScreen(
                     viewModel = ownerViewModel,
                     initialPropertyId = propertyId,
@@ -481,7 +563,9 @@ fun MainApp() {
                         navController.navigate(Screen.OwnerAddRoom.route)
                     },
                     onNavigateToEditRoom = { roomId ->
-                        navController.navigate(Screen.OwnerEditRoom.createRoute(roomId))
+                        if (roomId.isNotBlank()) {
+                            navController.navigate(Screen.OwnerEditRoom.createRoute(roomId))
+                        }
                     },
                     onNavigateToInviteCodes = {
                         navController.navigate(Screen.OwnerInviteCodes.route)
@@ -513,7 +597,7 @@ fun MainApp() {
                 route = Screen.OwnerEditRoom.route,
                 arguments = listOf(navArgument("roomId") { type = NavType.StringType })
             ) { backStackEntry ->
-                val roomId = backStackEntry.arguments?.getString("roomId") ?: "room-01"
+                val roomId = android.net.Uri.decode(backStackEntry.arguments?.getString("roomId") ?: "room-01")
                 OwnerEditRoomScreen(
                     roomId = roomId,
                     viewModel = ownerViewModel,
@@ -530,10 +614,14 @@ fun MainApp() {
                     viewModel = ownerViewModel,
                     onNavigateBack = { navController.popBackStack() },
                     onNavigateToVerification = { invoiceId ->
-                        navController.navigate(Screen.OwnerPaymentVerification.createRoute(invoiceId))
+                        if (invoiceId.isNotBlank()) {
+                            navController.navigate(Screen.OwnerPaymentVerification.createRoute(invoiceId))
+                        }
                     },
                     onNavigateToChat = { chatId ->
-                        navController.navigate(Screen.OwnerChatDetail.createRoute(chatId))
+                        if (chatId.isNotBlank()) {
+                            navController.navigate(Screen.OwnerChatDetail.createRoute(chatId))
+                        }
                     }
                 )
             }
@@ -543,7 +631,7 @@ fun MainApp() {
                 route = Screen.OwnerPaymentVerification.route,
                 arguments = listOf(navArgument("invoiceId") { type = NavType.StringType })
             ) { backStackEntry ->
-                val invoiceId = backStackEntry.arguments?.getString("invoiceId") ?: ""
+                val invoiceId = android.net.Uri.decode(backStackEntry.arguments?.getString("invoiceId") ?: "")
                 OwnerPaymentVerificationScreen(
                     invoiceId = invoiceId,
                     viewModel = ownerViewModel,
@@ -583,7 +671,17 @@ fun MainApp() {
             composable(Screen.TenantLogin.route) {
                 TenantLoginScreen(
                     viewModel = ownerViewModel,
-                    onNavigateBack = { navController.popBackStack() },
+                    onNavigateBack = {
+                        val popped = navController.popBackStack()
+                        if (!popped) {
+                            ownerViewModel.switchToSeekerMode {
+                                navController.navigate(Screen.Home.route) {
+                                    popUpTo(0) { inclusive = true }
+                                    launchSingleTop = true
+                                }
+                            }
+                        }
+                    },
                     onLoginSuccess = {
                         navController.navigate(Screen.TenantDashboard.route) {
                             popUpTo(Screen.TenantLogin.route) { inclusive = true }

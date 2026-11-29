@@ -4,6 +4,7 @@
     <!-- Menghilangkan icon splash bawaan Android 12 sehingga langsung bersih ke layar Onboarding -->
     <style name="Theme.Kosin" parent="@android:style/Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@android:color/white</item>
+        <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowDisablePreview">true</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/transparent_icon</item>
         <item name="android:windowSplashScreenBackground">@android:color/white</item>

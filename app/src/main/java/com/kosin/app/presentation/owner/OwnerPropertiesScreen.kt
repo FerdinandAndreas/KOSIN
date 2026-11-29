@@ -46,6 +46,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import com.kosin.app.core.components.KosTypeBadge
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -99,8 +100,9 @@ fun OwnerPropertiesScreen(
                 kos.district.contains(cleanQuery, ignoreCase = true)
 
         val matchesFilter = when (selectedFilterTab) {
-            "Aktif" -> true
-            "Draft" -> false
+            "Putra" -> kos.propertyType.equals("putra", ignoreCase = true)
+            "Putri" -> kos.propertyType.equals("putri", ignoreCase = true)
+            "Campur" -> kos.propertyType.equals("campur", ignoreCase = true)
             else -> true
         }
         matchesSearch && matchesFilter
@@ -228,16 +230,18 @@ fun OwnerPropertiesScreen(
                         modifier = Modifier
                             .size(48.dp)
                             .clip(RoundedCornerShape(16.dp))
-                            .background(Color.White)
+                            .background(if (selectedFilterTab != "Semua") SoftPurpleBg else Color.White)
                             .border(1.dp, Color(0xFFF0EBFD), RoundedCornerShape(16.dp))
                             .clickable {
-                                Toast.makeText(context, "Filter properti", Toast.LENGTH_SHORT).show()
+                                val nextCycle = listOf("Semua", "Putra", "Putri", "Campur")
+                                val currentIdx = nextCycle.indexOf(selectedFilterTab).coerceAtLeast(0)
+                                selectedFilterTab = nextCycle[(currentIdx + 1) % nextCycle.size]
                             },
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.Tune,
-                            contentDescription = "Filter",
+                            contentDescription = "Ganti Filter Tipe",
                             tint = PrimaryPurple,
                             modifier = Modifier.size(20.dp)
                         )
@@ -245,7 +249,7 @@ fun OwnerPropertiesScreen(
                 }
             }
 
-            // 3. Filter Chips (Semua (2), Aktif (1), Draft (1))
+            // 3. Filter Chips Tipe Properti Nyata (Semua / Putra / Putri / Campur - hapus tab Draft statis)
             item {
                 Row(
                     modifier = Modifier
@@ -259,14 +263,19 @@ fun OwnerPropertiesScreen(
                         onClick = { selectedFilterTab = "Semua" }
                     )
                     PropertyFilterChip(
-                        label = "Aktif (${properties.size})",
-                        isSelected = selectedFilterTab == "Aktif",
-                        onClick = { selectedFilterTab = "Aktif" }
+                        label = "Putra (${properties.count { it.propertyType.equals("putra", ignoreCase = true) }})",
+                        isSelected = selectedFilterTab == "Putra",
+                        onClick = { selectedFilterTab = "Putra" }
                     )
                     PropertyFilterChip(
-                        label = "Draft (0)",
-                        isSelected = selectedFilterTab == "Draft",
-                        onClick = { selectedFilterTab = "Draft" }
+                        label = "Putri (${properties.count { it.propertyType.equals("putri", ignoreCase = true) }})",
+                        isSelected = selectedFilterTab == "Putri",
+                        onClick = { selectedFilterTab = "Putri" }
+                    )
+                    PropertyFilterChip(
+                        label = "Campur (${properties.count { it.propertyType.equals("campur", ignoreCase = true) }})",
+                        isSelected = selectedFilterTab == "Campur",
+                        onClick = { selectedFilterTab = "Campur" }
                     )
                 }
                 Spacer(modifier = Modifier.height(6.dp))
@@ -326,8 +335,14 @@ fun OwnerPropertiesScreen(
                             )
                         }
                         Spacer(modifier = Modifier.height(14.dp))
+                        val emptyTitle = if (properties.isEmpty()) "Belum Ada Properti Kos" else "Kos Tidak Ditemukan"
+                        val emptyBody = when {
+                            properties.isEmpty() -> "Tambahkan kos pertama Anda agar tampil di daftar properti dan pencarian pencari kos."
+                            cleanQuery.isNotEmpty() -> "Tidak ada kos yang sesuai dengan kata kunci '$cleanQuery'."
+                            else -> "Tidak ada properti bertipe $selectedFilterTab saat ini."
+                        }
                         Text(
-                            text = "Kos Tidak Ditemukan",
+                            text = emptyTitle,
                             fontFamily = PlusJakartaSansFamily,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
@@ -335,7 +350,7 @@ fun OwnerPropertiesScreen(
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Tidak ada kos yang sesuai dengan kata kunci '$searchQuery'.",
+                            text = emptyBody,
                             fontFamily = PlusJakartaSansFamily,
                             fontSize = 12.5.sp,
                             color = TextMuted,
@@ -344,9 +359,10 @@ fun OwnerPropertiesScreen(
                     }
                 }
             } else {
-                items(filteredProperties) { kos ->
+                items(filteredProperties, key = { it.id }) { kos ->
                     OwnerPropertyCardItem(
                         kos = kos,
+                        occupiedCount = viewModel.getOccupiedCountForProperty(kos),
                         onManageClick = {
                             onNavigateToRooms(kos.id)
                         },
@@ -416,6 +432,7 @@ private fun PropertyFilterChip(
 @Composable
 private fun OwnerPropertyCardItem(
     kos: KosUiModel,
+    occupiedCount: Int,
     onManageClick: () -> Unit,
     onEditClick: () -> Unit,
     onDetailClick: () -> Unit
@@ -457,28 +474,12 @@ private fun OwnerPropertyCardItem(
                     )
 
                     // Badge Chip (Kos Putra / Kos Putri / Kos Campur)
-                    val propBadgeText = when {
-                        kos.propertyType.equals("putra", ignoreCase = true) || kos.name.contains("Putra", ignoreCase = true) -> "Kos Putra"
-                        kos.propertyType.equals("putri", ignoreCase = true) || kos.name.contains("Putri", ignoreCase = true) -> "Kos Putri"
-                        kos.propertyType.equals("campur", ignoreCase = true) -> "Kos Campur"
-                        else -> "Kos ${kos.propertyType.replaceFirstChar { it.uppercase() }}"
-                    }
-                    Box(
+                    KosTypeBadge(
+                        type = kos.propertyType,
                         modifier = Modifier
                             .align(Alignment.TopStart)
                             .padding(8.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(Color.White.copy(alpha = 0.95f))
-                            .padding(horizontal = 7.dp, vertical = 2.dp)
-                    ) {
-                        Text(
-                            text = propBadgeText,
-                            fontFamily = PlusJakartaSansFamily,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = PrimaryPurple
-                        )
-                    }
+                    )
                 }
 
                 // Info Teks Kos
@@ -530,7 +531,7 @@ private fun OwnerPropertyCardItem(
                         VerticalDivider(modifier = Modifier.height(20.dp), color = Color(0xFFE4DCFF))
                         StatCounter(value = kos.availableRooms.toString(), label = "Tersedia")
                         VerticalDivider(modifier = Modifier.height(20.dp), color = Color(0xFFE4DCFF))
-                        StatCounter(value = (kos.totalRooms - kos.availableRooms).coerceAtLeast(0).toString(), label = "Terisi")
+                        StatCounter(value = occupiedCount.toString(), label = "Terisi")
                     }
                 }
             }

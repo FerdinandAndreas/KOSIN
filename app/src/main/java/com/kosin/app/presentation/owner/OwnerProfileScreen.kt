@@ -42,6 +42,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -62,6 +63,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kosin.app.core.theme.PlusJakartaSansFamily
+import com.kosin.app.core.util.PhoneValidator
+import com.kosin.app.core.util.WhatsAppHelper
 
 private val PrimaryPurple = Color(0xFF5B3CEE)
 private val DarkPurple = Color(0xFF4C2DD9)
@@ -85,11 +88,19 @@ fun OwnerProfileScreen(
 
     var showLogoutDialog by remember { mutableStateOf(false) }
     var showFaqDialog by remember { mutableStateOf(false) }
+    var showEditAccountDialog by remember { mutableStateOf(false) }
 
     val ownerName = currentProfile?.fullName?.ifBlank { registrationData.fullName } ?: registrationData.fullName
-    val ownerNik = registrationData.nik.ifBlank { "3519012345678001" }
+    val rawNik = registrationData.nik.trim()
+    val ownerNik = when {
+        rawNik.isBlank() -> "NIK belum diisi"
+        rawNik.length > 8 -> "${rawNik.take(4)}${"•".repeat(rawNik.length - 8)}${rawNik.takeLast(4)}"
+        else -> "•".repeat(rawNik.length)
+    }
     val ownerPhone = if (currentProfile?.phone?.isNotBlank() == true) currentProfile!!.phone else registrationData.whatsapp
-    val ownerAddress = registrationData.kosAddress.ifBlank { "Jl. Cokroaminoto No. 45 Madiun" }
+    val ownerAddress = registrationData.domicileAddress.ifBlank {
+        registrationData.kosAddress.ifBlank { "Alamat belum diisi" }
+    }
 
     if (showLogoutDialog) {
         AlertDialog(
@@ -153,6 +164,80 @@ fun OwnerProfileScreen(
                     Text("Mengerti", color = Color.White)
                 }
             }
+        )
+    }
+
+    if (showEditAccountDialog) {
+        var editName by remember(ownerName) { mutableStateOf(ownerName) }
+        var editPhone by remember(ownerPhone) { mutableStateOf(ownerPhone) }
+        var editError by remember { mutableStateOf<String?>(null) }
+        var isSavingAccount by remember { mutableStateOf(false) }
+
+        AlertDialog(
+            onDismissRequest = { if (!isSavingAccount) showEditAccountDialog = false },
+            title = {
+                Text("Ubah Informasi Akun", fontFamily = PlusJakartaSansFamily, fontWeight = FontWeight.Bold, color = TextDark)
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = editName,
+                        onValueChange = { editName = it; editError = null },
+                        label = { Text("Nama Lengkap") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = editPhone,
+                        onValueChange = { editPhone = it; editError = null },
+                        label = { Text("Nomor WhatsApp") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (!editError.isNullOrBlank()) {
+                        Text(
+                            text = editError!!,
+                            fontFamily = PlusJakartaSansFamily,
+                            fontSize = 12.sp,
+                            color = Color(0xFFDC2626)
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = !isSavingAccount,
+                    onClick = {
+                        val trimmedName = editName.trim()
+                        val phoneCheck = PhoneValidator.validateIndonesianPhone(editPhone)
+                        when {
+                            trimmedName.length < 3 -> editError = "Nama lengkap minimal 3 karakter."
+                            !phoneCheck.isValid -> editError = phoneCheck.errorMessage ?: "Masukkan nomor WhatsApp Indonesia yang valid."
+                            else -> {
+                                isSavingAccount = true
+                                viewModel.updateUserProfile(
+                                    fullName = trimmedName,
+                                    phone = phoneCheck.normalizedE164 ?: editPhone.trim(),
+                                    email = currentProfile?.email ?: registrationData.email
+                                ) {
+                                    isSavingAccount = false
+                                    showEditAccountDialog = false
+                                    Toast.makeText(context, "Informasi akun berhasil diperbarui.", Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryPurple)
+                ) {
+                    Text(if (isSavingAccount) "Menyimpan..." else "Simpan", color = Color.White)
+                }
+            },
+            dismissButton = {
+                TextButton(enabled = !isSavingAccount, onClick = { showEditAccountDialog = false }) {
+                    Text("Batal", color = TextDark)
+                }
+            },
+            containerColor = Color.White
         )
     }
 
@@ -314,9 +399,7 @@ fun OwnerProfileScreen(
                                         tint = PrimaryPurple,
                                         modifier = Modifier
                                             .size(18.dp)
-                                            .clickable {
-                                                Toast.makeText(context, "Ubah Informasi Akun", Toast.LENGTH_SHORT).show()
-                                            }
+                                            .clickable { showEditAccountDialog = true }
                                     )
                                 }
 
@@ -396,11 +479,11 @@ fun OwnerProfileScreen(
                     title = "Pusat Bantuan",
                     subtitle = "Hubungi kami jika ada kendala",
                     onClick = {
-                        val intent = Intent(
-                            Intent.ACTION_VIEW,
-                            Uri.parse("https://wa.me/6287757771142?text=Halo%20Admin%20KOSIN,%20saya%20pemilik%20kos%20butuh%20bantuan.")
+                        WhatsAppHelper.openWhatsApp(
+                            context = context,
+                            phone = "6287757771142",
+                            message = "Halo Admin KOSIN, saya pemilik kos butuh bantuan."
                         )
-                        context.startActivity(intent)
                     }
                 )
 

@@ -3,35 +3,41 @@ package com.kosin.app.presentation.owner.model
 import android.net.Uri
 
 /**
- * Data formulir multi-langkah Registrasi Pemilik Kos
+ * Data formulir multi-langkah Registrasi Pemilik Kos (imutabel agar perubahan state selalu lewat ViewModel).
  */
 data class OwnerRegistrationData(
-    // Step 1: Data Diri (Text field kosong untuk diisi manual, foto KTP tetap otomatis)
-    var fullName: String = "",
-    var email: String = "",
-    var nik: String = "",
-    var whatsapp: String = "",
-    var domicileAddress: String = "",
-    var ktpPhotoUri: Uri? = null,
-    var ktpAssetName: String = "ktp.webp",
+    // Step 1: Data Diri
+    val fullName: String = "",
+    val email: String = "",
+    val nik: String = "",
+    val whatsapp: String = "",
+    val domicileAddress: String = "",
+    val ktpPhotoUri: Uri? = null,
+    val ktpAssetName: String = "ktp.webp",
 
-    // Step 2: Informasi Kos (Text field kosong, pilihan buttongroup tipe kos, fasilitas, & peta GPS tetap aktif otomatis)
-    var kosName: String = "",
-    var kosAddress: String = "",
-    var latitude: Double = -7.6298,
-    var longitude: Double = 111.5239,
-    var propertyType: String = "Putra", // Buttongroup default: Putra
-    var totalRooms: Int = 0,
-    var priceMonthly: Int = 0,
-    var rules: MutableList<String> = mutableListOf("Batas jam bertamu 22.00 WIB", "Dilarang merokok di kamar", "Tamu lawan jenis di ruang tamu", "Dilarang membawa hewan peliharaan"),
-    var rulesText: String = "",
-    var facilities: MutableList<String> = mutableListOf("Wi-Fi", "Parkir", "AC", "Kamar Mandi Dalam", "Dapur"),
+    // Step 2: Informasi Kos
+    val kosName: String = "",
+    val kosAddress: String = "",
+    val district: String = "Kartoharjo",
+    val latitude: Double = -7.6298,
+    val longitude: Double = 111.5239,
+    val propertyType: String = "Campur",
+    val totalRooms: Int = 0,
+    val priceMonthly: Int = 0,
+    val rules: List<String> = listOf(
+        "Batas jam bertamu 22.00 WIB",
+        "Dilarang merokok di kamar",
+        "Tamu lawan jenis di ruang tamu",
+        "Dilarang membawa hewan peliharaan"
+    ),
+    val rulesText: String = "",
+    val facilities: List<String> = listOf("Wi-Fi", "Parkir", "AC", "Kamar Mandi Dalam", "Dapur"),
 
-    // Step 3: Dokumen & Rekening (Text field rekening kosong, pilihan bank, foto selfie, & persetujuan tetap otomatis)
-    var selfiePhotoUri: Uri? = null,
-    var selfieAssetName: String = "Selfie.webp",
-    var bankName: String = "BCA",
-    var bankAccountNumber: String = "",
-    var bankAccountName: String = "",
-    var isAgreed: Boolean = true
+    // Step 3: Dokumen & Rekening
+    val selfiePhotoUri: Uri? = null,
+    val selfieAssetName: String = "Selfie.webp",
+    val bankName: String = "BCA",
+    val bankAccountNumber: String = "",
+    val bankAccountName: String = "",
+    val isAgreed: Boolean = false
 )

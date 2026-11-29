@@ -1,0 +1,184 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwnerUser(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isPropertyOwner(propertyId) {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/properties/$(propertyId))
+        && get(/databases/$(database)/documents/properties/$(propertyId)).data.ownerId == request.auth.uid;
+    }
+
+    // 1. Profil Pengguna (/users/{userId})
+    match /users/{userId} {
+      allow read: if isOwnerUser(userId);
+
+      // Saat pendaftaran awal: klien dilarang menetapkan isAdmin == true atau mengubah isAdmin.
+      allow create: if isOwnerUser(userId)
+        && (!('isAdmin' in request.resource.data) || request.resource.data.isAdmin == false)
+        && (!('isOwner' in request.resource.data) || request.resource.data.isOwner == false);
+
+      // Saat pembaruan oleh user sendiri: blokir perubahan isAdmin;
+      // promosi isOwner dari false -> true mewajibkan payload KYC ownerData lengkap (untuk produksi jangka panjang disarankan Cloud Functions + Custom Claims).
+      allow update: if isOwnerUser(userId)
+        && (
+          !('isAdmin' in request.resource.data)
+          || request.resource.data.isAdmin == resource.data.isAdmin
+        )
+        && (
+          !('isOwner' in request.resource.data)
+          || request.resource.data.isOwner == resource.data.isOwner
+          || (
+            request.resource.data.isOwner == true
+            && ('ownerData' in request.resource.data)
+            && request.resource.data.ownerData.nik is string
+            && request.resource.data.ownerData.nik.size() >= 8
+            && request.resource.data.ownerData.kosName is string
+            && request.resource.data.ownerData.kosName.size() >= 3
+            && request.resource.data.ownerData.whatsapp is string
+            && request.resource.data.ownerData.whatsapp.size() >= 9
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    // 2. Properti Kos (/properties/{propertyId})
+    match /properties/{propertyId} {
+      allow read: if resource.data.status == 'published'
+        || (isSignedIn() && resource.data.ownerId == request.auth.uid);
+
+      allow create: if isSignedIn()
+        && request.resource.data.ownerId == request.auth.uid;
+
+      allow update, delete: if isSignedIn()
+        && resource.data.ownerId == request.auth.uid
+        && (request.method == 'delete' || request.resource.data.ownerId == resource.data.ownerId);
+
+      // Subkoleksi Kamar (/properties/{propertyId}/rooms/{roomId})
+      match /rooms/{roomId} {
+        allow read: if get(/databases/$(database)/documents/properties/$(propertyId)).data.status == 'published'
+          || isPropertyOwner(propertyId)
+          || (isSignedIn() && resource.data.tenantUid == request.auth.uid);
+
+        allow create, delete: if isPropertyOwner(propertyId);
+
+        // Pemilik dapat mengedit penuh; Penghuni terautentikasi hanya boleh mengklaim kamar tersedia.
+        allow update: if isPropertyOwner(propertyId)
+          || (
+            isSignedIn()
+            && request.resource.data.tenantUid == request.auth.uid
+            && request.resource.data.status == 'occupied'
+            && (
+              (resource.data.status != 'occupied' && resource.data.status != 'terisi')
+              || resource.data.tenantUid == request.auth.uid
+            )
+            && request.resource.data.roomCode == resource.data.roomCode
+            && request.resource.data.priceMonthlyIdr == resource.data.priceMonthlyIdr
+          );
+      }
+    }
+
+    // Dukungan collectionGroup("rooms")
+    match /{path=**}/rooms/{roomId} {
+      allow read: if isSignedIn();
+    }
+
+    // 3. Indeks Kode Undangan Kamar (/room_codes/{code})
+    match /room_codes/{code} {
+      // Izinkan get tunggal untuk verifikasi terautentikasi; blokir query list massal.
+      allow get: if isSignedIn();
+      allow list: if false;
+
+      allow create: if isSignedIn()
+        && request.resource.data.ownerId == request.auth.uid;
+
+      allow delete: if isSignedIn()
+        && (resource.data.ownerId == request.auth.uid || isPropertyOwner(resource.data.propertyId));
+
+      allow update: if isSignedIn() && (
+        resource.data.ownerId == request.auth.uid
+        || isPropertyOwner(resource.data.propertyId)
+        || (
+          request.resource.data.tenantUid == request.auth.uid
+          && request.resource.data.status == 'occupied'
+          && (
+            (resource.data.status != 'occupied' && resource.data.status != 'terisi')
+            || resource.data.tenantUid == request.auth.uid
+          )
+          && request.resource.data.propertyId == resource.data.propertyId
+          && request.resource.data.roomCode == resource.data.roomCode
+          && request.resource.data.priceMonthlyIdr == resource.data.priceMonthlyIdr
+        )
+      );
+    }
+
+    // 4. Pengaduan Penghuni (/complaints/{complaintId})
+    match /complaints/{complaintId} {
+      allow read: if isSignedIn() && (
+        resource.data.tenantUid == request.auth.uid
+        || resource.data.ownerId == request.auth.uid
+        || isPropertyOwner(resource.data.propertyId)
+      );
+
+      allow create: if isSignedIn()
+        && request.resource.data.tenantUid == request.auth.uid;
+
+      allow update: if isSignedIn() && (
+        resource.data.ownerId == request.auth.uid
+        || isPropertyOwner(resource.data.propertyId)
+      );
+
+      allow delete: if false;
+    }
+
+    // 5. Tagihan & Bukti Pembayaran (/invoices/{invoiceId})
+    match /invoices/{invoiceId} {
+      allow read: if isSignedIn() && (
+        resource.data.tenantUid == request.auth.uid
+        || resource.data.ownerId == request.auth.uid
+        || isPropertyOwner(resource.data.propertyId)
+      );
+
+      allow create: if isSignedIn() && (
+        request.resource.data.tenantUid == request.auth.uid
+        || request.resource.data.ownerId == request.auth.uid
+        || isPropertyOwner(request.resource.data.propertyId)
+      );
+
+      allow update: if isSignedIn() && (
+        resource.data.ownerId == request.auth.uid
+        || isPropertyOwner(resource.data.propertyId)
+        || (
+          resource.data.tenantUid == request.auth.uid
+          && request.resource.data.status != 'Lunas'
+        )
+      );
+
+      allow delete: if false;
+    }
+
+    // 6. Pengajuan Minat & Chat Terkait Properti
+    match /inquiries/{inquiryId} {
+      allow read: if isSignedIn() && (
+        resource.data.userId == request.auth.uid
+        || resource.data.ownerId == request.auth.uid
+      );
+      allow create: if isSignedIn()
+        && request.resource.data.userId == request.auth.uid;
+      allow update: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow delete: if false;
+    }
+
+    match /chats/{chatId}/messages/{msgId} {
+      allow read, write: if isSignedIn();
+    }
+  }
+}

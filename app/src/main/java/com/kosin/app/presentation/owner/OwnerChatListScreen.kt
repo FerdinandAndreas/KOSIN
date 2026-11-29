@@ -69,6 +69,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.kosin.app.R
 import com.kosin.app.core.theme.PlusJakartaSansFamily
 
 private val PrimaryPurple = Color(0xFF5B3CEE)
@@ -445,7 +446,7 @@ fun OwnerChatListScreen(
                     }
                 }
             } else {
-                items(filteredConversations) { item ->
+                items(filteredConversations, key = { it.id }) { item ->
                     ConversationCardItem(
                         item = item,
                         onClick = {
@@ -471,7 +472,7 @@ fun OwnerChatListScreen(
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                 }
-                items(matchingExtraContacts) { contact ->
+                items(matchingExtraContacts, key = { it.id }) { contact ->
                     Box(modifier = Modifier.padding(horizontal = 20.dp)) {
                         TenantContactRowItem(
                             contact = contact,
@@ -528,7 +529,7 @@ fun OwnerChatListScreen(
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = "Semua riwayat pengaduan dan obrolan dengan pemilik kos tercatat resmi demi keamanan bersama.",
+                                text = "Semua riwayat pengaduan dan komunikasi penghuni tercatat resmi demi kenyamanan pengelolaan kos.",
                                 fontFamily = PlusJakartaSansFamily,
                                 fontSize = 11.5.sp,
                                 color = TextMuted,
@@ -560,13 +561,13 @@ fun OwnerChatListScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Icon(
-                    imageVector = Icons.AutoMirrored.Filled.Chat,
+                    painter = androidx.compose.ui.res.painterResource(id = R.drawable.ic_whatsapp),
                     contentDescription = null,
                     tint = Color.White,
                     modifier = Modifier.size(18.dp)
                 )
                 Text(
-                    text = "Chat Penghuni",
+                    text = "WhatsApp Penghuni",
                     fontFamily = PlusJakartaSansFamily,
                     fontSize = 13.5.sp,
                     fontWeight = FontWeight.Bold,
@@ -888,7 +889,7 @@ fun OwnerChatListScreen(
                             .height(340.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        items(filteredContacts) { contact ->
+                        items(filteredContacts, key = { it.id }) { contact ->
                             TenantContactRowItem(
                                 contact = contact,
                                 onClick = {
@@ -1109,18 +1110,18 @@ private fun TenantContactRowItem(
                 }
             }
 
-            // Tombol Chat Ungu
+            // Tombol WhatsApp Hijau
             Box(
                 modifier = Modifier
                     .size(36.dp)
                     .clip(CircleShape)
-                    .background(SoftPurpleBg),
+                    .background(Color(0xFFDCFCE7)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = Icons.AutoMirrored.Filled.Chat,
-                    contentDescription = "Mulai Chat",
-                    tint = PrimaryPurple,
+                    painter = androidx.compose.ui.res.painterResource(id = R.drawable.ic_whatsapp),
+                    contentDescription = "WhatsApp Penghuni",
+                    tint = Color(0xFF16A34A),
                     modifier = Modifier.size(18.dp)
                 )
             }

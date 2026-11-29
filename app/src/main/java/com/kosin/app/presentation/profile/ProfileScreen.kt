@@ -21,6 +21,7 @@ fun ProfileScreen(
     onNavigateToRegister: () -> Unit,
     onNavigateToOwnerMode: () -> Unit,
     onNavigateToOccupiedKos: () -> Unit = {},
+    onNavigateToInquiries: () -> Unit = {},
     viewModel: ProfileViewModel = hiltViewModel(),
     modifier: Modifier = Modifier
 ) {
@@ -46,7 +47,6 @@ fun ProfileScreen(
             GuestProfileScreen(
                 onNavigateToLogin = onNavigateToLogin,
                 onNavigateToRegister = onNavigateToRegister,
-                onDemoLogin = { viewModel.loginDemoUser() },
                 modifier = modifier
             )
         }
@@ -57,7 +57,11 @@ fun ProfileScreen(
                 onLogout = { viewModel.logout() },
                 onNavigateToOwnerMode = onNavigateToOwnerMode,
                 onNavigateToOccupiedKos = onNavigateToOccupiedKos,
+                onNavigateToInquiries = onNavigateToInquiries,
                 onUpdateAvatar = { url -> viewModel.updateUserAvatar(url) },
+                onChangePassword = { oldPwd, newPwd, onOk, onErr ->
+                    viewModel.changePassword(oldPwd, newPwd, onOk, onErr)
+                },
                 modifier = modifier
             )
         }

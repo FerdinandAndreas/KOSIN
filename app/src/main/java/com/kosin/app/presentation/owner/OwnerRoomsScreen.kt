@@ -29,6 +29,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Bed
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.MoreHoriz
@@ -36,6 +37,7 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.VpnKey
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -45,6 +47,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -152,6 +155,55 @@ fun OwnerRoomsScreen(
         val facilityMatches = room.facilities.any { it.lowercase().contains(cleanQuery) }
 
         nameMatches || codeMatches || tenantMatches || facilityMatches
+    }
+
+    var roomToDelete by remember { mutableStateOf<OwnerRoomItem?>(null) }
+
+    if (roomToDelete != null) {
+        val target = roomToDelete!!
+        AlertDialog(
+            onDismissRequest = { roomToDelete = null },
+            title = {
+                Text(
+                    text = "Hapus Kamar",
+                    fontFamily = PlusJakartaSansFamily,
+                    fontWeight = FontWeight.Bold,
+                    color = TextDark
+                )
+            },
+            text = {
+                Text(
+                    text = "Apakah Anda yakin ingin menghapus ${target.name} (${target.roomCode})? Tindakan ini tidak dapat dibatalkan.",
+                    fontFamily = PlusJakartaSansFamily,
+                    fontSize = 14.sp,
+                    color = TextDark
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        roomToDelete = null
+                        viewModel.deleteRoom(
+                            roomId = target.id,
+                            onError = { errMsg ->
+                                Toast.makeText(context, errMsg, Toast.LENGTH_LONG).show()
+                            },
+                            onSuccess = {
+                                Toast.makeText(context, "${target.name} berhasil dihapus.", Toast.LENGTH_SHORT).show()
+                            }
+                        )
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626))
+                ) {
+                    Text("Hapus", color = Color.White, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { roomToDelete = null }) {
+                    Text("Batal", color = TextDark)
+                }
+            }
+        )
     }
 
     Box(
@@ -563,18 +615,19 @@ fun OwnerRoomsScreen(
                     }
                 }
             } else {
-                items(filteredRooms) { room ->
+                items(filteredRooms, key = { it.id }) { room ->
                     RoomCardRowItem(
                         room = room,
                         onEditClick = { onNavigateToEditRoom(room.id) },
-                        onMoreClick = {
+                        onInfoClick = {
                             val info = if (!room.tenantName.isNullOrBlank()) {
-                                "Kamar ${room.name} (Kode: ${room.roomCode}) dihuni oleh ${room.tenantName}"
+                                "${room.name} (Kode: ${room.roomCode}) dihuni oleh ${room.tenantName}"
                             } else {
-                                "Kamar ${room.name} (Kode: ${room.roomCode}) berstatus ${room.status}"
+                                "${room.name} (Kode: ${room.roomCode}) berstatus ${room.status}"
                             }
                             Toast.makeText(context, info, Toast.LENGTH_SHORT).show()
-                        }
+                        },
+                        onDeleteClick = { roomToDelete = room }
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                 }
@@ -659,9 +712,11 @@ private fun RoomSummaryStatCard(
 private fun RoomCardRowItem(
     room: OwnerRoomItem,
     onEditClick: () -> Unit,
-    onMoreClick: () -> Unit
+    onInfoClick: () -> Unit,
+    onDeleteClick: () -> Unit
 ) {
     val context = LocalContext.current
+    var showMoreMenu by remember { mutableStateOf(false) }
 
     val (badgeBg, badgeText) = when (room.status.lowercase()) {
         "tersedia" -> Color(0xFFE8F8F0) to Color(0xFF10B981)
@@ -829,20 +884,63 @@ private fun RoomCardRowItem(
                         )
                     }
 
-                    Box(
-                        modifier = Modifier
-                            .size(32.dp)
-                            .clip(CircleShape)
-                            .background(SoftPurpleBg)
-                            .clickable { onMoreClick() },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.MoreHoriz,
-                            contentDescription = "Pilihan Kamar",
-                            tint = PrimaryPurple,
-                            modifier = Modifier.size(16.dp)
-                        )
+                    Box {
+                        Box(
+                            modifier = Modifier
+                                .size(32.dp)
+                                .clip(CircleShape)
+                                .background(SoftPurpleBg)
+                                .clickable { showMoreMenu = true },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.MoreHoriz,
+                                contentDescription = "Pilihan Kamar",
+                                tint = PrimaryPurple,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = showMoreMenu,
+                            onDismissRequest = { showMoreMenu = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("Info & Kode Kamar", fontFamily = PlusJakartaSansFamily) },
+                                onClick = {
+                                    showMoreMenu = false
+                                    onInfoClick()
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Edit Kamar", fontFamily = PlusJakartaSansFamily) },
+                                onClick = {
+                                    showMoreMenu = false
+                                    onEditClick()
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        "Hapus Kamar",
+                                        fontFamily = PlusJakartaSansFamily,
+                                        color = Color(0xFFDC2626),
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Default.Delete,
+                                        contentDescription = null,
+                                        tint = Color(0xFFDC2626),
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                },
+                                onClick = {
+                                    showMoreMenu = false
+                                    onDeleteClick()
+                                }
+                            )
+                        }
                     }
                 }
             }

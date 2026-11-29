@@ -6,6 +6,9 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import android.util.Base64
 import android.util.Log
+import com.kosin.app.BuildConfig
+import com.kosin.app.core.security.AndroidKeystoreCipher
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -18,41 +21,100 @@ import java.net.URLEncoder
 
 object ImageUploadHelper {
     private const val TAG = "ImageUploadHelper"
-    // API key ImgBB gratis (pengguna dapat memasukkan key mereka sendiri kapan saja)
-    private const val DEFAULT_IMGBB_API_KEY = "6a54ab52fedfc5849092302e83f7881d"
+    const val KYC_PRIVATE_MARKER = "kyc-private://stored-on-device"
+
+    fun calculateInSampleSize(
+        width: Int,
+        height: Int,
+        reqWidth: Int,
+        reqHeight: Int
+    ): Int {
+        var inSampleSize = 1
+        if (height > reqHeight || width > reqWidth) {
+            val halfHeight = height / 2
+            val halfWidth = width / 2
+            while (halfHeight / inSampleSize >= reqHeight && halfWidth / inSampleSize >= reqWidth) {
+                inSampleSize *= 2
+            }
+        }
+        return inSampleSize.coerceAtLeast(1)
+    }
+
+    fun calculateInSampleSize(
+        options: BitmapFactory.Options,
+        reqWidth: Int,
+        reqHeight: Int
+    ): Int = calculateInSampleSize(options.outWidth, options.outHeight, reqWidth, reqHeight)
+
+    private fun decodeSampledBitmap(
+        openStream: () -> java.io.InputStream?,
+        maxDim: Int = 1280
+    ): Bitmap? {
+        val boundsOptions = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        openStream()?.use { stream ->
+            BitmapFactory.decodeStream(stream, null, boundsOptions)
+        }
+        val decodeOptions = BitmapFactory.Options().apply {
+            inSampleSize = if (boundsOptions.outWidth > 0 && boundsOptions.outHeight > 0) {
+                calculateInSampleSize(boundsOptions, maxDim, maxDim)
+            } else {
+                1
+            }
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+        }
+        return openStream()?.use { stream ->
+            BitmapFactory.decodeStream(stream, null, decodeOptions)
+        }
+    }
+
+    fun isShareableImageUrl(url: String?): Boolean {
+        if (url.isNullOrBlank()) return false
+        return url.startsWith("https://") ||
+            url.startsWith("http://") ||
+            url.startsWith("file:///android_asset/")
+    }
 
     /**
-     * Mengunggah gambar ke hosting gratis ImgBB (tanpa kartu kredit).
-     * Jika gagal atau tanpa internet, otomatis menyimpan ke penyimpanan internal HP (Local Fallback)
-     * sehingga aplikasi 100% aman dan tidak pernah crash.
+     * Mengunggah gambar publik (properti/kamar/keluhan) bila IMGBB_API_KEY dikonfigurasi di local.properties.
+     *
+     * Dokumen KYC sensitif (isSensitiveKyc = true) DILARANG diunggah ke layanan publik ImgBB
+     * dan tidak pernah membocorkan path file:// lokal ke Firestore.
+     * Bila requireShareableUrl = true, URI lokal (content:// / file:///data/...) ditolak agar tidak membuat kartu blank lintas perangkat.
      */
     suspend fun uploadImage(
         context: Context,
         imageUri: Uri,
-        apiKey: String = DEFAULT_IMGBB_API_KEY
+        apiKey: String = BuildConfig.IMGBB_API_KEY,
+        isSensitiveKyc: Boolean = false,
+        requireShareableUrl: Boolean = false
     ): String = withContext(Dispatchers.IO) {
         val uriStr = imageUri.toString()
-        // Jika sudah merupakan link internet atau kosong, langsung kembalikan
-        if (uriStr.startsWith("http://") || uriStr.startsWith("https://") || uriStr.isBlank()) {
+        if (uriStr.isBlank()) return@withContext ""
+        if (!isSensitiveKyc && (uriStr.startsWith("http://") || uriStr.startsWith("https://"))) {
+            return@withContext uriStr
+        }
+        if (!isSensitiveKyc && uriStr.startsWith("file:///android_asset/") && apiKey.isBlank()) {
             return@withContext uriStr
         }
 
         try {
-            // 1. Baca dan kompres gambar dari Uri (mendukung content://, file://, dan asset://)
             val originalBitmap = try {
                 if (uriStr.startsWith("file:///android_asset/")) {
                     val assetPath = uriStr.removePrefix("file:///android_asset/")
-                    context.assets.open(assetPath).use { BitmapFactory.decodeStream(it) }
+                    decodeSampledBitmap({ context.assets.open(assetPath) })
                 } else {
-                    context.contentResolver.openInputStream(imageUri)?.use { BitmapFactory.decodeStream(it) }
+                    decodeSampledBitmap({ context.contentResolver.openInputStream(imageUri) })
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                Log.w(TAG, "Gagal membaca stream gambar dari URI: ${e.message}")
+                if (BuildConfig.DEBUG) {
+                    Log.w(TAG, "Gagal membaca stream gambar dari URI: ${e.message}")
+                }
                 null
             }
 
             if (originalBitmap != null) {
-                // Resize gambar jika terlalu besar agar upload instan (< 1 detik)
                 val maxDim = 1280
                 val bitmap = if (originalBitmap.width > maxDim || originalBitmap.height > maxDim) {
                     val ratio = originalBitmap.width.toFloat() / originalBitmap.height.toFloat()
@@ -73,16 +135,31 @@ object ImageUploadHelper {
                 val outputStream = ByteArrayOutputStream()
                 bitmap.compress(Bitmap.CompressFormat.JPEG, 80, outputStream)
                 val imageBytes = outputStream.toByteArray()
-                val base64Image = Base64.encodeToString(imageBytes, Base64.NO_WRAP)
+                if (bitmap !== originalBitmap) originalBitmap.recycle()
+                bitmap.recycle()
 
-                // 2. Coba upload ke ImgBB API
+                // Dokumen KYC sensitif (KTP & Selfie) hanya disimpan terenkripsi di direktori non-backup privat.
+                if (isSensitiveKyc) {
+                    val kycDir = File(context.noBackupFilesDir, "kyc_private").apply { mkdirs() }
+                    val kycFile = File(kycDir, "kyc_${System.currentTimeMillis()}.enc")
+                    val encryptedPayload = AndroidKeystoreCipher.encrypt(
+                        Base64.encodeToString(imageBytes, Base64.NO_WRAP)
+                    )
+                    if (encryptedPayload.isNotBlank()) {
+                        kycFile.writeText(encryptedPayload, Charsets.UTF_8)
+                    }
+                    return@withContext KYC_PRIVATE_MARKER
+                }
+
                 if (apiKey.isNotBlank()) {
+                    var conn: HttpURLConnection? = null
                     try {
+                        val base64Image = Base64.encodeToString(imageBytes, Base64.NO_WRAP)
                         val postData = "key=" + URLEncoder.encode(apiKey, "UTF-8") +
-                                "&image=" + URLEncoder.encode(base64Image, "UTF-8")
+                            "&image=" + URLEncoder.encode(base64Image, "UTF-8")
 
                         val url = URL("https://api.imgbb.com/1/upload")
-                        val conn = url.openConnection() as HttpURLConnection
+                        conn = url.openConnection() as HttpURLConnection
                         conn.requestMethod = "POST"
                         conn.doOutput = true
                         conn.connectTimeout = 10000
@@ -94,29 +171,48 @@ object ImageUploadHelper {
                         if (conn.responseCode == HttpURLConnection.HTTP_OK) {
                             val responseText = conn.inputStream.bufferedReader().use { it.readText() }
                             val json = JSONObject(responseText)
-                            if (json.getBoolean("success")) {
+                            if (json.optBoolean("success", false)) {
                                 val directUrl = json.getJSONObject("data").getString("url")
-                                Log.i(TAG, "Berhasil upload gambar ke ImgBB: $directUrl")
+                                if (BuildConfig.DEBUG) {
+                                    Log.i(TAG, "Upload gambar non-KYC berhasil.")
+                                }
                                 return@withContext directUrl
                             }
                         }
+                    } catch (e: CancellationException) {
+                        throw e
                     } catch (e: Exception) {
-                        Log.w(TAG, "ImgBB upload gagal, menggunakan penyimpanan lokal: ${e.message}")
+                        if (BuildConfig.DEBUG) {
+                            Log.w(TAG, "Upload eksternal gagal, memakai penyimpanan lokal non-backup: ${e.message}")
+                        }
+                    } finally {
+                        conn?.disconnect()
                     }
                 }
 
-                // 3. Fallback: Simpan ke cache/files internal HP secara aman ($0, 100% offline ready)
-                val localFile = File(context.filesDir, "img_${System.currentTimeMillis()}.jpg")
+                if (requireShareableUrl) {
+                    return@withContext ""
+                }
+
+                val localDir = File(context.noBackupFilesDir, "media_cache").apply { mkdirs() }
+                val localFile = File(localDir, "img_${System.currentTimeMillis()}.jpg")
                 FileOutputStream(localFile).use { fos ->
                     fos.write(imageBytes)
                 }
                 return@withContext Uri.fromFile(localFile).toString()
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            Log.e(TAG, "Gagal memproses gambar: ${e.message}")
+            if (BuildConfig.DEBUG) {
+                Log.e(TAG, "Gagal memproses gambar: ${e.message}")
+            }
         }
 
-        // Kembalikan Uri asli jika semua alur gagal
-        imageUri.toString()
+        when {
+            isSensitiveKyc -> KYC_PRIVATE_MARKER
+            requireShareableUrl -> if (isShareableImageUrl(uriStr)) uriStr else ""
+            else -> uriStr
+        }
     }
 }

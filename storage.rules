@@ -1,0 +1,32 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidImage() {
+      return request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+    }
+
+    // Dokumen KYC Pemilik Kos (KTP & Selfie): privat, hanya dapat dibaca/ditulis oleh UID pemilik yang bersangkutan.
+    match /kyc/{userId}/{allPaths=**} {
+      allow read, write: if isSignedIn()
+        && request.auth.uid == userId
+        && (request.method == 'delete' || isValidImage());
+    }
+
+    // Foto publik properti, kamar, avatar, bukti pengaduan/pembayaran milik user
+    match /uploads/{userId}/{allPaths=**} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn()
+        && request.auth.uid == userId
+        && isValidImage();
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

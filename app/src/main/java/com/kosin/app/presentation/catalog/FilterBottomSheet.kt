@@ -35,7 +35,7 @@ import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import com.kosin.app.core.util.FacilityUtils
+import com.kosin.app.core.util.KosFilterUtils
 import com.kosin.app.data.remote.dto.KosUiModel
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
@@ -124,15 +124,14 @@ fun FilterBottomSheet(
         if (allProperties.isEmpty()) {
             totalMatchingKos
         } else {
-            allProperties.count { kos ->
-                val matchesDistrict = localDistrict == "Semua" || kos.district.equals(localDistrict, ignoreCase = true)
-                val matchesType = localType == "Semua" || kos.propertyType.equals(localType, ignoreCase = true)
-                val minP = localMinPrice.toInt()
-                val maxP = localMaxPrice.toInt()
-                val matchesPrice = if (maxP >= 3500000) kos.priceIdr >= minP else kos.priceIdr in minP..maxP
-                val matchesFacilities = FacilityUtils.matchesAll(kos.facilities, localFacilities)
-                matchesDistrict && matchesType && matchesPrice && matchesFacilities
-            }
+            KosFilterUtils.filterProperties(
+                properties = allProperties,
+                district = localDistrict,
+                propertyType = localType,
+                minPrice = localMinPrice.toInt(),
+                maxPrice = localMaxPrice.toInt(),
+                facilities = localFacilities
+            ).size
         }
     }
 
@@ -216,8 +215,8 @@ fun FilterBottomSheet(
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
                             .clickable {
-                                localMinPrice = 350000f
-                                localMaxPrice = 2000000f
+                                localMinPrice = SLIDER_MIN_PRICE
+                                localMaxPrice = SLIDER_MAX_PRICE
                                 localType = "Semua"
                                 localDistrict = "Semua"
                                 localFacilities = mutableSetOf()
@@ -411,8 +410,8 @@ fun FilterBottomSheet(
                         val types = listOf(
                             "Semua" to "Semua",
                             "putra" to "♂ Putra",
-                            "putri" to "Putri",
-                            "campur" to "Campur"
+                            "putri" to "♀ Putri",
+                            "campur" to "⚤ Campur"
                         )
                         types.forEach { (key, label) ->
                             val isSelected = localType.equals(key, ignoreCase = true)
@@ -645,6 +644,8 @@ fun FilterBottomSheet(
                         )
                     }
                 }
+
+                Spacer(modifier = Modifier.height(8.dp))
             }
 
             // 3. Fixed Action Bar di Bawah (Figma Node: 367:8600)
@@ -658,8 +659,8 @@ fun FilterBottomSheet(
                 // Tombol Reset Kiri
                 Button(
                     onClick = {
-                        localMinPrice = 350000f
-                        localMaxPrice = 2000000f
+                        localMinPrice = SLIDER_MIN_PRICE
+                        localMaxPrice = SLIDER_MAX_PRICE
                         localType = "Semua"
                         localDistrict = "Semua"
                         localFacilities = mutableSetOf()

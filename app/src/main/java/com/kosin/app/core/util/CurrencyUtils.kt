@@ -1,16 +1,21 @@
 package com.kosin.app.core.util
 
-import java.text.NumberFormat
+import java.text.DecimalFormat
+import java.text.DecimalFormatSymbols
 import java.util.Locale
 
 object CurrencyUtils {
+    private val indonesiaSymbols = DecimalFormatSymbols(Locale.forLanguageTag("id-ID")).apply {
+        groupingSeparator = '.'
+        decimalSeparator = ','
+    }
+
     fun formatRupiah(amount: Int): String {
         return formatRupiah(amount.toLong())
     }
 
     fun formatRupiah(amount: Long): String {
-        val format = NumberFormat.getCurrencyInstance(Locale("id", "ID"))
-        format.maximumFractionDigits = 0
-        return format.format(amount).replace("Rp", "Rp ")
+        val formatter = DecimalFormat("#,##0", indonesiaSymbols)
+        return "Rp ${formatter.format(amount)}"
     }
 }

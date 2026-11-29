@@ -86,7 +86,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.kosin.app.core.theme.PlusJakartaSansFamily
+import com.kosin.app.core.util.CurrencyUtils
 import com.kosin.app.core.util.ImageUploadHelper
+import com.kosin.app.core.util.PasswordValidator
 import com.kosin.app.presentation.owner.OwnerViewModel
 import kotlinx.coroutines.launch
 import java.io.File
@@ -116,16 +118,26 @@ fun TenantProfileScreen(
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val currentProfile by viewModel.currentProfile.collectAsState()
+    val housingDetails by viewModel.tenantHousingDetails.collectAsState()
+    val currentInvoice by viewModel.tenantCurrentInvoice.collectAsState()
 
     // Dynamic State Diri
-    var tenantName by remember(currentProfile) { mutableStateOf(currentProfile?.fullName?.ifBlank { "Kuswanto Hadi" } ?: "Kuswanto Hadi") }
-    var tenantPhone by remember(currentProfile) { mutableStateOf(currentProfile?.phone?.ifBlank { "0812 3456 7890" } ?: "0812 3456 7890") }
-    var tenantEmail by remember(currentProfile) { mutableStateOf(currentProfile?.email?.ifBlank { "kuswantohadi@gmail.com" } ?: "kuswantohadi@gmail.com") }
+    var tenantName by remember(currentProfile) { mutableStateOf(currentProfile?.fullName?.ifBlank { "Penghuni Kos" } ?: "Penghuni Kos") }
+    var tenantPhone by remember(currentProfile) { mutableStateOf(currentProfile?.phone?.ifBlank { "Belum diatur" } ?: "Belum diatur") }
+    var tenantEmail by remember(currentProfile) { mutableStateOf(currentProfile?.email?.ifBlank { "-" } ?: "-") }
 
-    val kosName = currentProfile?.currentKosName?.ifBlank { "Kos Putra Mandiri" } ?: "Kos Putra Mandiri"
-    val roomName = currentProfile?.currentRoomName?.ifBlank { "Kamar 01" } ?: "Kamar 01"
-    val kosAddress = "Jl. Anggrek No. 12, Madiun"
-    val kosPhotoAsset = "kos_putra_madiun_jaya.png"
+    val kosName = housingDetails.kosName.ifBlank {
+        currentProfile?.currentKosName?.ifBlank { "Belum terhubung ke kos" } ?: "Belum terhubung ke kos"
+    }
+    val roomName = housingDetails.roomName.ifBlank {
+        currentProfile?.currentRoomName?.ifBlank { "-" } ?: "-"
+    }
+    val kosAddress = housingDetails.kosAddress.ifBlank { "Alamat kos belum tersedia" }
+    val kosImageModel = housingDetails.kosImageUrl.trim().takeIf {
+        it.startsWith("http://", ignoreCase = true) ||
+            it.startsWith("https://", ignoreCase = true) ||
+            it.startsWith("file:///")
+    }
 
     var isUploadingAvatar by remember { mutableStateOf(false) }
 
@@ -262,14 +274,16 @@ fun TenantProfileScreen(
         )
     }
 
-    // 2. Dialog Ubah Kata Sandi
+    // 2. Dialog Ubah Kata Sandi (SEC-09: re-autentikasi Firebase + PasswordValidator)
     if (showChangePasswordDialog) {
         var oldPassword by remember { mutableStateOf("") }
         var newPassword by remember { mutableStateOf("") }
         var confirmPassword by remember { mutableStateOf("") }
+        var isUpdatingPassword by remember { mutableStateOf(false) }
+        var passwordError by remember { mutableStateOf<String?>(null) }
 
         AlertDialog(
-            onDismissRequest = { showChangePasswordDialog = false },
+            onDismissRequest = { if (!isUpdatingPassword) showChangePasswordDialog = false },
             title = {
                 Text("Ubah Kata Sandi", fontFamily = PlusJakartaSansFamily, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = TextDark)
             },
@@ -277,52 +291,84 @@ fun TenantProfileScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedTextField(
                         value = oldPassword,
-                        onValueChange = { oldPassword = it },
+                        onValueChange = { oldPassword = it; passwordError = null },
                         label = { Text("Kata Sandi Lama", fontFamily = PlusJakartaSansFamily, fontSize = 12.sp) },
                         visualTransformation = PasswordVisualTransformation(),
+                        singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp)
                     )
                     OutlinedTextField(
                         value = newPassword,
-                        onValueChange = { newPassword = it },
-                        label = { Text("Kata Sandi Baru", fontFamily = PlusJakartaSansFamily, fontSize = 12.sp) },
+                        onValueChange = { newPassword = it; passwordError = null },
+                        label = { Text("Kata Sandi Baru (min. 8 karakter + simbol)", fontFamily = PlusJakartaSansFamily, fontSize = 12.sp) },
                         visualTransformation = PasswordVisualTransformation(),
+                        singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp)
                     )
                     OutlinedTextField(
                         value = confirmPassword,
-                        onValueChange = { confirmPassword = it },
+                        onValueChange = { confirmPassword = it; passwordError = null },
                         label = { Text("Konfirmasi Kata Sandi Baru", fontFamily = PlusJakartaSansFamily, fontSize = 12.sp) },
                         visualTransformation = PasswordVisualTransformation(),
+                        singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp)
                     )
+                    if (!passwordError.isNullOrBlank()) {
+                        Text(
+                            text = passwordError.orEmpty(),
+                            fontFamily = PlusJakartaSansFamily,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = Color(0xFFDC2626)
+                        )
+                    }
                 }
             },
             confirmButton = {
                 Button(
+                    enabled = !isUpdatingPassword,
                     onClick = {
+                        val pwdValidation = PasswordValidator.validate(newPassword)
                         if (oldPassword.isBlank() || newPassword.isBlank()) {
-                            Toast.makeText(context, "Silakan lengkapi kata sandi.", Toast.LENGTH_SHORT).show()
+                            passwordError = "Silakan lengkapi kata sandi lama dan baru."
                         } else if (newPassword != confirmPassword) {
-                            Toast.makeText(context, "Konfirmasi kata sandi tidak cocok.", Toast.LENGTH_SHORT).show()
-                        } else if (newPassword.length < 6) {
-                            Toast.makeText(context, "Kata sandi baru minimal 6 karakter.", Toast.LENGTH_SHORT).show()
+                            passwordError = "Konfirmasi kata sandi tidak cocok."
+                        } else if (!pwdValidation.isValid) {
+                            passwordError = pwdValidation.errorMessage ?: "Kata sandi baru belum memenuhi ketentuan keamanan."
                         } else {
-                            showChangePasswordDialog = false
-                            Toast.makeText(context, "Kata sandi berhasil diperbarui!", Toast.LENGTH_SHORT).show()
+                            isUpdatingPassword = true
+                            passwordError = null
+                            viewModel.changePassword(
+                                oldPassword = oldPassword,
+                                newPassword = newPassword,
+                                onSuccess = {
+                                    isUpdatingPassword = false
+                                    showChangePasswordDialog = false
+                                    Toast.makeText(context, "Kata sandi berhasil diperbarui!", Toast.LENGTH_SHORT).show()
+                                },
+                                onError = { errMsg ->
+                                    isUpdatingPassword = false
+                                    passwordError = errMsg
+                                }
+                            )
                         }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = TenantPrimaryPurple),
                     shape = RoundedCornerShape(50)
                 ) {
-                    Text("Perbarui Kata Sandi", fontFamily = PlusJakartaSansFamily, fontWeight = FontWeight.Bold, color = Color.White)
+                    Text(
+                        text = if (isUpdatingPassword) "Memperbarui..." else "Perbarui Kata Sandi",
+                        fontFamily = PlusJakartaSansFamily,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    )
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showChangePasswordDialog = false }) {
+                TextButton(enabled = !isUpdatingPassword, onClick = { showChangePasswordDialog = false }) {
                     Text("Batal", fontFamily = PlusJakartaSansFamily, fontWeight = FontWeight.SemiBold, color = TenantPrimaryPurple)
                 }
             },
@@ -414,8 +460,11 @@ fun TenantProfileScreen(
         )
     }
 
-    // 4. Dialog Keamanan & Perangkat
+    // 4. Dialog Keamanan & Perangkat (BUG-15: data perangkat & status email nyata)
     if (showSecurityDialog) {
+        val isEmailVerified = viewModel.isCurrentUserEmailVerified()
+        val deviceModel = android.os.Build.MODEL ?: "Perangkat Android"
+        val androidRelease = android.os.Build.VERSION.RELEASE ?: "-"
         AlertDialog(
             onDismissRequest = { showSecurityDialog = false },
             title = {
@@ -431,8 +480,8 @@ fun TenantProfileScreen(
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Icon(imageVector = Icons.Default.Security, contentDescription = null, tint = TenantPrimaryPurple, modifier = Modifier.size(20.dp))
                         Column {
-                            Text("Android 14 (Perangkat Ini)", fontFamily = PlusJakartaSansFamily, fontWeight = FontWeight.Bold, fontSize = 12.5.sp, color = TextDark)
-                            Text("Madiun, Indonesia • Aktif Sekarang", fontFamily = PlusJakartaSansFamily, fontSize = 11.sp, color = TextMuted)
+                            Text("Android $androidRelease ($deviceModel)", fontFamily = PlusJakartaSansFamily, fontWeight = FontWeight.Bold, fontSize = 12.5.sp, color = TextDark)
+                            Text("Sesi Firebase Auth • Aktif Sekarang", fontFamily = PlusJakartaSansFamily, fontSize = 11.sp, color = TextMuted)
                         }
                     }
 
@@ -440,12 +489,22 @@ fun TenantProfileScreen(
 
                     Text("Status Keamanan Akun:", fontFamily = PlusJakartaSansFamily, fontWeight = FontWeight.Bold, fontSize = 13.5.sp, color = TextDark)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Icon(imageVector = Icons.Default.CheckCircle, contentDescription = null, tint = Color(0xFF16A34A), modifier = Modifier.size(16.dp))
-                        Text("Verifikasi Email Aktif", fontFamily = PlusJakartaSansFamily, fontSize = 12.sp, color = TextDark)
+                        Icon(
+                            imageVector = if (isEmailVerified) Icons.Default.CheckCircle else Icons.Default.Info,
+                            contentDescription = null,
+                            tint = if (isEmailVerified) Color(0xFF16A34A) else Color(0xFFD97706),
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = if (isEmailVerified) "Email Terverifikasi" else "Email Belum Terverifikasi",
+                            fontFamily = PlusJakartaSansFamily,
+                            fontSize = 12.sp,
+                            color = TextDark
+                        )
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Icon(imageVector = Icons.Default.CheckCircle, contentDescription = null, tint = Color(0xFF16A34A), modifier = Modifier.size(16.dp))
-                        Text("Enkripsi Sesi DataStore Aman", fontFamily = PlusJakartaSansFamily, fontSize = 12.sp, color = TextDark)
+                        Text("Enkripsi PII AES-256-GCM (Android Keystore)", fontFamily = PlusJakartaSansFamily, fontSize = 12.sp, color = TextDark)
                     }
                 }
             },
@@ -571,16 +630,25 @@ fun TenantProfileScreen(
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Card(colors = CardDefaults.cardColors(containerColor = SoftLavenderBg), shape = RoundedCornerShape(12.dp)) {
-                        Column(modifier = Modifier.padding(10.dp)) {
-                            Text("Tagihan November 2026 Terbit", fontFamily = PlusJakartaSansFamily, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = TenantPrimaryPurple)
-                            Text("Tagihan sewa bulanan Rp 750.000 jatuh tempo 25 Nov 2026.", fontFamily = PlusJakartaSansFamily, fontSize = 11.5.sp, color = TextDark)
+                    val activeInvoice = currentInvoice
+                    if (activeInvoice != null) {
+                        Card(colors = CardDefaults.cardColors(containerColor = SoftLavenderBg), shape = RoundedCornerShape(12.dp)) {
+                            Column(modifier = Modifier.padding(10.dp)) {
+                                Text("Tagihan ${activeInvoice.period}", fontFamily = PlusJakartaSansFamily, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = TenantPrimaryPurple)
+                                Text(
+                                    "Nominal ${CurrencyUtils.formatRupiah(activeInvoice.amountIdr)} (${activeInvoice.status}) jatuh tempo ${activeInvoice.dueDate}.",
+                                    fontFamily = PlusJakartaSansFamily,
+                                    fontSize = 11.5.sp,
+                                    color = TextDark
+                                )
+                            }
                         }
-                    }
-                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFF1F5F9)), shape = RoundedCornerShape(12.dp)) {
-                        Column(modifier = Modifier.padding(10.dp)) {
-                            Text("Pengumuman Kebersihan Kos", fontFamily = PlusJakartaSansFamily, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = TextDark)
-                            Text("Harap menjaga kebersihan area dapur dan tempat parkir.", fontFamily = PlusJakartaSansFamily, fontSize = 11.5.sp, color = TextMuted)
+                    } else {
+                        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFF1F5F9)), shape = RoundedCornerShape(12.dp)) {
+                            Column(modifier = Modifier.padding(10.dp)) {
+                                Text("Belum Ada Notifikasi Tagihan", fontFamily = PlusJakartaSansFamily, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = TextDark)
+                                Text("Tagihan atau info terbaru dari pemilik kos akan tampil di sini.", fontFamily = PlusJakartaSansFamily, fontSize = 11.5.sp, color = TextMuted)
+                            }
                         }
                     }
                 }
@@ -993,13 +1061,24 @@ fun TenantProfileScreen(
                         modifier = Modifier
                             .size(68.dp)
                             .clip(RoundedCornerShape(14.dp))
+                            .background(SoftLavenderBg),
+                        contentAlignment = Alignment.Center
                     ) {
-                        AsyncImage(
-                            model = "file:///android_asset/$kosPhotoAsset",
-                            contentDescription = kosName,
-                            modifier = Modifier.fillMaxSize(),
-                            contentScale = ContentScale.Crop
-                        )
+                        if (!kosImageModel.isNullOrBlank()) {
+                            AsyncImage(
+                                model = kosImageModel,
+                                contentDescription = kosName,
+                                modifier = Modifier.fillMaxSize(),
+                                contentScale = ContentScale.Crop
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Default.Home,
+                                contentDescription = kosName,
+                                tint = TenantPrimaryPurple,
+                                modifier = Modifier.size(28.dp)
+                            )
+                        }
                     }
 
                     Spacer(modifier = Modifier.width(12.dp))

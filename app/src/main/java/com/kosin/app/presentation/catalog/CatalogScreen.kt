@@ -62,6 +62,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -72,6 +74,14 @@ import coil.compose.AsyncImage
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import com.kosin.app.core.components.EmptyStateView
+import com.kosin.app.core.theme.BadgeCampurBg
+import com.kosin.app.core.theme.BadgeCampurText
+import com.kosin.app.core.theme.BadgeOccupiedBg
+import com.kosin.app.core.theme.BadgeOccupiedText
+import com.kosin.app.core.theme.BadgePutraBg
+import com.kosin.app.core.theme.BadgePutraText
+import com.kosin.app.core.theme.BadgePutriBg
+import com.kosin.app.core.theme.BadgePutriText
 import com.kosin.app.core.theme.PlusJakartaSansFamily
 import com.kosin.app.core.util.CurrencyUtils
 import com.kosin.app.data.remote.dto.KosUiModel
@@ -384,6 +394,7 @@ fun CatalogScreen(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
+                        .semantics { contentDescription = "Urutkan Katalog: $sortBy" }
                         .clickable { viewModel.onSortToggle() }
                         .padding(horizontal = 8.dp, vertical = 4.dp)
                 ) {
@@ -420,13 +431,25 @@ fun CatalogScreen(
                     )
                 }
             }
+        } else if (uiState is CatalogUiState.Error) {
+            item {
+                EmptyStateView(
+                    title = "Gagal Memuat Katalog",
+                    description = (uiState as CatalogUiState.Error).message,
+                    actionButtonText = "Muat Ulang",
+                    onActionClick = { viewModel.loadCatalog(forceRefresh = true) },
+                    modifier = Modifier.fillMaxWidth().padding(top = 20.dp)
+                )
+            }
         } else if (filteredKosList.isEmpty()) {
             item {
                 EmptyStateView(
                     title = "Kos Tidak Ditemukan",
                     description = if (allKosList.isEmpty()) "Belum ada properti kos terdaftar di Madiun." else "Tidak ada kos yang cocok dengan kriteria filter Anda. Coba setel ulang filter untuk melihat seluruh kos di Madiun.",
                     actionButtonText = if (allKosList.isEmpty()) "Segarkan" else "Reset Filter",
-                    onActionClick = { viewModel.resetFilters() },
+                    onActionClick = {
+                        if (allKosList.isEmpty()) viewModel.loadCatalog(forceRefresh = true) else viewModel.resetFilters()
+                    },
                     modifier = Modifier.fillMaxWidth().padding(top = 20.dp)
                 )
             }
@@ -521,42 +544,47 @@ private fun CatalogHorizontalCard(
                     )
                 }
 
-                // Badges di Sudut Kiri Atas Thumbnail (Tersedia / Campur)
+                // Badges di Sudut Kiri Atas Thumbnail (Tipe Kos & Status Ketersediaan)
                 Column(
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .padding(6.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    if (kos.propertyType.equals("campur", ignoreCase = true)) {
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(50))
-                                .background(CatalogPurpleDark)
-                                .padding(horizontal = 6.dp, vertical = 2.dp)
-                        ) {
-                            Text(
-                                text = "Campur",
-                                fontFamily = PlusJakartaSansFamily,
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = Color.White
-                            )
-                        }
+                    val (typeLabel, typeBg, typeFg) = when {
+                        kos.propertyType.equals("putra", ignoreCase = true) -> Triple("Putra", BadgePutraBg, BadgePutraText)
+                        kos.propertyType.equals("putri", ignoreCase = true) -> Triple("Putri", BadgePutriBg, BadgePutriText)
+                        kos.propertyType.equals("campur", ignoreCase = true) -> Triple("Campur", BadgeCampurBg, BadgeCampurText)
+                        else -> Triple("Campur", BadgeCampurBg, BadgeCampurText)
                     }
-
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(50))
-                            .background(CatalogGreenAvailable)
+                            .background(typeBg)
                             .padding(horizontal = 6.dp, vertical = 2.dp)
                     ) {
                         Text(
-                            text = if (kos.availableRooms > 0) "Tersedia" else "Penuh",
+                            text = typeLabel,
+                            fontFamily = PlusJakartaSansFamily,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = typeFg
+                        )
+                    }
+
+                    val isRoomAvailable = kos.availableRooms > 0
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(if (isRoomAvailable) CatalogGreenAvailable else BadgeOccupiedBg)
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                    ) {
+                        Text(
+                            text = if (isRoomAvailable) "Tersedia" else "Penuh",
                             fontFamily = PlusJakartaSansFamily,
                             fontSize = 9.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = CatalogGreenText
+                            color = if (isRoomAvailable) CatalogGreenText else BadgeOccupiedText
                         )
                     }
                 }

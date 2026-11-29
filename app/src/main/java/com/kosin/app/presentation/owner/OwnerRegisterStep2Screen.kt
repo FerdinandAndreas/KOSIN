@@ -102,9 +102,10 @@ fun OwnerRegisterStep2Screen(
 
     var kosName by remember { mutableStateOf(registrationData.kosName) }
     var kosAddress by remember { mutableStateOf(registrationData.kosAddress) }
+    var district by remember { mutableStateOf(registrationData.district.ifBlank { "Kartoharjo" }) }
     var latitude by remember { mutableDoubleStateOf(registrationData.latitude) }
     var longitude by remember { mutableDoubleStateOf(registrationData.longitude) }
-    var propertyType by remember { mutableStateOf(registrationData.propertyType) }
+    var propertyType by remember(registrationData.propertyType) { mutableStateOf(registrationData.propertyType.ifBlank { "Campur" }) }
     var totalRoomsText by remember { mutableStateOf(if (registrationData.totalRooms > 0) registrationData.totalRooms.toString() else "") }
     var priceText by remember { mutableStateOf(if (registrationData.priceMonthly > 0) registrationData.priceMonthly.toString() else "") }
     var rulesText by remember { mutableStateOf(registrationData.rulesText) }
@@ -261,6 +262,9 @@ fun OwnerRegisterStep2Screen(
             Spacer(modifier = Modifier.height(10.dp))
 
             // Map Preview Box dengan OSMDroid
+            var previewMapView by remember { mutableStateOf<MapView?>(null) }
+            com.kosin.app.core.util.BindMapViewLifecycle(previewMapView)
+
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -277,9 +281,11 @@ fun OwnerRegisterStep2Screen(
                             setMultiTouchControls(false)
                             controller.setZoom(16.0)
                             controller.setCenter(GeoPoint(latitude, longitude))
+                            previewMapView = this
                         }
                     },
                     update = { view ->
+                        previewMapView = view
                         view.controller.setCenter(GeoPoint(latitude, longitude))
                     },
                     modifier = Modifier.fillMaxSize()
@@ -382,7 +388,38 @@ fun OwnerRegisterStep2Screen(
 
             Spacer(modifier = Modifier.height(20.dp))
 
-            // Field 4: Tipe Kos (Campur / Putra / Putri)
+            // Field 4: Kecamatan Madiun
+            FormLabel(label = "Kecamatan")
+            Spacer(modifier = Modifier.height(10.dp))
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf("Kartoharjo", "Taman", "Manguharjo", "Jiwan", "Lainnya").forEach { itemDistrict ->
+                    val isSelected = district.equals(itemDistrict, ignoreCase = true)
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(if (isSelected) PrimaryPurple else SoftPurpleBg)
+                            .clickable { district = itemDistrict }
+                            .padding(horizontal = 14.dp, vertical = 9.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = itemDistrict,
+                            fontFamily = PlusJakartaSansFamily,
+                            fontSize = 12.5.sp,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            color = if (isSelected) Color.White else Color(0xFF2C225B)
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            // Field 5: Tipe Kos (Campur / Putra / Putri)
             FormLabel(label = "Tipe Kos")
             Spacer(modifier = Modifier.height(10.dp))
             Row(
@@ -657,6 +694,7 @@ fun OwnerRegisterStep2Screen(
                     viewModel.updateStep2Data(
                         kosName = cleanKosName,
                         kosAddress = cleanKosAddress,
+                        district = district,
                         latitude = latitude,
                         longitude = longitude,
                         propertyType = propertyType,
@@ -703,6 +741,7 @@ fun FullscreenMapPickerDialog(
     var centerLat by remember { mutableDoubleStateOf(initialLat) }
     var centerLng by remember { mutableDoubleStateOf(initialLng) }
     var mapViewInstance by remember { mutableStateOf<MapView?>(null) }
+    com.kosin.app.core.util.BindMapViewLifecycle(mapViewInstance)
 
     Dialog(
         onDismissRequest = onDismiss,

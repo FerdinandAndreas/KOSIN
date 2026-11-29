@@ -3,6 +3,7 @@ package com.kosin.app.presentation.tenant
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -28,7 +29,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.outlined.Chat
 import androidx.compose.material.icons.filled.Bed
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Campaign
@@ -56,11 +56,15 @@ import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.painterResource
+import com.kosin.app.R
+import com.kosin.app.core.util.WhatsAppHelper
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -155,19 +159,37 @@ fun TenantDashboardScreen(
 ) {
     val context = LocalContext.current
     val currentProfile by viewModel.currentProfile.collectAsState()
+    val housingContext by viewModel.tenantHousingContext.collectAsState()
+    val housingDetails by viewModel.tenantHousingDetails.collectAsState()
+    val tenantCurrentInvoice by viewModel.tenantCurrentInvoice.collectAsState()
     val tenantBillStatus by viewModel.tenantBillStatus.collectAsState()
     val isPaidBill = tenantBillStatus.equals("Lunas", ignoreCase = true)
     val isWaitingBill = tenantBillStatus.equals("Menunggu Verifikasi", ignoreCase = true) || tenantBillStatus.equals("Menunggu", ignoreCase = true)
 
-    // Data tampilan dengan fallback
-    val tenantName = currentProfile?.fullName?.ifBlank { "Kuswanto Hadi" } ?: "Kuswanto Hadi"
-    val kosName = currentProfile?.currentKosName?.ifBlank { "Kos Putra Mandiri" } ?: "Kos Putra Mandiri"
-    val roomName = currentProfile?.currentRoomName?.ifBlank { "Kamar 01" } ?: "Kamar 01"
-    val kosAddress = "Jl. Anggrek No. 12, Madiun"
-    val rentPriceText = "Rp 750.000"
-    val billAmountText = "Rp 750.000"
-    val dueDateText = "25 Nov 2026"
-    val kosPhotoAsset = "kos_putra_madiun_jaya.png"
+    LaunchedEffect(Unit) {
+        viewModel.refreshTenantData()
+    }
+
+    BackHandler {
+        onNavigateBack()
+    }
+
+    // Data tampilan dari konteks hunian & invoice nyata
+    val tenantName = currentProfile?.fullName?.ifBlank { "Penghuni" } ?: "Penghuni"
+    val kosName = housingDetails.kosName.ifBlank { housingContext.kosName }.ifBlank { currentProfile?.currentKosName.orEmpty() }.ifBlank { "Hunian Kos" }
+    val roomName = housingDetails.roomName.ifBlank { housingContext.roomName }.ifBlank { currentProfile?.currentRoomName.orEmpty() }.ifBlank { "-" }
+    val kosAddress = housingDetails.kosAddress.ifBlank { housingContext.kosAddress }.ifBlank { "Alamat kos tersedia di detail hunian" }
+    val activeAmountIdr = tenantCurrentInvoice?.amountIdr?.takeIf { it > 0 } ?: housingDetails.rentPriceIdr
+    val rentPriceText = if (activeAmountIdr > 0) com.kosin.app.core.util.CurrencyUtils.formatRupiah(activeAmountIdr) else "Belum ada tagihan"
+    val billAmountText = if (tenantCurrentInvoice != null && tenantCurrentInvoice!!.amountIdr > 0) {
+        com.kosin.app.core.util.CurrencyUtils.formatRupiah(tenantCurrentInvoice!!.amountIdr)
+    } else if (housingDetails.rentPriceIdr > 0) {
+        com.kosin.app.core.util.CurrencyUtils.formatRupiah(housingDetails.rentPriceIdr)
+    } else {
+        "-"
+    }
+    val dueDateText = tenantCurrentInvoice?.dueDate?.ifBlank { "-" } ?: "-"
+    val kosPhotoAsset = housingDetails.kosImageUrl.ifBlank { housingContext.kosImageUrl }.ifBlank { "kos_putra_madiun_jaya.png" }
 
     // Dialog States
     var showProfileDialog by remember { mutableStateOf(false) }
@@ -176,8 +198,8 @@ fun TenantDashboardScreen(
     var selectedAnnouncement by remember { mutableStateOf<AnnouncementData?>(null) }
     var showAllAnnouncementsDialog by remember { mutableStateOf(false) }
 
-    // Dummy pengumuman
-    val announcementsList = remember {
+    // Pengumuman dinamis sesuai hunian aktif
+    val announcementsList = remember(kosName, dueDateText) {
         listOf(
             AnnouncementData(
                 id = "ann-1",
@@ -185,15 +207,15 @@ fun TenantDashboardScreen(
                 title = "Pengumuman dari Pemilik",
                 description = "Untuk menjaga kenyamanan bersama, harap menjaga kebersihan area kos.",
                 timeText = "2 hari yang lalu",
-                fullContent = "Halo seluruh penghuni Kos Putra Mandiri, dimohon untuk selalu menjaga kebersihan area bersama seperti dapur, tempat jemuran, dan area parkir. Sampah harap dibuang pada tempatnya setiap pagi. Terima kasih atas kerja samanya!"
+                fullContent = "Halo seluruh penghuni $kosName, dimohon untuk selalu menjaga kebersihan area bersama seperti dapur, tempat jemuran, dan area parkir. Sampah harap dibuang pada tempatnya setiap pagi. Terima kasih atas kerja samanya!"
             ),
             AnnouncementData(
                 id = "ann-2",
                 icon = Icons.Default.Notifications,
                 title = "Pengingat Pembayaran",
-                description = "Mengingatkan tagihan sewa bulan November 2026 jatuh tempo tanggal 25 Nov.",
+                description = "Pastikan pembayaran sewa dikonfirmasi tepat waktu di menu Tagihan Saya.",
                 timeText = "1 minggu yang lalu",
-                fullContent = "Mengingatkan kepada seluruh penghuni bahwa tagihan sewa bulanan untuk periode November 2026 jatuh tempo pada tanggal 25 November 2026. Pembayaran dapat dilakukan melalui transfer bank yang tertera pada menu Tagihan Saya. Terima kasih."
+                fullContent = "Mengingatkan kepada seluruh penghuni $kosName untuk memeriksa rincian tagihan sewa pada menu Tagihan Saya. Jatuh tempo saat ini: $dueDateText."
             ),
             AnnouncementData(
                 id = "ann-3",
@@ -756,26 +778,27 @@ fun TenantDashboardScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        // Tombol Pesan / Chat
+                        // Tombol WhatsApp Pemilik
                         Box(
                             modifier = Modifier
                                 .size(40.dp)
                                 .clip(CircleShape)
                                 .background(Color.White)
                                 .clickable {
-                                    val intent = Intent(
-                                        Intent.ACTION_VIEW,
-                                        Uri.parse("https://wa.me/6287757771142?text=Halo%20Pemilik%20Kos,%20saya%20penghuni%20Kamar%2001.")
+                                    WhatsAppHelper.openWhatsApp(
+                                        context = context,
+                                        phone = housingDetails.ownerPhone,
+                                        message = "Halo Pemilik $kosName, saya $tenantName penghuni $roomName.",
+                                        emptyPhoneMessage = "Nomor WhatsApp pemilik $kosName belum tersedia."
                                     )
-                                    context.startActivity(intent)
                                 },
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                imageVector = Icons.AutoMirrored.Outlined.Chat,
-                                contentDescription = "Pesan",
-                                tint = TenantPrimaryPurple,
-                                modifier = Modifier.size(20.dp)
+                                painter = painterResource(id = R.drawable.ic_whatsapp),
+                                contentDescription = "WhatsApp Pemilik",
+                                tint = Color(0xFF16A34A),
+                                modifier = Modifier.size(21.dp)
                             )
                         }
 
@@ -824,6 +847,15 @@ fun TenantDashboardScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     // Foto Kos dengan Badge Hijau "Aktif"
+                    val resolvedPhotoModel = if (
+                        kosPhotoAsset.startsWith("http://") ||
+                        kosPhotoAsset.startsWith("https://") ||
+                        kosPhotoAsset.startsWith("file:///")
+                    ) {
+                        kosPhotoAsset
+                    } else {
+                        "file:///android_asset/$kosPhotoAsset"
+                    }
                     Box(
                         modifier = Modifier
                             .width(96.dp)
@@ -831,7 +863,7 @@ fun TenantDashboardScreen(
                             .clip(RoundedCornerShape(16.dp))
                     ) {
                         AsyncImage(
-                            model = "file:///android_asset/$kosPhotoAsset",
+                            model = resolvedPhotoModel,
                             contentDescription = kosName,
                             modifier = Modifier.fillMaxSize(),
                             contentScale = ContentScale.Crop

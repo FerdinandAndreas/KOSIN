@@ -9,14 +9,18 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -47,6 +51,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -92,17 +97,18 @@ fun AuthScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    var isRegister by remember { mutableStateOf(initialIsRegister) }
+    var isRegister by rememberSaveable { mutableStateOf(initialIsRegister) }
 
-    var fullName by remember { mutableStateOf("") }
-    var email by remember { mutableStateOf("") }
-    var phone by remember { mutableStateOf("") }
+    var fullName by rememberSaveable { mutableStateOf("") }
+    var email by rememberSaveable { mutableStateOf("") }
+    var phone by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
-    var selectedGender by remember { mutableStateOf("Laki-laki") } // "Laki-laki" atau "Perempuan"
+    var selectedGender by rememberSaveable { mutableStateOf("Laki-laki") } // "Laki-laki" atau "Perempuan"
 
-    var showForgotPasswordDialog by remember { mutableStateOf(false) }
-    var forgotPasswordEmail by remember { mutableStateOf("") }
+    var showForgotPasswordDialog by rememberSaveable { mutableStateOf(false) }
+    var forgotPasswordEmail by rememberSaveable { mutableStateOf("") }
+    var legalDocType by rememberSaveable { mutableStateOf<String?>(null) }
 
     val uiState by viewModel.uiState.collectAsState()
     val resetPasswordState by viewModel.resetPasswordState.collectAsState()
@@ -122,13 +128,58 @@ fun AuthScreen(
         }
     }
 
+    if (legalDocType != null) {
+        val isTerms = legalDocType == "terms"
+        AlertDialog(
+            onDismissRequest = { legalDocType = null },
+            title = {
+                Text(
+                    text = if (isTerms) "Syarat & Ketentuan KOSIN" else "Kebijakan Privasi KOSIN",
+                    fontFamily = PlusJakartaSansFamily,
+                    fontWeight = FontWeight.Bold,
+                    color = AuthTextDark
+                )
+            },
+            text = {
+                Text(
+                    text = if (isTerms) {
+                        "1. Pengguna wajib memberikan identitas dan nomor kontak WhatsApp aktif secara jujur saat mendaftar atau mengajukan minat kos.\n\n" +
+                            "2. Pemilik kos bertanggung jawab penuh atas kebenaran informasi kamar, harga sewa, fasilitas, dan ketersediaan properti.\n\n" +
+                            "3. KOSIN Madiun berperan sebagai penghubung pencari, penghuni, dan pemilik kos; transaksi sewa di luar aplikasi wajib tetap memperhatikan bukti sah."
+                    } else {
+                        "1. Data pribadi (nama, email, nomor telepon, dan data KYC pemilik) dienkripsi secara lokal menggunakan Android Keystore (AES-256-GCM) dan dikirim melalui koneksi HTTPS terenkripsi.\n\n" +
+                            "2. Foto identitas KYC pemilik kos disimpan terbatas dan tidak dipublikasikan ke daftar pencarian kos.\n\n" +
+                            "3. Anda dapat mengubah kata sandi, foto profil, atau keluar dari sesi akun kapan saja."
+                    },
+                    fontFamily = PlusJakartaSansFamily,
+                    fontSize = 13.sp,
+                    color = AuthTextMuted,
+                    lineHeight = 19.sp
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = { legalDocType = null },
+                    colors = ButtonDefaults.buttonColors(containerColor = AuthPurplePrimary),
+                    shape = RoundedCornerShape(50)
+                ) {
+                    Text("Tutup", fontFamily = PlusJakartaSansFamily, fontWeight = FontWeight.Bold, color = Color.White)
+                }
+            },
+            shape = RoundedCornerShape(20.dp),
+            containerColor = Color.White
+        )
+    }
+
     Column(
         modifier = modifier
             .fillMaxSize()
             .background(AuthBg)
+            .statusBarsPadding()
+            .navigationBarsPadding()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 24.dp)
-            .padding(top = 16.dp, bottom = 24.dp),
+            .padding(top = 12.dp, bottom = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         // Baris Navigasi Kembali Minimalis
@@ -464,7 +515,6 @@ fun AuthScreen(
                     onValueChange = {
                         email = it
                         if (uiState is AuthUiState.Error) viewModel.resetState()
-                        viewModel.checkEmailSuspension(it)
                     },
                     placeholder = "nama@email.com",
                     leadingIcon = Icons.Default.Email,
@@ -511,7 +561,8 @@ fun AuthScreen(
                 val isLoginError = !isRegister && uiState is AuthUiState.Error
                 if (isAccountSuspended || isLoginError) {
                     val message = if (isAccountSuspended) {
-                        "Terlalu banyak percobaan login. Silakan coba kembali nanti."
+                        val rem = (uiState as AuthUiState.Suspended).remainingMinutes
+                        "Terlalu banyak percobaan login. Silakan coba kembali dalam $rem menit."
                     } else {
                         (uiState as AuthUiState.Error).message
                     }
@@ -540,8 +591,15 @@ fun AuthScreen(
             }
         }
 
-        // Pesan Sukses jika pengiriman email reset kata sandi berhasil
-        if (uiState is AuthUiState.Success && !isRegister) {
+        // Pesan Sukses jika pengiriman email reset kata sandi berhasil (tanpa menimpa AuthUiState.Suspended)
+        val successBannerMessage = when {
+            resetPasswordState is ResetPasswordUiState.Success && !isRegister ->
+                (resetPasswordState as ResetPasswordUiState.Success).message
+            uiState is AuthUiState.Success && !isRegister ->
+                (uiState as AuthUiState.Success).message
+            else -> null
+        }
+        if (successBannerMessage != null) {
             Spacer(modifier = Modifier.height(10.dp))
             Box(
                 modifier = Modifier
@@ -552,7 +610,7 @@ fun AuthScreen(
                     .padding(12.dp)
             ) {
                 Text(
-                    text = (uiState as AuthUiState.Success).message,
+                    text = successBannerMessage,
                     fontFamily = PlusJakartaSansFamily,
                     fontSize = 12.sp,
                     color = Color(0xFF2E7D32),
@@ -563,25 +621,55 @@ fun AuthScreen(
 
         Spacer(modifier = Modifier.height(18.dp))
 
-        // 4. Syarat & Ketentuan Disclaimer
-        Text(
-            text = buildAnnotatedString {
-                append("Dengan mendaftar, Anda menyetujui ")
-                withStyle(SpanStyle(color = AuthPurplePrimary, fontWeight = FontWeight.SemiBold)) {
-                    append("Syarat &\nKetentuan")
-                }
-                append(" serta Kebijakan Privasi KOSIN Madiun.")
-            },
-            fontFamily = PlusJakartaSansFamily,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Normal,
-            color = AuthTextMuted,
-            textAlign = TextAlign.Center,
-            lineHeight = 18.sp,
+        // 4. Syarat & Ketentuan Disclaimer (Dibedakan antara Masuk vs Daftar & tautan interaktif)
+        @OptIn(ExperimentalLayoutApi::class)
+        FlowRow(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp)
-        )
+                .padding(horizontal = 8.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Text(
+                text = if (isRegister) "Dengan mendaftar, Anda menyetujui " else "Dengan masuk ke akun, Anda menyetujui ",
+                fontFamily = PlusJakartaSansFamily,
+                fontSize = 12.sp,
+                color = AuthTextMuted,
+                lineHeight = 18.sp
+            )
+            Text(
+                text = "Syarat & Ketentuan",
+                fontFamily = PlusJakartaSansFamily,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = AuthPurplePrimary,
+                lineHeight = 18.sp,
+                modifier = Modifier.clickable { legalDocType = "terms" }
+            )
+            Text(
+                text = " serta ",
+                fontFamily = PlusJakartaSansFamily,
+                fontSize = 12.sp,
+                color = AuthTextMuted,
+                lineHeight = 18.sp
+            )
+            Text(
+                text = "Kebijakan Privasi",
+                fontFamily = PlusJakartaSansFamily,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = AuthPurplePrimary,
+                lineHeight = 18.sp,
+                modifier = Modifier.clickable { legalDocType = "privacy" }
+            )
+            Text(
+                text = " KOSIN Madiun.",
+                fontFamily = PlusJakartaSansFamily,
+                fontSize = 12.sp,
+                color = AuthTextMuted,
+                lineHeight = 18.sp
+            )
+        }
 
         Spacer(modifier = Modifier.height(20.dp))
 
@@ -599,17 +687,16 @@ fun AuthScreen(
                 .background(buttonBackground)
                 .clickable(enabled = isButtonEnabled) {
                     if (isRegister) {
-                        val cleanPhone = phone.trim()
-                        val fullPhoneNumber = when {
-                            cleanPhone.startsWith("+62") -> cleanPhone
-                            cleanPhone.startsWith("0") -> "+62" + cleanPhone.substring(1)
-                            cleanPhone.startsWith("62") -> "+$cleanPhone"
-                            else -> "+62$cleanPhone"
+                        val trimmedPhone = phone.trim()
+                        val rawForValidator = when {
+                            trimmedPhone.isBlank() -> ""
+                            trimmedPhone.startsWith("+") || trimmedPhone.startsWith("0") || trimmedPhone.startsWith("62") -> trimmedPhone
+                            else -> "+62$trimmedPhone"
                         }
                         viewModel.register(
                             fullName = fullName,
                             email = email,
-                            phone = fullPhoneNumber,
+                            phone = rawForValidator,
                             gender = selectedGender,
                             password = password,
                             onSuccess = onAuthSuccess

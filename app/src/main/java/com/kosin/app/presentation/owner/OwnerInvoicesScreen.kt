@@ -96,7 +96,7 @@ fun OwnerInvoicesScreen(
 
     var selectedFilterTab by remember { mutableStateOf("Semua") }
     var selectedKosOption by remember(properties) {
-        mutableStateOf(if (hasMultipleProperties) "Semua Kos" else (properties.firstOrNull()?.name ?: "Kos Putra Mandiri"))
+        mutableStateOf(if (hasMultipleProperties) "Semua Kos" else (properties.firstOrNull()?.name ?: "Belum Ada Properti"))
     }
     var showKosDropdown by remember { mutableStateOf(false) }
 
@@ -229,7 +229,7 @@ fun OwnerInvoicesScreen(
 
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = if (hasMultipleProperties) selectedKosOption else (properties.firstOrNull()?.name ?: "Kos Putra Mandiri"),
+                            text = if (hasMultipleProperties) selectedKosOption else (properties.firstOrNull()?.name ?: "Belum Ada Properti"),
                             fontFamily = PlusJakartaSansFamily,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
@@ -481,7 +481,7 @@ fun OwnerInvoicesScreen(
         }
 
         // 6. Daftar Kartu Tagihan (Figma Image #19)
-        items(filteredInvoices) { inv ->
+        items(filteredInvoices, key = { it.id }) { inv ->
             InvoiceCardItem(
                 invoice = inv,
                 onDetailClick = {

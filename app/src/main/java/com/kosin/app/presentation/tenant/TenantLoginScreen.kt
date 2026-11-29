@@ -3,6 +3,7 @@ package com.kosin.app.presentation.tenant
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -92,6 +93,10 @@ fun TenantLoginScreen(
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
     val currentProfile by viewModel.currentProfile.collectAsState()
+
+    BackHandler {
+        onNavigateBack()
+    }
 
     var phoneNumber by remember(currentProfile?.phone) {
         mutableStateOf(currentProfile?.phone ?: "")
@@ -470,11 +475,11 @@ fun TenantLoginScreen(
                     .padding(horizontal = 20.dp)
                     .padding(top = 16.dp)
                     .clickable {
-                        val intent = Intent(
-                            Intent.ACTION_VIEW,
-                            Uri.parse("https://wa.me/6287757771142?text=Halo%20Pemilik%20Kos,%20saya%20mengalami%20kendala%20saat%20memasukkan%20kode%20kamar%20penyewa.")
+                        com.kosin.app.core.util.WhatsAppHelper.openWhatsApp(
+                            context = context,
+                            phone = "6287757771142",
+                            message = "Halo Admin KOSIN, saya mengalami kendala saat memasukkan kode kamar penyewa."
                         )
-                        context.startActivity(intent)
                     },
                 shape = RoundedCornerShape(18.dp),
                 colors = CardDefaults.cardColors(containerColor = Color(0xFFF3F0FD)),

@@ -43,6 +43,8 @@ import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.material.icons.filled.Visibility
+import com.kosin.app.R
+import com.kosin.app.core.util.WhatsAppHelper
 import coil.compose.AsyncImage
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -112,12 +114,13 @@ fun OwnerPaymentVerificationScreen(
     val invoice = remember(invoiceId, invoices) {
         viewModel.getInvoiceById(invoiceId) ?: invoices.firstOrNull() ?: OwnerInvoiceItem(
             id = invoiceId,
-            tenantName = "Andi Pratama",
-            roomInfo = "Kos Putra Mandiri - Kamar 01",
-            amountIdr = 750000,
-            status = "Menunggu",
-            hasProof = true,
-            chatId = "andi"
+            tenantName = "Data Tagihan Tidak Ditemukan",
+            roomInfo = "Properti Kos",
+            amountIdr = 0,
+            status = "Belum dibayar",
+            hasProof = false,
+            tenantPhone = "",
+            chatId = ""
         )
     }
 
@@ -277,7 +280,7 @@ fun OwnerPaymentVerificationScreen(
                                         modifier = Modifier.size(13.dp)
                                     )
                                     Text(
-                                        text = invoice.roomInfo.substringBefore(" - ").ifBlank { "Kos Putra Mandiri" },
+                                        text = invoice.roomInfo.substringBefore(" - ").ifBlank { invoice.kosName.ifBlank { "Properti Kos" } },
                                         fontFamily = PlusJakartaSansFamily,
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
@@ -1305,7 +1308,7 @@ fun OwnerPaymentVerificationScreen(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.Chat,
+                                        painter = androidx.compose.ui.res.painterResource(id = R.drawable.ic_whatsapp),
                                         contentDescription = null,
                                         tint = Color.White,
                                         modifier = Modifier.size(18.dp)
@@ -1325,17 +1328,13 @@ fun OwnerPaymentVerificationScreen(
                             // Tombol 2: Hubungi via WhatsApp
                             OutlinedButton(
                                 onClick = {
-                                    val formattedPhone = invoice.tenantPhone.replace("+", "").replace("-", "").replace(" ", "").let {
-                                        if (it.startsWith("0")) "62" + it.substring(1) else it
-                                    }
                                     val msg = "Halo ${invoice.tenantName}, ini pengelola ${invoice.roomInfo}. Bukti transfer sewa bulan ${invoice.period} sebesar ${CurrencyUtils.formatRupiah(invoice.amountIdr)} belum dapat kami verifikasi karena tidak sesuai / tidak jelas. Mohon kirimkan bukti transfer yang sah ya. Terima kasih."
-                                    val uri = Uri.parse("https://wa.me/$formattedPhone?text=${Uri.encode(msg)}")
-                                    val waIntent = Intent(Intent.ACTION_VIEW, uri)
-                                    try {
-                                        context.startActivity(waIntent)
-                                    } catch (e: Exception) {
-                                        Toast.makeText(context, "Aplikasi WhatsApp tidak terpasang.", Toast.LENGTH_SHORT).show()
-                                    }
+                                    WhatsAppHelper.openWhatsApp(
+                                        context = context,
+                                        phone = invoice.tenantPhone,
+                                        message = msg,
+                                        emptyPhoneMessage = "Nomor WhatsApp penghuni tidak tersedia."
+                                    )
                                 },
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -1354,10 +1353,10 @@ fun OwnerPaymentVerificationScreen(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Default.Phone,
+                                        painter = androidx.compose.ui.res.painterResource(id = R.drawable.ic_whatsapp),
                                         contentDescription = null,
                                         tint = Color(0xFF16A34A),
-                                        modifier = Modifier.size(17.dp)
+                                        modifier = Modifier.size(18.dp)
                                     )
                                     Text(
                                         text = "Hubungi via WhatsApp",
@@ -1457,7 +1456,7 @@ fun OwnerPaymentVerificationScreen(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.Chat,
+                                        painter = androidx.compose.ui.res.painterResource(id = R.drawable.ic_whatsapp),
                                         contentDescription = null,
                                         tint = Color.White,
                                         modifier = Modifier.size(18.dp)
@@ -1477,17 +1476,13 @@ fun OwnerPaymentVerificationScreen(
                             // Tombol 2: "Hubungi via WhatsApp" (Membuka WhatsApp HP dengan Template Siap Kirim)
                             OutlinedButton(
                                 onClick = {
-                                    val formattedPhone = invoice.tenantPhone.replace("+", "").replace("-", "").replace(" ", "").let {
-                                        if (it.startsWith("0")) "62" + it.substring(1) else it
-                                    }
                                     val msg = "Halo ${invoice.tenantName}, ini pengelola ${invoice.roomInfo}. Mengingatkan tagihan sewa bulan ${invoice.period} sebesar ${CurrencyUtils.formatRupiah(invoice.amountIdr)} telah jatuh tempo pada ${invoice.dueDate}. Mohon konfirmasi bukti transfer ya. Terima kasih."
-                                    val uri = Uri.parse("https://wa.me/$formattedPhone?text=${Uri.encode(msg)}")
-                                    val waIntent = Intent(Intent.ACTION_VIEW, uri)
-                                    try {
-                                        context.startActivity(waIntent)
-                                    } catch (e: Exception) {
-                                        Toast.makeText(context, "Aplikasi WhatsApp tidak terpasang.", Toast.LENGTH_SHORT).show()
-                                    }
+                                    WhatsAppHelper.openWhatsApp(
+                                        context = context,
+                                        phone = invoice.tenantPhone,
+                                        message = msg,
+                                        emptyPhoneMessage = "Nomor WhatsApp penghuni tidak tersedia."
+                                    )
                                 },
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -1506,10 +1501,10 @@ fun OwnerPaymentVerificationScreen(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Default.Phone,
+                                        painter = androidx.compose.ui.res.painterResource(id = R.drawable.ic_whatsapp),
                                         contentDescription = null,
                                         tint = Color(0xFF16A34A),
-                                        modifier = Modifier.size(17.dp)
+                                        modifier = Modifier.size(18.dp)
                                     )
                                     Text(
                                         text = "Hubungi via WhatsApp",

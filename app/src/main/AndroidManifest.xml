@@ -8,9 +8,13 @@
 
     <application
         android:name=".KosinApplication"
-        android:allowBackup="true"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:enableOnBackInvokedCallback="true"
+        android:fullBackupContent="@xml/backup_rules"
         android:icon="@drawable/ic_launcher_kosin"
         android:label="KOSIN"
+        android:networkSecurityConfig="@xml/network_security_config"
         android:roundIcon="@drawable/ic_launcher_kosin"
         android:supportsRtl="true"
         android:theme="@style/Theme.Kosin">

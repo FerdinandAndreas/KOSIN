@@ -91,14 +91,32 @@ fun TenantBillsScreen(
 ) {
     val context = LocalContext.current
     val currentProfile by viewModel.currentProfile.collectAsState()
+    val housingContext by viewModel.tenantHousingContext.collectAsState()
+    val housingDetails by viewModel.tenantHousingDetails.collectAsState()
+    val tenantCurrentInvoice by viewModel.tenantCurrentInvoice.collectAsState()
+    val tenantInvoicesList by viewModel.tenantInvoicesList.collectAsState()
     val billStatusFromVm by viewModel.tenantBillStatus.collectAsState()
 
-    val kosName = currentProfile?.currentKosName?.ifBlank { "Kos Putra Mandiri" } ?: "Kos Putra Mandiri"
-    val roomName = currentProfile?.currentRoomName?.ifBlank { "Kamar 01" } ?: "Kamar 01"
-    val kosAddress = "Jl. Anggrek No. 12, Madiun"
-    val dueDateText = "25 Nov 2026"
-    val billAmountText = "Rp 750.000"
-    val kosPhotoAsset = "kos_putra_madiun_jaya.png"
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        viewModel.refreshTenantData()
+    }
+
+    val kosName = housingDetails.kosName.ifBlank { housingContext.kosName }.ifBlank { currentProfile?.currentKosName.orEmpty() }.ifBlank { "Hunian Kos" }
+    val roomName = housingDetails.roomName.ifBlank { housingContext.roomName }.ifBlank { currentProfile?.currentRoomName.orEmpty() }.ifBlank { "-" }
+    val kosAddress = housingDetails.kosAddress.ifBlank { housingContext.kosAddress }.ifBlank { "Alamat hunian kos" }
+    val dueDateText = tenantCurrentInvoice?.dueDate?.ifBlank { "-" } ?: "-"
+    val effectiveAmountIdr = tenantCurrentInvoice?.amountIdr?.takeIf { it > 0 } ?: housingDetails.rentPriceIdr
+    val billAmountText = if (effectiveAmountIdr > 0) {
+        com.kosin.app.core.util.CurrencyUtils.formatRupiah(effectiveAmountIdr)
+    } else {
+        "-"
+    }
+    val rawPhoto = housingDetails.kosImageUrl.ifBlank { housingContext.kosImageUrl }
+    val kosPhotoModel = if (rawPhoto.startsWith("http://") || rawPhoto.startsWith("https://") || rawPhoto.startsWith("file:///")) {
+        rawPhoto
+    } else {
+        "file:///android_asset/${rawPhoto.ifBlank { "kos_putra_madiun_jaya.png" }}"
+    }
 
     var showPaymentDialog by remember { mutableStateOf(false) }
     var currentBillStatus by remember(billStatusFromVm) { mutableStateOf(billStatusFromVm) }
@@ -567,7 +585,7 @@ fun TenantBillsScreen(
                                 .clip(RoundedCornerShape(16.dp))
                         ) {
                             AsyncImage(
-                                model = "file:///android_asset/$kosPhotoAsset",
+                                model = kosPhotoModel,
                                 contentDescription = kosName,
                                 modifier = Modifier.fillMaxSize(),
                                 contentScale = ContentScale.Crop
@@ -828,30 +846,40 @@ fun TenantBillsScreen(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Kartu Tagihan
+            // Kartu Tagihan dari Firestore (SYNC-07 & BUG-15: bebas data mock/kontradiksi)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                TenantInvoiceMiniCard(
-                    title = "Tagihan November 2026",
-                    dateText = "25 Nov 2026",
-                    kosAndRoom = "$kosName – $roomName",
-                    amountText = "Rp 750.000",
-                    isSuccess = (currentBillStatus == "Lunas"),
-                    onClick = onNavigateToInvoiceHistory
-                )
-
-                TenantInvoiceMiniCard(
-                    title = "Tagihan Oktober 2026",
-                    dateText = "25 Okt 2026",
-                    kosAndRoom = "$kosName – $roomName",
-                    amountText = "Rp 750.000",
-                    isSuccess = true,
-                    onClick = onNavigateToInvoiceHistory
-                )
+                if (tenantInvoicesList.isEmpty()) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(18.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        border = BorderStroke(1.dp, CardBorderColor)
+                    ) {
+                        Text(
+                            text = "Belum ada riwayat tagihan tercatat untuk $kosName ($roomName).",
+                            fontFamily = PlusJakartaSansFamily,
+                            fontSize = 12.5.sp,
+                            color = TextMuted,
+                            modifier = Modifier.padding(16.dp)
+                        )
+                    }
+                } else {
+                    tenantInvoicesList.take(3).forEach { inv ->
+                        TenantInvoiceMiniCard(
+                            title = "Tagihan ${inv.period}",
+                            dateText = inv.dueDate.ifBlank { "-" },
+                            kosAndRoom = inv.roomInfo.ifBlank { "$kosName – $roomName" },
+                            amountText = com.kosin.app.core.util.CurrencyUtils.formatRupiah(inv.amountIdr),
+                            isSuccess = inv.status.equals("Lunas", ignoreCase = true),
+                            onClick = onNavigateToInvoiceHistory
+                        )
+                    }
+                }
             }
         }
     }

@@ -124,9 +124,16 @@ fun TenantInvoiceHistoryScreen(
 ) {
     val context = LocalContext.current
     val currentProfile by viewModel.currentProfile.collectAsState()
-    val tenantBillStatus by viewModel.tenantBillStatus.collectAsState()
-    val kosName = currentProfile?.currentKosName?.ifBlank { "Kos Putra Mandiri" } ?: "Kos Putra Mandiri"
-    val roomName = currentProfile?.currentRoomName?.ifBlank { "Kamar 01" } ?: "Kamar 01"
+    val housingContext by viewModel.tenantHousingContext.collectAsState()
+    val housingDetails by viewModel.tenantHousingDetails.collectAsState()
+    val tenantInvoicesList by viewModel.tenantInvoicesList.collectAsState()
+
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        viewModel.refreshTenantData()
+    }
+
+    val kosName = housingDetails.kosName.ifBlank { housingContext.kosName }.ifBlank { currentProfile?.currentKosName.orEmpty() }.ifBlank { "Hunian Kos" }
+    val roomName = housingDetails.roomName.ifBlank { housingContext.roomName }.ifBlank { currentProfile?.currentRoomName.orEmpty() }.ifBlank { "-" }
     val kosAndRoomDefault = "$kosName – $roomName"
 
     var searchQuery by remember { mutableStateOf("") }
@@ -134,70 +141,22 @@ fun TenantInvoiceHistoryScreen(
     var selectedFilter by remember { mutableStateOf("Semua") }
     var selectedInvoiceDetail by remember { mutableStateOf<TenantInvoiceRecord?>(null) }
 
-    // Dataset riwayat tagihan (November 2026 dinamis dari status ViewModel)
-    val initialRecords = remember(kosAndRoomDefault, tenantBillStatus) {
-        listOf(
+    // Dataset riwayat tagihan nyata dari Firestore (SYNC-07 & BUG-15: bebas duplikat Juni & kontradiksi Oktober)
+    val initialRecords = remember(tenantInvoicesList, kosAndRoomDefault) {
+        tenantInvoicesList.map { inv ->
             TenantInvoiceRecord(
-                id = "inv-11-2026",
-                title = "Tagihan November 2026",
-                dateText = "25 Nov 2026",
-                kosAndRoom = kosAndRoomDefault,
-                amountText = "Rp 750.000",
+                id = inv.id,
+                title = "Tagihan ${inv.period}",
+                dateText = inv.dueDate.ifBlank { inv.paymentDate.ifBlank { "-" } },
+                kosAndRoom = inv.roomInfo.ifBlank { kosAndRoomDefault },
+                amountText = com.kosin.app.core.util.CurrencyUtils.formatRupiah(inv.amountIdr),
                 status = when {
-                    tenantBillStatus.equals("Lunas", true) -> TenantInvoiceStatus.SUCCESS
-                    tenantBillStatus.equals("Ditolak", true) -> TenantInvoiceStatus.FAILED
+                    inv.status.equals("Lunas", true) -> TenantInvoiceStatus.SUCCESS
+                    inv.status.equals("Ditolak", true) -> TenantInvoiceStatus.FAILED
                     else -> TenantInvoiceStatus.PENDING
                 }
-            ),
-            TenantInvoiceRecord(
-                id = "inv-10-2026",
-                title = "Tagihan Oktober 2026",
-                dateText = "25 Okt 2026",
-                kosAndRoom = kosAndRoomDefault,
-                amountText = "Rp 750.000",
-                status = TenantInvoiceStatus.PENDING
-            ),
-            TenantInvoiceRecord(
-                id = "inv-09-2026",
-                title = "Tagihan September 2026",
-                dateText = "25 Sep 2026",
-                kosAndRoom = kosAndRoomDefault,
-                amountText = "Rp 750.000",
-                status = TenantInvoiceStatus.SUCCESS
-            ),
-            TenantInvoiceRecord(
-                id = "inv-08-2026",
-                title = "Tagihan Agustus 2026",
-                dateText = "25 Agt 2026",
-                kosAndRoom = kosAndRoomDefault,
-                amountText = "Rp 750.000",
-                status = TenantInvoiceStatus.SUCCESS
-            ),
-            TenantInvoiceRecord(
-                id = "inv-07-2026",
-                title = "Tagihan Juli 2026",
-                dateText = "25 Jul 2026",
-                kosAndRoom = kosAndRoomDefault,
-                amountText = "Rp 750.000",
-                status = TenantInvoiceStatus.SUCCESS
-            ),
-            TenantInvoiceRecord(
-                id = "inv-06-2026-b",
-                title = "Tagihan Juni 2026",
-                dateText = "26 Jun 2026",
-                kosAndRoom = kosAndRoomDefault,
-                amountText = "Rp 750.000",
-                status = TenantInvoiceStatus.SUCCESS
-            ),
-            TenantInvoiceRecord(
-                id = "inv-06-2026-a",
-                title = "Tagihan Juni 2026",
-                dateText = "25 Jun 2026",
-                kosAndRoom = kosAndRoomDefault,
-                amountText = "Rp 750.000",
-                status = TenantInvoiceStatus.FAILED
             )
-        )
+        }
     }
 
     // Filter daftar

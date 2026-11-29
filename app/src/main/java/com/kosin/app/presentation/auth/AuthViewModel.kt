@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.kosin.app.core.security.AuthSecurityException
 import com.kosin.app.core.util.PasswordValidator
+import com.kosin.app.core.util.PhoneValidator
 import com.kosin.app.data.repository.AuthRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
@@ -89,7 +90,7 @@ class AuthViewModel @Inject constructor(
 
         viewModelScope.launch {
             _uiState.value = AuthUiState.Loading
-            val result = authRepository.signIn(trimmedEmail, password.trim())
+            val result = authRepository.signIn(trimmedEmail, password)
             result.fold(
                 onSuccess = {
                     countdownJob?.cancel()
@@ -108,6 +109,10 @@ class AuthViewModel @Inject constructor(
                             message = "Terlalu banyak percobaan login. Silakan coba kembali nanti."
                         )
                         startLockoutCountdown(remaining)
+                    } else if (error is AuthSecurityException.NetworkUnavailable || error is AuthSecurityException.ServerRateLimited) {
+                        _uiState.value = AuthUiState.Error(
+                            error.message ?: "Terjadi kendala koneksi atau batas permintaan server."
+                        )
                     } else {
                         val errMsg = error.message.orEmpty()
                         if (errMsg.contains("confirm", ignoreCase = true) || errMsg.contains("verification", ignoreCase = true)) {
@@ -126,13 +131,13 @@ class AuthViewModel @Inject constructor(
         countdownJob = viewModelScope.launch {
             var currentMinutes = initialMinutes
             while (currentMinutes > 0) {
-                delay(60_000L) // Hitung mundur per menit
+                delay(10_000L)
                 val status = authRepository.checkDeviceLockoutStatus()
                 if (status.isLocked) {
                     currentMinutes = status.remainingMinutes
                     _uiState.value = AuthUiState.Suspended(
                         remainingMinutes = currentMinutes,
-                        message = "Terlalu banyak percobaan login. Silakan coba kembali nanti."
+                        message = "Terlalu banyak percobaan login. Silakan coba kembali dalam $currentMinutes menit."
                     )
                 } else {
                     _uiState.value = AuthUiState.Idle
@@ -163,8 +168,7 @@ class AuthViewModel @Inject constructor(
                 onSuccess = {
                     val infoMsg = "Permintaan reset kata sandi telah dikirim ke $trimmed. " +
                         "Periksa Kotak Masuk atau folder Spam untuk tautan ubah kata sandi (bukan kode angka)."
-                    _resetPasswordState.value = ResetPasswordUiState.Idle
-                    _uiState.value = AuthUiState.Success(infoMsg)
+                    _resetPasswordState.value = ResetPasswordUiState.Success(infoMsg)
                     onSent()
                 },
                 onFailure = { error ->
@@ -209,17 +213,15 @@ class AuthViewModel @Inject constructor(
             return
         }
 
-        val cleanPhone = phone.trim().replace("+", "").replace("-", "").replace(" ", "")
-        if (cleanPhone.isBlank()) {
-            _uiState.value = AuthUiState.Error("Nomor WhatsApp / HP wajib diisi.")
-            return
-        }
-        if (cleanPhone.length < 10) {
-            _uiState.value = AuthUiState.Error("Nomor WhatsApp / HP minimal 10 digit angka.")
+        val phoneCheck = PhoneValidator.validateIndonesianPhone(phone)
+        if (!phoneCheck.isValid || phoneCheck.normalizedE164.isNullOrBlank()) {
+            _uiState.value = AuthUiState.Error(
+                phoneCheck.errorMessage ?: "Nomor WhatsApp / HP tidak valid."
+            )
             return
         }
 
-        // Validasi kata sandi dinamis:
+        // Validasi kata sandi dinamis (uji nilai persis tanpa silent .trim()):
         val passwordValidation = PasswordValidator.validate(password)
         if (!passwordValidation.isValid) {
             _uiState.value = AuthUiState.Error(
@@ -234,9 +236,9 @@ class AuthViewModel @Inject constructor(
             val result = authRepository.signUp(
                 fullName = trimmedFullName,
                 email = trimmedEmail,
-                phone = phone.trim(),
+                phone = phoneCheck.normalizedE164,
                 gender = gender,
-                password = password.trim(),
+                password = password,
                 isOwnerRole = isOwnerRole
             )
             result.fold(
@@ -254,7 +256,7 @@ class AuthViewModel @Inject constructor(
     }
 
     fun resetState() {
-        countdownJob?.cancel()
+        if (_uiState.value is AuthUiState.Suspended) return
         _uiState.value = AuthUiState.Idle
     }
 

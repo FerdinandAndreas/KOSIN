@@ -93,7 +93,7 @@ fun OwnerRegisterStep1Screen(
     ) { uri: Uri? ->
         if (uri != null) {
             selectedKtpUri = uri
-            registrationData.ktpPhotoUri = uri
+            viewModel.updateKtpPhotoUri(uri)
         }
     }
 
