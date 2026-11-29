@@ -7,7 +7,11 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
@@ -15,6 +19,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import kotlinx.coroutines.launch
@@ -78,8 +83,8 @@ class MainActivity : ComponentActivity() {
                 AndroidColor.TRANSPARENT
             ),
             navigationBarStyle = SystemBarStyle.light(
-                AndroidColor.TRANSPARENT,
-                AndroidColor.TRANSPARENT
+                AndroidColor.WHITE,
+                AndroidColor.WHITE
             )
         )
         setContent {
@@ -99,7 +104,6 @@ fun MainApp() {
 
     if (!view.isInEditMode) {
         val useLightStatusBarIcons = currentRoute !in setOf(
-            Screen.Onboarding.route,
             Screen.OwnerDashboard.route,
             Screen.TenantDashboard.route,
             Screen.TenantLogin.route
@@ -107,7 +111,9 @@ fun MainApp() {
         SideEffect {
             val window = (view.context as? Activity)?.window
             if (window != null) {
-                WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = useLightStatusBarIcons
+                val controller = WindowCompat.getInsetsController(window, view)
+                controller.isAppearanceLightStatusBars = useLightStatusBarIcons
+                controller.isAppearanceLightNavigationBars = true
             }
         }
     }
@@ -121,6 +127,7 @@ fun MainApp() {
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
+        containerColor = ComposeColor.White,
         bottomBar = {
             if (isBottomBarVisible) {
                 BottomNavBar(navController = navController)
@@ -130,7 +137,13 @@ fun MainApp() {
         NavHost(
             navController = navController,
             startDestination = Screen.Onboarding.route,
-            modifier = Modifier.padding(if (isBottomBarVisible) innerPadding else androidx.compose.foundation.layout.PaddingValues())
+            modifier = if (isBottomBarVisible) {
+                Modifier.padding(innerPadding)
+            } else {
+                Modifier
+                    .navigationBarsPadding()
+                    .consumeWindowInsets(WindowInsets.navigationBars)
+            }
         ) {
             // 0. Layar Pembuka / Onboarding KOSIN (Figma High Fidelity Image #2)
             composable(Screen.Onboarding.route) {

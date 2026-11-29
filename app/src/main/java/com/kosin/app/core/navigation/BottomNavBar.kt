@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -64,7 +65,12 @@ fun BottomNavBar(navController: NavController) {
         if (idx >= 0) idx else 0
     }
 
-    // Floating Capsule Bar Container
+    // Floating Capsule Bar Container (diangkat di atas tombol Back / Home / Recents sistem)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+    ) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -240,6 +246,7 @@ fun BottomNavBar(navController: NavController) {
                 }
             }
         }
+    }
     }
 }
 

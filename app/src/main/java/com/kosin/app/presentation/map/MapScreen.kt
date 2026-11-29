@@ -113,6 +113,7 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
+import org.osmdroid.config.Configuration
 import org.osmdroid.events.MapEventsReceiver
 import org.osmdroid.tileprovider.tilesource.ITileSource
 import org.osmdroid.tileprovider.tilesource.OnlineTileSourceBase
@@ -125,37 +126,59 @@ import org.osmdroid.views.overlay.MapEventsOverlay
 import org.osmdroid.views.overlay.Marker
 
 // ============================================================================
-// Tile Sources Terbuka Resmi Berbasis HTTPS (OpenStreetMap & OpenTopoMap)
+// Tile Sources Google Maps Asli + OpenStreetMap
 // ============================================================================
-private val OsmHumanitarianSource = object : OnlineTileSourceBase(
-    "OSMHumanitarian",
-    0, 19, 256, ".png",
+private val GoogleMapsRoadmapSource = object : OnlineTileSourceBase(
+    "GoogleMapsRoadmap",
+    0, 20, 256, ".png",
     arrayOf(
-        "https://a.tile.openstreetmap.fr/hot/",
-        "https://b.tile.openstreetmap.fr/hot/"
+        "https://mt0.google.com/vt/lyrs=m",
+        "https://mt1.google.com/vt/lyrs=m",
+        "https://mt2.google.com/vt/lyrs=m",
+        "https://mt3.google.com/vt/lyrs=m"
     )
 ) {
     override fun getTileURLString(pMapTileIndex: Long): String {
         val zoom = MapTileIndex.getZoom(pMapTileIndex)
         val x = MapTileIndex.getX(pMapTileIndex)
         val y = MapTileIndex.getY(pMapTileIndex)
-        return "$baseUrl$zoom/$x/$y$mImageFilenameEnding"
+        return "$baseUrl&x=$x&y=$y&z=$zoom"
     }
 }
 
-private val CyclOsmTerrainSource = object : OnlineTileSourceBase(
-    "CyclOSM",
-    0, 19, 256, ".png",
+private val GoogleMapsSatelliteSource = object : OnlineTileSourceBase(
+    "GoogleMapsSatellite",
+    0, 20, 256, ".jpg",
     arrayOf(
-        "https://a.tile-cyclosm.openstreetmap.fr/cyclosm/",
-        "https://b.tile-cyclosm.openstreetmap.fr/cyclosm/"
+        "https://mt0.google.com/vt/lyrs=y",
+        "https://mt1.google.com/vt/lyrs=y",
+        "https://mt2.google.com/vt/lyrs=y",
+        "https://mt3.google.com/vt/lyrs=y"
     )
 ) {
     override fun getTileURLString(pMapTileIndex: Long): String {
         val zoom = MapTileIndex.getZoom(pMapTileIndex)
         val x = MapTileIndex.getX(pMapTileIndex)
         val y = MapTileIndex.getY(pMapTileIndex)
-        return "$baseUrl$zoom/$x/$y$mImageFilenameEnding"
+        return "$baseUrl&x=$x&y=$y&z=$zoom"
+    }
+}
+
+private val GoogleMapsTerrainSource = object : OnlineTileSourceBase(
+    "GoogleMapsTerrain",
+    0, 20, 256, ".png",
+    arrayOf(
+        "https://mt0.google.com/vt/lyrs=p",
+        "https://mt1.google.com/vt/lyrs=p",
+        "https://mt2.google.com/vt/lyrs=p",
+        "https://mt3.google.com/vt/lyrs=p"
+    )
+) {
+    override fun getTileURLString(pMapTileIndex: Long): String {
+        val zoom = MapTileIndex.getZoom(pMapTileIndex)
+        val x = MapTileIndex.getX(pMapTileIndex)
+        val y = MapTileIndex.getY(pMapTileIndex)
+        return "$baseUrl&x=$x&y=$y&z=$zoom"
     }
 }
 
@@ -264,8 +287,8 @@ fun MapScreen(
     var showSortMenu by remember { mutableStateOf(false) }
     var showLayerSheet by remember { mutableStateOf(false) }
 
-    // Lapisan Peta Aktif (Default: OpenStreetMap MAPNIK resmi)
-    var currentTileSource by remember { mutableStateOf<ITileSource>(TileSourceFactory.MAPNIK) }
+    // Lapisan Peta Aktif (Default: Google Maps Standar seperti semula)
+    var currentTileSource by remember { mutableStateOf<ITileSource>(GoogleMapsRoadmapSource) }
 
     // Titik Pusat Default (Alun-alun / Pusat Kota Madiun)
     val defaultCenter = remember { GeoPoint(-7.625120, 111.528410) }
@@ -470,57 +493,57 @@ fun MapScreen(
                     contentPadding = PaddingValues(horizontal = 20.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    // 1. OpenStreetMap Standar (Default Resmi)
+                    // 1. Standar (Google Maps Roadmap)
                     item {
                         MapStyleOptionCard(
-                            title = "Standar OSM",
+                            title = "Standar",
                             assetFileName = "petastandar.webp",
+                            isSelected = currentTileSource == GoogleMapsRoadmapSource,
+                            onClick = {
+                                currentTileSource = GoogleMapsRoadmapSource
+                                mapViewInstance?.setTileSource(GoogleMapsRoadmapSource)
+                                showLayerSheet = false
+                            }
+                        )
+                    }
+
+                    // 2. Satelit (Google Maps Hybrid)
+                    item {
+                        MapStyleOptionCard(
+                            title = "Satelit",
+                            assetFileName = "petasatelit.webp",
+                            isSelected = currentTileSource == GoogleMapsSatelliteSource,
+                            onClick = {
+                                currentTileSource = GoogleMapsSatelliteSource
+                                mapViewInstance?.setTileSource(GoogleMapsSatelliteSource)
+                                showLayerSheet = false
+                            }
+                        )
+                    }
+
+                    // 3. Medan (Google Maps Terrain)
+                    item {
+                        MapStyleOptionCard(
+                            title = "Medan (Terrain)",
+                            assetFileName = "petamedan.webp",
+                            isSelected = currentTileSource == GoogleMapsTerrainSource,
+                            onClick = {
+                                currentTileSource = GoogleMapsTerrainSource
+                                mapViewInstance?.setTileSource(GoogleMapsTerrainSource)
+                                showLayerSheet = false
+                            }
+                        )
+                    }
+
+                    // 4. OpenStreetMap (MAPNIK)
+                    item {
+                        MapStyleOptionCard(
+                            title = "OpenStreetMap",
+                            assetFileName = "petaopenstreet.webp",
                             isSelected = currentTileSource == TileSourceFactory.MAPNIK,
                             onClick = {
                                 currentTileSource = TileSourceFactory.MAPNIK
                                 mapViewInstance?.setTileSource(TileSourceFactory.MAPNIK)
-                                showLayerSheet = false
-                            }
-                        )
-                    }
-
-                    // 2. Humanitarian OSM (Detail Bangunan & Jalan)
-                    item {
-                        MapStyleOptionCard(
-                            title = "Humanitarian",
-                            assetFileName = "petasatelit.webp",
-                            isSelected = currentTileSource == OsmHumanitarianSource,
-                            onClick = {
-                                currentTileSource = OsmHumanitarianSource
-                                mapViewInstance?.setTileSource(OsmHumanitarianSource)
-                                showLayerSheet = false
-                            }
-                        )
-                    }
-
-                    // 3. Medan / Kontur (OpenTopo / CyclOSM)
-                    item {
-                        MapStyleOptionCard(
-                            title = "Medan (Topo)",
-                            assetFileName = "petamedan.webp",
-                            isSelected = currentTileSource == TileSourceFactory.OpenTopo,
-                            onClick = {
-                                currentTileSource = TileSourceFactory.OpenTopo
-                                mapViewInstance?.setTileSource(TileSourceFactory.OpenTopo)
-                                showLayerSheet = false
-                            }
-                        )
-                    }
-
-                    // 4. Jalur Kota & Sepeda (CyclOSM)
-                    item {
-                        MapStyleOptionCard(
-                            title = "CyclOSM",
-                            assetFileName = "petaopenstreet.webp",
-                            isSelected = currentTileSource == CyclOsmTerrainSource,
-                            onClick = {
-                                currentTileSource = CyclOsmTerrainSource
-                                mapViewInstance?.setTileSource(CyclOsmTerrainSource)
                                 showLayerSheet = false
                             }
                         )
@@ -531,9 +554,10 @@ fun MapScreen(
     }
 
     Box(modifier = modifier.fillMaxSize().background(Color.White)) {
-        // 1. Layer Peta Fullscreen (Default: OpenStreetMap Resmi)
+        // 1. Layer Peta Fullscreen (Default: Google Maps Standar)
         AndroidView(
             factory = { ctx ->
+                Configuration.getInstance().userAgentValue = ctx.packageName
                 MapView(ctx).apply {
                     setTileSource(currentTileSource)
                     setMultiTouchControls(true)

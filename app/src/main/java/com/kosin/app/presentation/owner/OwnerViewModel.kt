@@ -513,11 +513,17 @@ class OwnerViewModel @Inject constructor(
 
             for (chunk in propertyIds.distinct().chunked(10)) {
                 if (chunk.isEmpty()) continue
-                val byProp = firestore.collection("invoices")
-                    .whereIn("propertyId", chunk)
-                    .get()
-                    .await()
-                byProp.documents.mapNotNull { it.toOwnerInvoiceItem() }.forEach { found[it.id] = it }
+                try {
+                    val byProp = firestore.collection("invoices")
+                        .whereIn("propertyId", chunk)
+                        .get()
+                        .await()
+                    byProp.documents.mapNotNull { it.toOwnerInvoiceItem() }.forEach { found[it.id] = it }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // Abaikan kegagalan fallback legacy whereIn agar hasil byOwner tetap tampil
+                }
             }
 
             val sorted = found.values.toList()
@@ -2495,6 +2501,7 @@ class OwnerViewModel @Inject constructor(
                 val codeDoc = firestore.collection("room_codes").document(roomCode.trim().uppercase()).get().await()
                 if (codeDoc.exists()) {
                     resolvedPropId = codeDoc.getString("propertyId") ?: resolvedPropId
+                    resolvedOwnerId = codeDoc.getString("ownerId")?.takeIf { it.isNotBlank() } ?: resolvedOwnerId
                     resolvedKosName = codeDoc.getString("kosName") ?: resolvedKosName
                 }
             } catch (e: Exception) {
