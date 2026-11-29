@@ -1,0 +1,179 @@
+﻿--------- beginning of system
+11-28 14:01:39.512 I/DisplayManager( 2387): Choreographer implicitly registered for the refresh rate.
+11-28 14:01:55.905 D/InsetsController( 2387): hide(ime())
+11-28 14:01:55.907 I/ImeTracker( 2387): com.kosin.app:81440745: onCancelled at PHASE_CLIENT_ALREADY_HIDDEN
+11-28 14:02:47.746 I/ActivityThread( 2387): ApplicationInfo updating for com.kosin.app, new timestamp: 307310
+11-28 14:02:47.746 I/ActivityThread( 2387): assets removed: []
+11-28 14:02:47.746 I/ActivityThread( 2387): assets added: [/data/resource-cache/com.android.systemui-neutral-uuZ1.frro, /data/resource-cache/com.android.systemui-accent-cHw3.frro, /data/resource-cache/com.android.systemui-dynamic-uVNe.frro]
+--------- beginning of main
+11-28 14:03:26.533 I/Choreographer( 2387): Skipped 124 frames!  The application may be doing too much work on its main thread.
+11-28 14:03:29.273 D/InsetsController( 2387): hide(ime())
+11-28 14:03:29.274 I/ImeTracker( 2387): com.kosin.app:b2d8c0b2: onCancelled at PHASE_CLIENT_ALREADY_HIDDEN
+11-28 14:03:49.489 I/Choreographer( 2387): Skipped 32 frames!  The application may be doing too much work on its main thread.
+11-28 14:04:08.004 I/NavController( 2387): Ignoring popBackStack to destination -1457927832 as it was not found on the current back stack
+11-28 14:04:08.088 W/WindowOnBackDispatcher( 2387): OnBackInvokedCallback is not enabled for the application.
+11-28 14:04:08.088 W/WindowOnBackDispatcher( 2387): Set 'android:enableOnBackInvokedCallback="true"' in the application manifest.
+11-28 14:04:08.510 D/PropertyRepository( 2387): Fetching properties from Firebase Firestore...
+11-28 14:04:08.519 D/PropertyRepository( 2387): Fetching properties from Firebase Firestore...
+11-28 14:04:09.027 W/com.kosin.app( 2387): Verification of void androidx.compose.foundation.text.CoreTextFieldKt.CoreTextField(androidx.compose.ui.text.input.TextFieldValue, kotlin.jvm.functions.Function1, androidx.compose.ui.Modifier, androidx.compose.ui.text.TextStyle, androidx.compose.ui.text.input.VisualTransformation, kotlin.jvm.functions.Function1, androidx.compose.foundation.interaction.MutableInteractionSource, androidx.compose.ui.graphics.Brush, boolean, int, int, androidx.compose.ui.text.input.ImeOptions, androidx.compose.foundation.text.KeyboardActions, boolean, boolean, kotlin.jvm.functions.Function3, androidx.compose.runtime.Composer, int, int, int) took 126.016ms (28583.47 bytecodes/s) (0B arena alloc)
+11-28 14:04:10.509 D/PropertyRepository( 2387): Fetching properties from Firebase Firestore...
+11-28 14:04:10.524 I/Choreographer( 2387): Skipped 143 frames!  The application may be doing too much work on its main thread.
+11-28 14:04:10.548 I/HWUI    ( 2387): Davey! duration=2397ms; Flags=0, FrameTimelineVsyncId=39995, IntendedVsync=387947590144, Vsync=387947590144, InputEventId=0, HandleInputStart=387952881100, AnimationStart=387953003000, PerformTraversalsStart=388527948100, DrawStart=388528587800, FrameDeadline=387964256810, FrameStartTime=387952849200, FrameInterval=16666666, WorkloadTarget=16666666, AnimationTime=387947590144, SyncQueued=390319697500, SyncStart=390322316800, IssueDrawCommandsStart=390328775800, SwapBuffers=390340314700, FrameCompleted=390347356500, DequeueBufferDuration=61600, QueueBufferDuration=927900, GpuCompleted=390346968600, SwapBuffersCompleted=390347356500, DisplayPresentTime=0, CommandSubmissionCompleted=390340314700, 
+11-28 14:04:11.359 I/HWUI    ( 2387): Davey! duration=3192ms; Flags=0, FrameTimelineVsyncId=40002, IntendedVsync=387964256810, Vsync=390347590048, InputEventId=0, HandleInputStart=390364532200, AnimationStart=390364584800, PerformTraversalsStart=390562604500, DrawStart=390562766600, FrameDeadline=390364256714, FrameStartTime=390363023000, FrameInterval=16666666, WorkloadTarget=16666666, AnimationTime=390347590048, SyncQueued=390621044700, SyncStart=390622948900, IssueDrawCommandsStart=390623435900, SwapBuffers=391128606900, FrameCompleted=391158323000, DequeueBufferDuration=86200, QueueBufferDuration=25621800, GpuCompleted=391156605200, SwapBuffersCompleted=391158323000, DisplayPresentTime=0, CommandSubmissionCompleted=391128606900, 
+11-28 14:04:13.221 I/Choreographer( 2387): Skipped 143 frames!  The application may be doing too much work on its main thread.
+11-28 14:04:13.333 I/HWUI    ( 2387): Davey! duration=2694ms; Flags=0, FrameTimelineVsyncId=40048, IntendedVsync=390380923380, Vsync=390647590036, InputEventId=0, HandleInputStart=390656855800, AnimationStart=390656928100, PerformTraversalsStart=391317155000, DrawStart=391317307500, FrameDeadline=391180923348, FrameStartTime=390656092100, FrameInterval=16666666, WorkloadTarget=16666666, AnimationTime=390647590036, SyncQueued=392946821600, SyncStart=392970890500, IssueDrawCommandsStart=392971866500, SwapBuffers=393068851500, FrameCompleted=393099194600, DequeueBufferDuration=173600, QueueBufferDuration=2345100, GpuCompleted=393098539100, SwapBuffersCompleted=393099194600, DisplayPresentTime=0, CommandSubmissionCompleted=393068851500, 
+11-28 14:04:13.443 I/com.kosin.app( 2387): Background young concurrent mark compact GC freed 5913KB AllocSpace bytes, 2(40KB) LOS objects, 33% free, 10MB/16MB, paused 13.314ms,41.876ms total 810.716ms
+11-28 14:04:13.556 I/HWUI    ( 2387): Davey! duration=2585ms; Flags=0, FrameTimelineVsyncId=40062, IntendedVsync=390664256702, Vsync=393047589940, InputEventId=0, HandleInputStart=393067101200, AnimationStart=393067206700, PerformTraversalsStart=393203011700, DrawStart=393203201000, FrameDeadline=393130923270, FrameStartTime=393059608700, FrameInterval=16666666, WorkloadTarget=16666666, AnimationTime=393047589940, SyncQueued=393213062500, SyncStart=393330872700, IssueDrawCommandsStart=393331300600, SwapBuffers=393359283200, FrameCompleted=393367695600, DequeueBufferDuration=65200, QueueBufferDuration=4655200, GpuCompleted=393367382000, SwapBuffersCompleted=393367695600, DisplayPresentTime=0, CommandSubmissionCompleted=393359283200, 
+11-28 14:07:49.350 I/NavController( 2387): Ignoring popBackStack to destination -1457927832 as it was not found on the current back stack
+11-28 14:07:50.692 I/Choreographer( 2387): Skipped 42 frames!  The application may be doing too much work on its main thread.
+11-28 14:07:50.756 I/HWUI    ( 2387): Davey! duration=944ms; Flags=0, FrameTimelineVsyncId=41748, IntendedVsync=609647581276, Vsync=609814247936, InputEventId=0, HandleInputStart=609815781000, AnimationStart=609815913000, PerformTraversalsStart=610135411800, DrawStart=610135574500, FrameDeadline=609864247934, FrameStartTime=609814478800, FrameInterval=16666666, WorkloadTarget=16666666, AnimationTime=609814247936, SyncQueued=610505338500, SyncStart=610507568500, IssueDrawCommandsStart=610510276700, SwapBuffers=610554950200, FrameCompleted=610594704800, DequeueBufferDuration=123600, QueueBufferDuration=14128800, GpuCompleted=610571439500, SwapBuffersCompleted=610594704800, DisplayPresentTime=0, CommandSubmissionCompleted=610554950200, 
+11-28 14:07:50.845 I/HWUI    ( 2387): Davey! duration=820ms; Flags=0, FrameTimelineVsyncId=41770, IntendedVsync=609830914602, Vsync=610530914574, InputEventId=0, HandleInputStart=610534261800, AnimationStart=610535068400, PerformTraversalsStart=610602791200, DrawStart=610603413700, FrameDeadline=610597581238, FrameStartTime=610531255200, FrameInterval=16666666, WorkloadTarget=16666666, AnimationTime=610530914574, SyncQueued=610607269200, SyncStart=610612837000, IssueDrawCommandsStart=610631062900, SwapBuffers=610646886500, FrameCompleted=610656529500, DequeueBufferDuration=62600, QueueBufferDuration=2231100, GpuCompleted=610656286800, SwapBuffersCompleted=610656529500, DisplayPresentTime=0, CommandSubmissionCompleted=610646886500, 
+11-28 14:08:32.111 I/HWUI    ( 2387): Davey! duration=853ms; Flags=0, FrameTimelineVsyncId=42218, IntendedVsync=651047579620, Vsync=651247579612, InputEventId=0, HandleInputStart=651268923500, AnimationStart=651268998300, PerformTraversalsStart=651543460300, DrawStart=651543687300, FrameDeadline=651647579596, FrameStartTime=651253080700, FrameInterval=16666666, WorkloadTarget=16666666, AnimationTime=651247579612, SyncQueued=651605271100, SyncStart=651630097400, IssueDrawCommandsStart=651630814300, SwapBuffers=651918269400, FrameCompleted=651925946400, DequeueBufferDuration=112800, QueueBufferDuration=5474900, GpuCompleted=651925420300, SwapBuffersCompleted=651925946400, DisplayPresentTime=0, CommandSubmissionCompleted=651918269400, 
+11-28 14:08:45.920 I/com.kosin.app( 2387): Background young concurrent mark compact GC freed 5576KB AllocSpace bytes, 0(0B) LOS objects, 34% free, 10MB/16MB, paused 11.986ms,5.074ms total 237.071ms
+11-28 14:09:37.902 D/InsetsController( 2387): show(ime())
+11-28 14:09:37.903 I/ImeTracker( 2387): com.kosin.app:67dc60ba: onRequestShow at ORIGIN_CLIENT reason SHOW_SOFT_INPUT_BY_INSETS_API fromUser false userId 0 displayId 0
+11-28 14:09:37.983 D/InsetsController( 2387): Setting requestedVisibleTypes to 511 (was 503)
+11-28 14:09:38.176 I/Choreographer( 2387): Skipped 30 frames!  The application may be doing too much work on its main thread.
+11-28 14:09:38.216 W/RemoteInputConnectionImpl( 2387): requestCursorUpdates on inactive InputConnection
+11-28 14:09:38.219 I/ImeTracker( 2387): com.kosin.app:8ced34a7: onRequestShow at ORIGIN_CLIENT reason SHOW_SOFT_INPUT fromUser false userId 0 displayId 0
+11-28 14:09:38.235 D/InsetsController( 2387): show(ime())
+11-28 14:09:38.236 I/ImeTracker( 2387): com.kosin.app:8ced34a7: onCancelled at PHASE_CLIENT_REPORT_REQUESTED_VISIBLE_TYPES
+11-28 14:09:40.838 D/WindowOnBackDispatcher( 2387): setTopOnBackInvokedCallback (unwrapped): android.view.ImeBackAnimationController@6cef7f7
+11-28 14:09:43.024 D/VRI[MainActivity]( 2387): WindowInsets changed: ime:[0,0,0,883] 
+11-28 14:09:43.178 W/InteractionJankMonitor( 2387): Initializing without READ_DEVICE_CONFIG permission. enabled=false, interval=1, missedFrameThreshold=3, frameTimeThreshold=64, package=com.kosin.app
+11-28 14:09:43.488 I/ImeTracker( 2387): com.kosin.app:67dc60ba: onShown
+11-28 14:09:59.296 I/ImeTracker( 2387): com.kosin.app:6dfea1f6: onRequestHide at ORIGIN_CLIENT reason HIDE_SOFT_INPUT_REQUEST_HIDE_WITH_CONTROL fromUser true userId 0 displayId 0
+11-28 14:09:59.297 D/InsetsController( 2387): hide(ime())
+11-28 14:09:59.299 D/WindowOnBackDispatcher( 2387): setTopOnBackInvokedCallback (unwrapped): android.view.ViewRootImpl$$ExternalSyntheticLambda14@d97b2af
+11-28 14:09:59.299 D/InsetsController( 2387): Setting requestedVisibleTypes to 503 (was 511)
+11-28 14:09:59.315 D/VRI[MainActivity]( 2387): WindowInsets changed: ime:null 
+11-28 14:09:59.556 I/ImeTracker( 2387): system_server:728bf40d: onCancelled at PHASE_CLIENT_ON_CONTROLS_CHANGED
+11-28 14:10:12.572 W/WindowOnBackDispatcher( 2387): OnBackInvokedCallback is not enabled for the application.
+11-28 14:10:12.572 W/WindowOnBackDispatcher( 2387): Set 'android:enableOnBackInvokedCallback="true"' in the application manifest.
+11-28 14:10:13.492 D/WindowOnBackDispatcher( 2387): setTopOnBackInvokedCallback (unwrapped): android.view.ViewRootImpl$$ExternalSyntheticLambda14@985183c
+11-28 14:10:13.788 I/Surface ( 2387): Creating surface for consumer unnamed-2387-2 with slotExpansion=1 for 64 slots
+11-28 14:10:13.808 I/Surface ( 2387): Creating surface for consumer VRI[MainActivity]#2(BLAST Consumer)2 with slotExpansion=1 for 64 slots
+11-28 14:10:14.210 W/com.kosin.app( 2387): Suspending all threads took: 40.197ms
+11-28 14:10:14.255 I/HWUI    ( 2387): Davey! duration=1875ms; Flags=1, FrameTimelineVsyncId=45601, IntendedVsync=752147575576, Vsync=752164242242, InputEventId=0, HandleInputStart=752164355800, AnimationStart=752164411600, PerformTraversalsStart=752608330700, DrawStart=753870084000, FrameDeadline=752164242242, FrameStartTime=752164313000, FrameInterval=16666666, WorkloadTarget=16666666, AnimationTime=752164242242, SyncQueued=753948918900, SyncStart=753959219900, IssueDrawCommandsStart=753961643800, SwapBuffers=753975799000, FrameCompleted=754033099800, DequeueBufferDuration=448200, QueueBufferDuration=5384800, GpuCompleted=754032087000, SwapBuffersCompleted=754033099800, DisplayPresentTime=123553951741288, CommandSubmissionCompleted=753975799000, 
+11-28 14:10:14.968 I/com.kosin.app( 2387): Background young concurrent mark compact GC freed 5330KB AllocSpace bytes, 0(0B) LOS objects, 29% free, 11MB/16MB, paused 70.267ms,93.723ms total 1.599s
+11-28 14:10:15.083 D/InsetsController( 2387): hide(ime())
+11-28 14:10:15.083 I/ImeTracker( 2387): com.kosin.app:b0e84881: onCancelled at PHASE_CLIENT_ALREADY_HIDDEN
+11-28 14:10:15.328 W/RemoteInputConnectionImpl( 2387): requestCursorUpdates on inactive InputConnection
+11-28 14:10:59.627 D/WindowOnBackDispatcher( 2387): setTopOnBackInvokedCallback (unwrapped): null
+11-28 14:10:59.803 D/HWUI    ( 2387): endAllActiveAnimators on 0x7060f5690690 (UnprojectedRipple) with handle 0x705f05664a20
+11-28 14:11:04.645 D/InsetsController( 2387): hide(ime())
+11-28 14:11:04.645 I/ImeTracker( 2387): com.kosin.app:cb62a81c: onRequestHide at ORIGIN_CLIENT reason HIDE_SOFT_INPUT_BY_INSETS_API fromUser false userId 0 displayId 0
+11-28 14:11:04.646 I/ImeTracker( 2387): com.kosin.app:cb62a81c: onCancelled at PHASE_CLIENT_ALREADY_HIDDEN
+11-28 14:11:05.139 I/HWUI    ( 2387): Davey! duration=1141ms; Flags=0, FrameTimelineVsyncId=47191, IntendedVsync=803797573510, Vsync=803814240176, InputEventId=-841680695, HandleInputStart=803818061600, AnimationStart=803818118300, PerformTraversalsStart=804195973800, DrawStart=804196205700, FrameDeadline=803830906842, FrameStartTime=803818032100, FrameInterval=16666666, WorkloadTarget=16666666, AnimationTime=803814240176, SyncQueued=804430139100, SyncStart=804442167800, IssueDrawCommandsStart=804442456100, SwapBuffers=804943459800, FrameCompleted=804950634200, DequeueBufferDuration=448000, QueueBufferDuration=2765000, GpuCompleted=804948744300, SwapBuffersCompleted=804950634200, DisplayPresentTime=0, CommandSubmissionCompleted=804943459800, 
+11-28 14:11:05.377 I/Choreographer( 2387): Skipped 44 frames!  The application may be doing too much work on its main thread.
+11-28 14:11:05.565 I/HWUI    ( 2387): Davey! duration=858ms; Flags=0, FrameTimelineVsyncId=47213, IntendedVsync=804480906816, Vsync=805214240120, InputEventId=0, HandleInputStart=805229347700, AnimationStart=805229475900, PerformTraversalsStart=805262163300, DrawStart=805278304900, FrameDeadline=805130917888, FrameStartTime=805215992600, FrameInterval=16666666, WorkloadTarget=16666666, AnimationTime=805214240120, SyncQueued=805280814000, SyncStart=805289958000, IssueDrawCommandsStart=805297780400, SwapBuffers=805331974000, FrameCompleted=805348204900, DequeueBufferDuration=67100, QueueBufferDuration=1001700, GpuCompleted=805347852800, SwapBuffersCompleted=805348204900, DisplayPresentTime=0, CommandSubmissionCompleted=805331974000, 
+11-28 14:12:12.688 D/InsetsController( 2387): show(ime())
+11-28 14:12:12.689 I/ImeTracker( 2387): com.kosin.app:8eeb12dc: onRequestShow at ORIGIN_CLIENT reason SHOW_SOFT_INPUT_BY_INSETS_API fromUser false userId 0 displayId 0
+11-28 14:12:12.695 D/InsetsController( 2387): Setting requestedVisibleTypes to 511 (was 503)
+11-28 14:12:12.879 I/ImeTracker( 2387): com.kosin.app:86f8940d: onRequestShow at ORIGIN_CLIENT reason SHOW_SOFT_INPUT fromUser false userId 0 displayId 0
+11-28 14:12:12.879 D/InsetsController( 2387): show(ime())
+11-28 14:12:12.880 I/ImeTracker( 2387): com.kosin.app:86f8940d: onCancelled at PHASE_CLIENT_REPORT_REQUESTED_VISIBLE_TYPES
+11-28 14:12:13.061 D/WindowOnBackDispatcher( 2387): setTopOnBackInvokedCallback (unwrapped): android.view.ImeBackAnimationController@6cef7f7
+11-28 14:12:13.836 D/VRI[MainActivity]( 2387): WindowInsets changed: ime:[0,0,0,883] 
+11-28 14:12:14.275 I/ImeTracker( 2387): com.kosin.app:8eeb12dc: onShown
+11-28 14:12:24.719 W/com.kosin.app( 2387): Suspending all threads took: 53.559ms
+11-28 14:12:24.754 W/com.kosin.app( 2387): Cleared Reference was only reachable from finalizer (only reported once)
+11-28 14:12:24.950 I/com.kosin.app( 2387): Background young concurrent mark compact GC freed 4504KB AllocSpace bytes, 0(0B) LOS objects, 28% free, 11MB/16MB, paused 72.790ms,10.646ms total 738.030ms
+11-28 14:12:40.732 I/ImeTracker( 2387): com.kosin.app:1660c508: onRequestHide at ORIGIN_CLIENT reason HIDE_SOFT_INPUT_REQUEST_HIDE_WITH_CONTROL fromUser true userId 0 displayId 0
+11-28 14:12:40.732 D/InsetsController( 2387): hide(ime())
+11-28 14:12:40.733 D/WindowOnBackDispatcher( 2387): setTopOnBackInvokedCallback (unwrapped): android.view.ViewRootImpl$$ExternalSyntheticLambda14@d97b2af
+11-28 14:12:40.733 D/InsetsController( 2387): Setting requestedVisibleTypes to 503 (was 511)
+11-28 14:12:40.748 D/VRI[MainActivity]( 2387): WindowInsets changed: ime:null 
+11-28 14:12:41.207 I/ImeTracker( 2387): com.kosin.app:e6b36a06: onCancelled at PHASE_CLIENT_ON_CONTROLS_CHANGED
+11-28 14:12:49.180 D/InsetsController( 2387): show(ime())
+11-28 14:12:49.181 I/ImeTracker( 2387): com.kosin.app:58720588: onRequestShow at ORIGIN_CLIENT reason SHOW_SOFT_INPUT_BY_INSETS_API fromUser false userId 0 displayId 0
+11-28 14:12:49.183 D/InsetsController( 2387): Setting requestedVisibleTypes to 511 (was 503)
+11-28 14:12:49.254 I/ImeTracker( 2387): com.kosin.app:b2139095: onRequestShow at ORIGIN_CLIENT reason SHOW_SOFT_INPUT fromUser false userId 0 displayId 0
+11-28 14:12:49.254 D/InsetsController( 2387): show(ime())
+11-28 14:12:49.256 I/ImeTracker( 2387): com.kosin.app:b2139095: onCancelled at PHASE_CLIENT_REPORT_REQUESTED_VISIBLE_TYPES
+11-28 14:12:49.803 D/WindowOnBackDispatcher( 2387): setTopOnBackInvokedCallback (unwrapped): android.view.ImeBackAnimationController@6cef7f7
+11-28 14:12:50.523 D/VRI[MainActivity]( 2387): WindowInsets changed: ime:[0,0,0,883] 
+11-28 14:12:50.931 I/ImeTracker( 2387): com.kosin.app:58720588: onShown
+11-28 14:13:03.203 I/ImeTracker( 2387): com.kosin.app:48dd63a2: onRequestHide at ORIGIN_CLIENT reason HIDE_SOFT_INPUT_REQUEST_HIDE_WITH_CONTROL fromUser true userId 0 displayId 0
+11-28 14:13:03.203 D/InsetsController( 2387): hide(ime())
+11-28 14:13:03.203 D/WindowOnBackDispatcher( 2387): setTopOnBackInvokedCallback (unwrapped): android.view.ViewRootImpl$$ExternalSyntheticLambda14@d97b2af
+11-28 14:13:03.205 D/InsetsController( 2387): Setting requestedVisibleTypes to 503 (was 511)
+11-28 14:13:03.225 D/VRI[MainActivity]( 2387): WindowInsets changed: ime:null 
+11-28 14:13:03.644 I/ImeTracker( 2387): system_server:769b9ef9: onCancelled at PHASE_CLIENT_ON_CONTROLS_CHANGED
+11-28 14:13:11.363 D/InsetsController( 2387): show(ime())
+11-28 14:13:11.364 I/ImeTracker( 2387): com.kosin.app:70463995: onRequestShow at ORIGIN_CLIENT reason SHOW_SOFT_INPUT_BY_INSETS_API fromUser false userId 0 displayId 0
+11-28 14:13:11.365 D/InsetsController( 2387): Setting requestedVisibleTypes to 511 (was 503)
+11-28 14:13:11.509 I/ImeTracker( 2387): com.kosin.app:6b094069: onRequestShow at ORIGIN_CLIENT reason SHOW_SOFT_INPUT fromUser false userId 0 displayId 0
+11-28 14:13:11.516 D/InsetsController( 2387): show(ime())
+11-28 14:13:11.519 I/ImeTracker( 2387): com.kosin.app:6b094069: onCancelled at PHASE_CLIENT_REPORT_REQUESTED_VISIBLE_TYPES
+11-28 14:13:12.342 D/WindowOnBackDispatcher( 2387): setTopOnBackInvokedCallback (unwrapped): android.view.ImeBackAnimationController@6cef7f7
+11-28 14:13:12.997 D/VRI[MainActivity]( 2387): WindowInsets changed: ime:[0,0,0,972] 
+11-28 14:13:13.362 I/ImeTracker( 2387): com.kosin.app:70463995: onShown
+11-28 14:13:13.967 I/com.kosin.app( 2387): Background young concurrent mark compact GC freed 4614KB AllocSpace bytes, 0(0B) LOS objects, 27% free, 11MB/16MB, paused 5.261ms,9.652ms total 600.232ms
+11-28 14:13:29.595 I/ImeTracker( 2387): com.kosin.app:f23a20b0: onRequestHide at ORIGIN_CLIENT reason HIDE_SOFT_INPUT_REQUEST_HIDE_WITH_CONTROL fromUser true userId 0 displayId 0
+11-28 14:13:29.595 D/InsetsController( 2387): hide(ime())
+11-28 14:13:29.596 D/WindowOnBackDispatcher( 2387): setTopOnBackInvokedCallback (unwrapped): android.view.ViewRootImpl$$ExternalSyntheticLambda14@d97b2af
+11-28 14:13:29.599 D/InsetsController( 2387): Setting requestedVisibleTypes to 503 (was 511)
+11-28 14:13:29.601 D/VRI[MainActivity]( 2387): WindowInsets changed: ime:null 
+11-28 14:13:29.859 I/ImeTracker( 2387): system_server:ea861f8c: onCancelled at PHASE_CLIENT_ON_CONTROLS_CHANGED
+11-28 14:13:59.902 D/InsetsController( 2387): show(ime())
+11-28 14:13:59.903 I/ImeTracker( 2387): com.kosin.app:aa62f0fb: onRequestShow at ORIGIN_CLIENT reason SHOW_SOFT_INPUT_BY_INSETS_API fromUser false userId 0 displayId 0
+11-28 14:13:59.904 D/InsetsController( 2387): Setting requestedVisibleTypes to 511 (was 503)
+11-28 14:14:00.434 W/WindowOnBackDispatcher( 2387): OnBackInvokedCallback is not enabled for the application.
+11-28 14:14:00.434 W/WindowOnBackDispatcher( 2387): Set 'android:enableOnBackInvokedCallback="true"' in the application manifest.
+11-28 14:14:00.482 D/WindowOnBackDispatcher( 2387): setTopOnBackInvokedCallback (unwrapped): android.view.ViewRootImpl$$ExternalSyntheticLambda14@d0ee2ec
+11-28 14:14:00.569 I/Surface ( 2387): Creating surface for consumer unnamed-2387-3 with slotExpansion=1 for 64 slots
+11-28 14:14:00.572 I/Surface ( 2387): Creating surface for consumer VRI[Pop-Up Window]#3(BLAST Consumer)3 with slotExpansion=1 for 64 slots
+11-28 14:14:00.756 I/ImeTracker( 2387): com.kosin.app:a70d4905: onRequestShow at ORIGIN_CLIENT reason SHOW_SOFT_INPUT fromUser false userId 0 displayId 0
+11-28 14:14:00.759 D/InsetsController( 2387): show(ime())
+11-28 14:14:00.759 I/ImeTracker( 2387): com.kosin.app:a70d4905: onCancelled at PHASE_CLIENT_REPORT_REQUESTED_VISIBLE_TYPES
+11-28 14:14:00.761 I/Choreographer( 2387): Skipped 34 frames!  The application may be doing too much work on its main thread.
+11-28 14:14:00.820 I/HWUI    ( 2387): Davey! duration=911ms; Flags=1, FrameTimelineVsyncId=53368, IntendedVsync=979647566476, Vsync=979830899802, InputEventId=0, HandleInputStart=979846579100, AnimationStart=979846621800, PerformTraversalsStart=980198388300, DrawStart=980459366000, FrameDeadline=979664233142, FrameStartTime=979845972300, FrameInterval=16666666, WorkloadTarget=16666666, AnimationTime=979830899802, SyncQueued=980469411600, SyncStart=980495498000, IssueDrawCommandsStart=980502086900, SwapBuffers=980503227300, FrameCompleted=980585015700, DequeueBufferDuration=3808700, QueueBufferDuration=2197900, GpuCompleted=980580933700, SwapBuffersCompleted=980585015700, DisplayPresentTime=-7708793390014378796, CommandSubmissionCompleted=980503227300, 
+11-28 14:14:00.948 I/HWUI    ( 2387): Davey! duration=726ms; Flags=0, FrameTimelineVsyncId=53398, IntendedVsync=980030899794, Vsync=980597566438, InputEventId=0, HandleInputStart=980601413800, AnimationStart=980601458100, PerformTraversalsStart=980630497900, DrawStart=980655882500, FrameDeadline=980297566450, FrameStartTime=980599992700, FrameInterval=16666666, WorkloadTarget=16666666, AnimationTime=980597566438, SyncQueued=980661848900, SyncStart=980664594700, IssueDrawCommandsStart=980683691800, SwapBuffers=980711049600, FrameCompleted=980759696300, DequeueBufferDuration=212400, QueueBufferDuration=33646200, GpuCompleted=980750603300, SwapBuffersCompleted=980759696300, DisplayPresentTime=0, CommandSubmissionCompleted=980711049600, 
+11-28 14:14:02.142 D/WindowOnBackDispatcher( 2387): setTopOnBackInvokedCallback (unwrapped): android.view.ImeBackAnimationController@6cef7f7
+11-28 14:14:03.222 D/VRI[MainActivity]( 2387): WindowInsets changed: ime:[0,0,0,883] 
+11-28 14:14:03.620 I/ImeTracker( 2387): com.kosin.app:aa62f0fb: onShown
+11-28 14:14:11.969 D/WindowOnBackDispatcher( 2387): setTopOnBackInvokedCallback (unwrapped): null
+11-28 14:14:16.872 I/com.kosin.app( 2387): Background young concurrent mark compact GC freed 4616KB AllocSpace bytes, 0(0B) LOS objects, 26% free, 12MB/16MB, paused 36.148ms,55.314ms total 1.158s
+11-28 14:14:30.996 I/ImeTracker( 2387): com.kosin.app:4a977849: onRequestHide at ORIGIN_CLIENT reason HIDE_SOFT_INPUT_REQUEST_HIDE_WITH_CONTROL fromUser true userId 0 displayId 0
+11-28 14:14:30.996 D/InsetsController( 2387): hide(ime())
+11-28 14:14:30.996 D/WindowOnBackDispatcher( 2387): setTopOnBackInvokedCallback (unwrapped): android.view.ViewRootImpl$$ExternalSyntheticLambda14@d97b2af
+11-28 14:14:30.997 D/InsetsController( 2387): Setting requestedVisibleTypes to 503 (was 511)
+11-28 14:14:31.007 D/VRI[MainActivity]( 2387): WindowInsets changed: ime:null 
+11-28 14:14:31.304 I/ImeTracker( 2387): system_server:47855e70: onCancelled at PHASE_CLIENT_ON_CONTROLS_CHANGED
+11-28 14:15:15.705 I/HWUI    ( 2387): Davey! duration=733ms; Flags=0, FrameTimelineVsyncId=60677, IntendedVsync=1054797574572, Vsync=1054997574564, InputEventId=0, HandleInputStart=1055003442200, AnimationStart=1055003489100, PerformTraversalsStart=1055246441800, DrawStart=1055246661700, FrameDeadline=1055064235653, FrameStartTime=1055002187700, FrameInterval=16666666, WorkloadTarget=16666666, AnimationTime=1054997574564, SyncQueued=1055482415900, SyncStart=1055483604300, IssueDrawCommandsStart=1055483940400, SwapBuffers=1055509137000, FrameCompleted=1055532480900, DequeueBufferDuration=62000, QueueBufferDuration=474900, GpuCompleted=1055532480900, SwapBuffersCompleted=1055512225000, DisplayPresentTime=0, CommandSubmissionCompleted=1055509137000, 
+11-28 14:15:16.404 D/InsetsController( 2387): hide(ime())
+11-28 14:15:16.407 I/ImeTracker( 2387): com.kosin.app:fa6a07f1: onRequestHide at ORIGIN_CLIENT reason HIDE_SOFT_INPUT_BY_INSETS_API fromUser false userId 0 displayId 0
+11-28 14:15:16.407 I/ImeTracker( 2387): com.kosin.app:fa6a07f1: onCancelled at PHASE_CLIENT_ALREADY_HIDDEN
+11-28 14:15:16.646 W/com.kosin.app( 2387): Weak pointer dereference blocked for 18 milliseconds.
+11-28 14:15:16.718 I/com.kosin.app( 2387): Background young concurrent mark compact GC freed 3976KB AllocSpace bytes, 0(0B) LOS objects, 24% free, 12MB/16MB, paused 16.342ms,11.065ms total 260.973ms
+11-28 14:15:22.751 I/com.kosin.app( 2387): Compiler allocated 5359KB to compile void com.kosin.app.core.components.KosGridCardKt$KosGridCard$2.invoke(androidx.compose.foundation.layout.ColumnScope, androidx.compose.runtime.Composer, int)
+11-28 14:15:23.435 D/PropertyRepository( 2387): Fetching properties from Firebase Firestore...
+11-28 14:15:23.444 I/Choreographer( 2387): Skipped 71 frames!  The application may be doing too much work on its main thread.
+11-28 14:15:23.461 I/HWUI    ( 2387): Davey! duration=1233ms; Flags=0, FrameTimelineVsyncId=60795, IntendedVsync=1062047563180, Vsync=1062080896512, InputEventId=0, HandleInputStart=1062088859200, AnimationStart=1062089492700, PerformTraversalsStart=1062159016600, DrawStart=1062159229400, FrameDeadline=1062130896510, FrameStartTime=1062088823400, FrameInterval=16666666, WorkloadTarget=16666666, AnimationTime=1062080896512, SyncQueued=1063266351800, SyncStart=1063268020000, IssueDrawCommandsStart=1063269168100, SwapBuffers=1063272248600, FrameCompleted=1063283034200, DequeueBufferDuration=83600, QueueBufferDuration=2337800, GpuCompleted=1063283034200, SwapBuffersCompleted=1063278135900, DisplayPresentTime=0, CommandSubmissionCompleted=1063272248600, 
+11-28 14:15:23.703 I/HWUI    ( 2387): Davey! duration=1440ms; Flags=0, FrameTimelineVsyncId=60802, IntendedVsync=1062097563178, Vsync=1063280896464, InputEventId=0, HandleInputStart=1063283752600, AnimationStart=1063283936000, PerformTraversalsStart=1063365262800, DrawStart=1063365494500, FrameDeadline=1063314229796, FrameStartTime=1063283006200, FrameInterval=16666666, WorkloadTarget=16666666, AnimationTime=1063280896464, SyncQueued=1063420099000, SyncStart=1063422608400, IssueDrawCommandsStart=1063423112900, SwapBuffers=1063475104300, FrameCompleted=1063540708500, DequeueBufferDuration=88100, QueueBufferDuration=54598400, GpuCompleted=1063500509200, SwapBuffersCompleted=1063540708500, DisplayPresentTime=0, CommandSubmissionCompleted=1063475104300, 
+11-28 14:15:24.283 I/com.kosin.app( 2387): Background young concurrent mark compact GC freed 2918KB AllocSpace bytes, 0(0B) LOS objects, 17% free, 13MB/16MB, paused 6.360ms,8.082ms total 160.201ms
+11-28 14:15:24.589 W/libc    ( 2387): Access denied finding property "vendor.mesa.virtgpu.kumquat"
+11-28 14:15:24.603 W/HWUI    ( 2387): Failed to choose config with EGL_SWAP_BEHAVIOR_PRESERVED, retrying without...
+11-28 14:15:24.603 W/HWUI    ( 2387): Failed to initialize 101010-2 format, error = EGL_SUCCESS
+11-28 14:15:42.476 W/com.kosin.app( 2387): Suspending all threads took: 9.211ms
+11-28 14:15:42.837 I/com.kosin.app( 2387): Background young concurrent mark compact GC freed 3192KB AllocSpace bytes, 2(40KB) LOS objects, 14% free, 13MB/16MB, paused 30.821ms,18.425ms total 694.961ms
+11-28 14:15:46.477 I/com.kosin.app( 2387): Background young concurrent mark compact GC freed 2000KB AllocSpace bytes, 0(0B) LOS objects, 16% free, 13MB/16MB, paused 8.125ms,14.480ms total 366.071ms
+11-28 14:16:03.181 I/com.kosin.app( 2387): Background young concurrent mark compact GC freed 2588KB AllocSpace bytes, 0(0B) LOS objects, 15% free, 13MB/16MB, paused 30.868ms,13.038ms total 328.568ms
+11-28 14:16:11.368 W/WindowOnBackDispatcher( 2387): OnBackInvokedCallback is not enabled for the application.
+11-28 14:16:11.368 W/WindowOnBackDispatcher( 2387): Set 'android:enableOnBackInvokedCallback="true"' in the application manifest.
+11-28 14:16:11.957 I/HWUI    ( 2387): Davey! duration=984ms; Flags=0, FrameTimelineVsyncId=65370, IntendedVsync=1110730894566, Vsync=1111197561186, InputEventId=0, HandleInputStart=1111205794000, AnimationStart=1111205883200, PerformTraversalsStart=1111536956500, DrawStart=1111537363500, FrameDeadline=1111680894528, FrameStartTime=1111200870900, FrameInterval=16666666, WorkloadTarget=16666666, AnimationTime=1111197561186, SyncQueued=1111608545800, SyncStart=1111672476500, IssueDrawCommandsStart=1111681869900, SwapBuffers=1111754720800, FrameCompleted=1111779036200, DequeueBufferDuration=204100, QueueBufferDuration=10789300, GpuCompleted=1111777473200, SwapBuffersCompleted=1111779036200, DisplayPresentTime=0, CommandSubmissionCompleted=1111754720800, 
+11-28 14:16:11.997 I/Choreographer( 2387): Skipped 37 frames!  The application may be doing too much work on its main thread.
+11-28 14:16:14.093 I/HWUI    ( 2387): Davey! duration=1991ms; Flags=0, FrameTimelineVsyncId=65538, IntendedVsync=1111897561186, Vsync=1112347561168, InputEventId=0, HandleInputStart=1112355941000, AnimationStart=1112356018600, PerformTraversalsStart=1112834137700, DrawStart=1112834857100, FrameDeadline=1113847561108, FrameStartTime=1112354468200, FrameInterval=16666666, WorkloadTarget=16666666, AnimationTime=1112347561168, SyncQueued=1113823628300, SyncStart=1113851775600, IssueDrawCommandsStart=1113857518400, SwapBuffers=1113892082100, FrameCompleted=1113917526900, DequeueBufferDuration=1187600, QueueBufferDuration=2411400, GpuCompleted=1113917526900, SwapBuffersCompleted=1113903423800, DisplayPresentTime=0, CommandSubmissionCompleted=1113892082100, 
+11-28 14:16:14.133 I/Choreographer( 2387): Skipped 95 frames!  The application may be doing too much work on its main thread.
+11-28 14:16:14.499 I/HWUI    ( 2387): Davey! duration=1898ms; Flags=0, FrameTimelineVsyncId=65606, IntendedVsync=1112380894500, Vsync=1113964227770, InputEventId=0, HandleInputStart=1113974953900, AnimationStart=1113974993200, PerformTraversalsStart=1114238909000, DrawStart=1114239110500, FrameDeadline=1113947561104, FrameStartTime=1113971795100, FrameInterval=16666665, WorkloadTarget=16666666, AnimationTime=1113964227770, SyncQueued=1114244575600, SyncStart=1114248990000, IssueDrawCommandsStart=1114249427400, SwapBuffers=1114272043900, FrameCompleted=1114283858300, DequeueBufferDuration=474400, QueueBufferDuration=2886200, GpuCompleted=1114282061500, SwapBuffersCompleted=1114283858300, DisplayPresentTime=0, CommandSubmissionCompleted=1114272043900, 
+11-28 14:16:14.509 I/com.kosin.app( 2387): Background young concurrent mark compact GC freed 2656KB AllocSpace bytes, 0(0B) LOS objects, 12% free, 14MB/16MB, paused 10.100ms,57.336ms total 1.285s
+11-28 14:16:22.531 I/Choreographer( 2387): Skipped 88 frames!  The application may be doing too much work on its main thread.
+11-28 14:16:22.547 D/PropertyRepository( 2387): Fetching properties from Firebase Firestore...
+11-28 14:16:22.607 I/HWUI    ( 2387): Davey! duration=1585ms; Flags=0, FrameTimelineVsyncId=65863, IntendedVsync=1120814227496, Vsync=1120880894156, InputEventId=0, HandleInputStart=1120883570500, AnimationStart=1120883653700, PerformTraversalsStart=1121008944200, DrawStart=1121009159300, FrameDeadline=1120947560824, FrameStartTime=1120883516700, FrameInterval=16666665, WorkloadTarget=16666666, AnimationTime=1120880894156, SyncQueued=1122356799200, SyncStart=1122358798500, IssueDrawCommandsStart=1122359387700, SwapBuffers=1122374429300, FrameCompleted=1122402024100, DequeueBufferDuration=87900, QueueBufferDuration=1929900, GpuCompleted=1122401673700, SwapBuffersCompleted=1122402024100, DisplayPresentTime=0, CommandSubmissionCompleted=1122374429300, 
+11-28 14:16:22.805 I/HWUI    ( 2387): Davey! duration=1636ms; Flags=0, FrameTimelineVsyncId=65870, IntendedVsync=1120897571928, Vsync=1122364238536, InputEventId=0, HandleInputStart=1122378254400, AnimationStart=1122378324700, PerformTraversalsStart=1122408063200, DrawStart=1122408256600, FrameDeadline=1122430894002, FrameStartTime=1122370110400, FrameInterval=16666666, WorkloadTarget=16666666, AnimationTime=1122364238536, SyncQueued=1122447601900, SyncStart=1122468019000, IssueDrawCommandsStart=1122468578300, SwapBuffers=1122535988300, FrameCompleted=1122554724000, DequeueBufferDuration=98900, QueueBufferDuration=3395600, GpuCompleted=1122554358700, SwapBuffersCompleted=1122554724000, DisplayPresentTime=0, CommandSubmissionCompleted=1122535988300, 
+11-28 14:16:22.880 W/com.kosin.app( 2387): Suspending all threads took: 10.566ms
+11-28 14:16:22.993 I/com.kosin.app( 2387): Background young concurrent mark compact GC freed 1456KB AllocSpace bytes, 0(0B) LOS objects, 6% free, 15MB/16MB, paused 38.144ms,21.839ms total 935.629ms
+11-28 14:16:23.635 W/com.kosin.app( 2387): Suspending all threads took: 6.152ms
+11-28 14:16:24.038 I/com.kosin.app( 2387): Background concurrent mark compact GC freed 2756KB AllocSpace bytes, 9(180KB) LOS objects, 49% free, 13MB/26MB, paused 21.169ms,11.604ms total 813.932ms
+11-28 14:17:53.385 I/com.kosin.app( 2387): Background young concurrent mark compact GC freed 13MB AllocSpace bytes, 0(0B) LOS objects, 48% free, 13MB/26MB, paused 52.942ms,22.863ms total 915.914ms

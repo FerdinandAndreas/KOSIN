@@ -26,6 +26,13 @@ sealed interface AuthUiState {
     ) : AuthUiState
 }
 
+sealed interface ResetPasswordUiState {
+    object Idle : ResetPasswordUiState
+    object Loading : ResetPasswordUiState
+    data class Success(val message: String) : ResetPasswordUiState
+    data class Error(val message: String) : ResetPasswordUiState
+}
+
 @HiltViewModel
 class AuthViewModel @Inject constructor(
     private val authRepository: AuthRepository
@@ -33,6 +40,9 @@ class AuthViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow<AuthUiState>(AuthUiState.Idle)
     val uiState: StateFlow<AuthUiState> = _uiState.asStateFlow()
+
+    private val _resetPasswordState = MutableStateFlow<ResetPasswordUiState>(ResetPasswordUiState.Idle)
+    val resetPasswordState: StateFlow<ResetPasswordUiState> = _resetPasswordState.asStateFlow()
 
     private var countdownJob: Job? = null
 
@@ -133,30 +143,41 @@ class AuthViewModel @Inject constructor(
     }
 
     /**
-     * Fitur Lupa Kata Sandi: Mengirimkan tautan reset kata sandi ke email pengguna via Firebase
+     * Fitur Lupa Kata Sandi: Mengirimkan tautan reset kata sandi ke email pengguna via Firebase.
      */
     fun sendPasswordReset(email: String, onSent: () -> Unit) {
         val trimmed = email.trim()
         if (trimmed.isBlank()) {
-            _uiState.value = AuthUiState.Error("Masukkan alamat email untuk pemulihan kata sandi.")
+            _resetPasswordState.value = ResetPasswordUiState.Error("Masukkan alamat email akun Anda terlebih dahulu.")
+            return
+        }
+        if (!android.util.Patterns.EMAIL_ADDRESS.matcher(trimmed).matches()) {
+            _resetPasswordState.value = ResetPasswordUiState.Error("Format alamat email tidak valid (contoh: nama@email.com).")
             return
         }
 
         viewModelScope.launch {
-            _uiState.value = AuthUiState.Loading
+            _resetPasswordState.value = ResetPasswordUiState.Loading
             val result = authRepository.resetPassword(trimmed)
             result.fold(
                 onSuccess = {
-                    _uiState.value = AuthUiState.Success("Tautan pemulihan kata sandi telah dikirim ke $trimmed. Silakan periksa kotak masuk email Anda.")
+                    val infoMsg = "Permintaan reset kata sandi telah dikirim ke $trimmed. " +
+                        "Periksa Kotak Masuk atau folder Spam untuk tautan ubah kata sandi (bukan kode angka)."
+                    _resetPasswordState.value = ResetPasswordUiState.Idle
+                    _uiState.value = AuthUiState.Success(infoMsg)
                     onSent()
                 },
                 onFailure = { error ->
-                    _uiState.value = AuthUiState.Error(
-                        error.localizedMessage ?: "Gagal mengirim email pemulihan. Silakan coba lagi."
+                    _resetPasswordState.value = ResetPasswordUiState.Error(
+                        error.message ?: "Gagal mengirim tautan pemulihan. Silakan coba lagi."
                     )
                 }
             )
         }
+    }
+
+    fun clearResetPasswordState() {
+        _resetPasswordState.value = ResetPasswordUiState.Idle
     }
 
     fun register(

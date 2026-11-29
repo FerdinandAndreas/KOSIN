@@ -105,6 +105,7 @@ fun AuthScreen(
     var forgotPasswordEmail by remember { mutableStateOf("") }
 
     val uiState by viewModel.uiState.collectAsState()
+    val resetPasswordState by viewModel.resetPasswordState.collectAsState()
     val isLoading = uiState is AuthUiState.Loading
 
     // Memuat grafis bawah 'Madiun Smart Living' dari assets
@@ -498,6 +499,7 @@ fun AuthScreen(
                         modifier = Modifier
                             .clickable {
                                 forgotPasswordEmail = email.trim()
+                                viewModel.clearResetPasswordState()
                                 showForgotPasswordDialog = true
                             }
                             .padding(top = 2.dp, bottom = 4.dp, end = 2.dp)
@@ -511,7 +513,7 @@ fun AuthScreen(
                     val message = if (isAccountSuspended) {
                         "Terlalu banyak percobaan login. Silakan coba kembali nanti."
                     } else {
-                        "Email atau kata sandi yang Anda masukkan salah"
+                        (uiState as AuthUiState.Error).message
                     }
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -702,8 +704,14 @@ fun AuthScreen(
 
     // Dialog Pemulihan Lupa Kata Sandi
     if (showForgotPasswordDialog) {
+        val isResetLoading = resetPasswordState is ResetPasswordUiState.Loading
         AlertDialog(
-            onDismissRequest = { showForgotPasswordDialog = false },
+            onDismissRequest = {
+                if (!isResetLoading) {
+                    viewModel.clearResetPasswordState()
+                    showForgotPasswordDialog = false
+                }
+            },
             title = {
                 Text(
                     text = "Lupa Kata Sandi",
@@ -719,7 +727,7 @@ fun AuthScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text(
-                        text = "Masukkan alamat email akun Anda. Kami akan mengirimkan tautan untuk mengatur ulang kata sandi Anda.",
+                        text = "Masukkan alamat email yang sudah terdaftar di aplikasi KOSIN. Firebase akan mengirimkan tautan (link) reset kata sandi ke Kotak Masuk atau folder Spam email Anda.",
                         fontFamily = PlusJakartaSansFamily,
                         fontSize = 13.sp,
                         color = AuthTextMuted,
@@ -728,11 +736,39 @@ fun AuthScreen(
                     AuthFormField(
                         label = "Alamat Email",
                         value = forgotPasswordEmail,
-                        onValueChange = { forgotPasswordEmail = it },
+                        onValueChange = {
+                            forgotPasswordEmail = it
+                            if (resetPasswordState is ResetPasswordUiState.Error) {
+                                viewModel.clearResetPasswordState()
+                            }
+                        },
                         placeholder = "nama@email.com",
                         leadingIcon = Icons.Default.Email,
                         keyboardType = KeyboardType.Email
                     )
+
+                    if (resetPasswordState is ResetPasswordUiState.Error) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.ErrorOutline,
+                                contentDescription = null,
+                                tint = Color(0xFFE53935),
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = (resetPasswordState as ResetPasswordUiState.Error).message,
+                                fontFamily = PlusJakartaSansFamily,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = Color(0xFFE53935),
+                                lineHeight = 16.sp
+                            )
+                        }
+                    }
                 }
             },
             confirmButton = {
@@ -742,20 +778,35 @@ fun AuthScreen(
                             showForgotPasswordDialog = false
                         }
                     },
+                    enabled = !isResetLoading,
                     colors = ButtonDefaults.buttonColors(containerColor = AuthPurplePrimary),
                     shape = RoundedCornerShape(50)
                 ) {
-                    Text(
-                        text = "Kirim Tautan",
-                        fontFamily = PlusJakartaSansFamily,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White
-                    )
+                    if (isResetLoading) {
+                        CircularProgressIndicator(
+                            color = Color.White,
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp
+                        )
+                    } else {
+                        Text(
+                            text = "Kirim Tautan",
+                            fontFamily = PlusJakartaSansFamily,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
+                    }
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showForgotPasswordDialog = false }) {
+                TextButton(
+                    onClick = {
+                        viewModel.clearResetPasswordState()
+                        showForgotPasswordDialog = false
+                    },
+                    enabled = !isResetLoading
+                ) {
                     Text(
                         text = "Batal",
                         fontFamily = PlusJakartaSansFamily,

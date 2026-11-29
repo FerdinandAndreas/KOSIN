@@ -1,7 +1,12 @@
 package com.kosin.app.data.repository
 
 import android.util.Log
+import com.google.firebase.FirebaseNetworkException
+import com.google.firebase.FirebaseTooManyRequestsException
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseAuthException
+import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
+import com.google.firebase.auth.FirebaseAuthInvalidUserException
 import com.google.firebase.auth.FirebaseAuthUserCollisionException
 import com.google.firebase.firestore.FirebaseFirestore
 import com.kosin.app.core.security.AuthSecurityException
@@ -114,18 +119,44 @@ class AuthRepository @Inject constructor(
     }
 
     /**
-     * Mengirimkan tautan pemulihan / reset kata sandi ke email pengguna via Firebase.
+     * Mengirimkan tautan pemulihan / reset kata sandi ke email pengguna via Firebase Authentication.
+     * Catatan: Firebase mengirim tautan (link) reset kata sandi, bukan kode OTP angka.
      */
     suspend fun resetPassword(email: String): Result<Unit> = withContext(Dispatchers.IO) {
         val trimmed = email.trim()
+        if (trimmed.isBlank() || !android.util.Patterns.EMAIL_ADDRESS.matcher(trimmed).matches()) {
+            return@withContext Result.failure(Exception("Format alamat email tidak valid."))
+        }
+
         try {
-            Log.d(TAG, "Requesting password reset for: $trimmed")
+            Log.d(TAG, "Requesting password reset email via Firebase for: $trimmed")
+            firebaseAuth.setLanguageCode("id")
             firebaseAuth.sendPasswordResetEmail(trimmed).await()
             Result.success(Unit)
+        } catch (e: FirebaseAuthInvalidUserException) {
+            Log.w(TAG, "Password reset failed - user not found: ${e.message}")
+            Result.failure(
+                Exception("Email '$trimmed' belum terdaftar di Firebase Authentication. Silakan daftar akun terlebih dahulu.")
+            )
+        } catch (e: FirebaseAuthInvalidCredentialsException) {
+            Log.w(TAG, "Password reset failed - invalid email: ${e.message}")
+            Result.failure(Exception("Format alamat email tidak valid."))
+        } catch (e: FirebaseNetworkException) {
+            Log.w(TAG, "Password reset failed - network error: ${e.message}")
+            Result.failure(Exception("Tidak ada koneksi internet. Periksa jaringan Anda lalu coba lagi."))
+        } catch (e: FirebaseTooManyRequestsException) {
+            Log.w(TAG, "Password reset failed - rate limited: ${e.message}")
+            Result.failure(Exception("Terlalu banyak permintaan reset kata sandi. Silakan coba beberapa menit lagi."))
+        } catch (e: FirebaseAuthException) {
+            Log.w(TAG, "Password reset FirebaseAuthException [${e.errorCode}]: ${e.message}")
+            Result.failure(
+                Exception("Gagal mengirim email pemulihan (${e.errorCode}): ${e.localizedMessage ?: "Periksa konfigurasi Firebase Authentication."}")
+            )
         } catch (e: Exception) {
-            Log.w(TAG, "Password reset notice: ${e.message}")
-            // Tetap berikan respons sukses ke UI demi alasan privasi & keamanan
-            Result.success(Unit)
+            Log.w(TAG, "Password reset failed: ${e.message}", e)
+            Result.failure(
+                Exception("Gagal mengirim tautan pemulihan: ${e.localizedMessage ?: "Silakan coba lagi."}")
+            )
         }
     }
 
