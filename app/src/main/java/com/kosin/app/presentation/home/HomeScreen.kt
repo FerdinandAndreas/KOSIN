@@ -30,7 +30,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.School
@@ -42,8 +41,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -83,7 +80,6 @@ import com.kosin.app.core.components.KosinLogo
 import com.kosin.app.core.theme.PlusJakartaSansFamily
 import com.kosin.app.core.util.CampusLocationUtils
 import kotlinx.coroutines.delay
-import kotlin.math.roundToInt
 
 // Warna spesifik Figma Homepage (Node: 454:49)
 private val FigmaPrimaryPurple = Color(0xFF5341CD)
@@ -461,15 +457,13 @@ fun HomeScreen(
             }
         }
 
-        // 4B. Panel Filter Kampus & Radius (Aktif saat tab "Dekat Kampus" dipilih)
+        // 4B. Panel Filter Pilihan Kampus (Aktif saat tab "Dekat Kampus" dipilih)
         item(key = "campus_radius_filter_panel") {
             AnimatedVisibility(visible = selectedFeature == "Dekat Kampus") {
-                CampusRadiusFilterPanel(
+                CampusFilterPanel(
                     selectedCampusIds = selectedCampusIds,
-                    campusRadiusMeters = campusRadiusMeters,
                     onSelectAllCampuses = { viewModel.onSelectAllCampuses() },
-                    onToggleCampus = { id -> viewModel.onCampusToggle(id) },
-                    onRadiusChange = { meters -> viewModel.onCampusRadiusChange(meters) }
+                    onToggleCampus = { id -> viewModel.onCampusToggle(id) }
                 )
             }
         }
@@ -595,7 +589,7 @@ fun HomeScreen(
                     Text(
                         text = when {
                             allKosList.isEmpty() -> "Belum ada kos terdaftar di Madiun.\nDaftarkan kos Anda sekarang!"
-                            selectedFeature == "Dekat Kampus" -> "Tidak ada kos dalam radius ${CampusLocationUtils.formatRadiusBadge(campusRadiusMeters)} dari kampus yang dipilih.\nCoba perbesar radius jarak atau pilih kampus lain."
+                            selectedFeature == "Dekat Kampus" -> "Tidak ada kos yang terdeteksi dekat kampus yang dipilih.\nCoba pilih Semua Kampus atau kampus lain."
                             else -> "Tidak ada kos yang cocok dengan kriteria filter."
                         },
                         fontFamily = PlusJakartaSansFamily,
@@ -666,17 +660,11 @@ fun HomeScreen(
 }
 
 @Composable
-private fun CampusRadiusFilterPanel(
+private fun CampusFilterPanel(
     selectedCampusIds: Set<String>,
-    campusRadiusMeters: Int,
     onSelectAllCampuses: () -> Unit,
-    onToggleCampus: (String) -> Unit,
-    onRadiusChange: (Int) -> Unit
+    onToggleCampus: (String) -> Unit
 ) {
-    val selectedCampuses = remember(selectedCampusIds) {
-        CampusLocationUtils.CAMPUSES.filter { it.id in selectedCampusIds }
-    }
-
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -752,142 +740,6 @@ private fun CampusRadiusFilterPanel(
                         label = campus.shortName,
                         selected = campus.id in selectedCampusIds,
                         onClick = { onToggleCampus(campus.id) }
-                    )
-                }
-            }
-
-            // Alamat singkat kampus yang sedang dipilih
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(Color.White)
-                    .border(1.dp, Color(0xFFEDE8FF), RoundedCornerShape(10.dp))
-                    .padding(horizontal = 10.dp, vertical = 7.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.LocationOn,
-                    contentDescription = null,
-                    tint = Color(0xFF059669),
-                    modifier = Modifier.size(14.dp)
-                )
-                Text(
-                    text = when {
-                        selectedCampuses.isEmpty() ->
-                            "Mencakup 7 kampus di Madiun (UNIPMA, PNM, PNM Kampus 2, UNMER, BHM, UKWMS, UMMAD)"
-                        selectedCampuses.size == 1 ->
-                            "${selectedCampuses.first().name} — ${selectedCampuses.first().address}"
-                        else ->
-                            selectedCampuses.joinToString(" • ") { it.shortName }
-                    },
-                    fontFamily = PlusJakartaSansFamily,
-                    fontSize = 11.sp,
-                    color = Color(0xFF474554),
-                    lineHeight = 15.sp,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-
-            // Kontrol Radius dalam Meter
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Atur Radius Jarak",
-                    fontFamily = PlusJakartaSansFamily,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = FigmaTextTitleDark
-                )
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(FigmaPrimaryPurple)
-                        .padding(horizontal = 10.dp, vertical = 3.dp)
-                ) {
-                    Text(
-                        text = CampusLocationUtils.formatRadiusBadge(campusRadiusMeters),
-                        fontFamily = PlusJakartaSansFamily,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White
-                    )
-                }
-            }
-
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                items(CampusLocationUtils.radiusPresetsMeters, key = { it }) { preset ->
-                    val active = campusRadiusMeters == preset
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(if (active) FigmaPrimaryPurple else Color.White)
-                            .border(
-                                width = 1.dp,
-                                color = if (active) FigmaPrimaryPurple else Color(0xFFDDD6FE),
-                                shape = RoundedCornerShape(50)
-                            )
-                            .clickable { onRadiusChange(preset) }
-                            .padding(horizontal = 10.dp, vertical = 5.dp)
-                    ) {
-                        Text(
-                            text = CampusLocationUtils.formatDistanceMeters(preset),
-                            fontFamily = PlusJakartaSansFamily,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = if (active) Color.White else FigmaPrimaryPurple
-                        )
-                    }
-                }
-            }
-
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Slider(
-                    value = campusRadiusMeters.toFloat(),
-                    onValueChange = { raw ->
-                        val snapped = ((raw / 100f).roundToInt() * 100).coerceIn(
-                            CampusLocationUtils.MIN_RADIUS_METERS,
-                            CampusLocationUtils.MAX_RADIUS_METERS
-                        )
-                        onRadiusChange(snapped)
-                    },
-                    valueRange = CampusLocationUtils.MIN_RADIUS_METERS.toFloat()..CampusLocationUtils.MAX_RADIUS_METERS.toFloat(),
-                    steps = 28,
-                    colors = SliderDefaults.colors(
-                        thumbColor = FigmaPrimaryPurple,
-                        activeTrackColor = FigmaPrimaryPurple,
-                        inactiveTrackColor = Color(0xFFE5DEFF)
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = "100 m",
-                        fontFamily = PlusJakartaSansFamily,
-                        fontSize = 10.sp,
-                        color = Color(0xFF787586)
-                    )
-                    Text(
-                        text = "1.500 m",
-                        fontFamily = PlusJakartaSansFamily,
-                        fontSize = 10.sp,
-                        color = Color(0xFF787586)
-                    )
-                    Text(
-                        text = "3.000 m",
-                        fontFamily = PlusJakartaSansFamily,
-                        fontSize = 10.sp,
-                        color = Color(0xFF787586)
                     )
                 }
             }
