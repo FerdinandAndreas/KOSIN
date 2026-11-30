@@ -80,10 +80,12 @@ fun OwnerComplaintsScreen(
     modifier: Modifier = Modifier
 ) {
     val complaints by viewModel.complaintsList.collectAsState()
+    val roomsList by viewModel.roomsList.collectAsState()
     var selectedFilter by remember { mutableStateOf("Semua") }
 
     LaunchedEffect(Unit) {
         viewModel.loadOwnerComplaints()
+        viewModel.refreshOwnerContacts()
     }
 
     val countBaru = complaints.count { it.status == ComplaintStatus.BARU }
@@ -237,8 +239,16 @@ fun OwnerComplaintsScreen(
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 items(filteredComplaints, key = { it.id }) { item ->
+                    val tenantAvatarUrl = viewModel.resolveTenantAvatar(
+                        directAvatarUrl = item.tenantAvatarUrl,
+                        tenantUid = item.tenantUid,
+                        roomId = item.roomId,
+                        tenantName = item.tenantName,
+                        rooms = roomsList
+                    )
                     OwnerComplaintCard(
                         complaint = item,
+                        avatarUrl = tenantAvatarUrl,
                         onDetailClick = { onNavigateToDetail(item.id) }
                     )
                 }
@@ -278,6 +288,7 @@ private fun ComplaintFilterChip(
 @Composable
 private fun OwnerComplaintCard(
     complaint: OwnerComplaintItem,
+    avatarUrl: String? = null,
     onDetailClick: () -> Unit
 ) {
     val context = LocalContext.current
@@ -317,11 +328,14 @@ private fun OwnerComplaintCard(
                         .background(PrimaryPurple),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Person,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(22.dp)
+                    com.kosin.app.core.components.TenantAvatarBadge(
+                        name = complaint.tenantName,
+                        avatarUrl = avatarUrl,
+                        size = 44.dp,
+                        backgroundColor = PrimaryPurple,
+                        borderColor = null,
+                        textColor = Color.White,
+                        fontSize = 17.sp
                     )
                 }
 

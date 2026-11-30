@@ -717,6 +717,8 @@ class SessionManager @Inject constructor(
                 put("status", r.status)
                 put("tenantName", r.tenantName ?: "")
                 put("tenantPhone", r.tenantPhone ?: "")
+                put("tenantUid", r.tenantUid)
+                put("tenantAvatarUrl", r.tenantAvatarUrl ?: "")
                 put("imageUrl", r.imageUrl)
                 put("facilities", JSONArray(r.facilities))
                 put("kosName", r.kosName)
@@ -787,6 +789,8 @@ class SessionManager @Inject constructor(
                         roomCode = obj.optString("roomCode", ""),
                         tenantName = obj.optString("tenantName", "").ifBlank { null },
                         tenantPhone = obj.optString("tenantPhone", "").ifBlank { null },
+                        tenantUid = obj.optString("tenantUid", ""),
+                        tenantAvatarUrl = obj.optString("tenantAvatarUrl", "").ifBlank { null },
                         kosName = obj.optString("kosName", "")
                     )
                 )

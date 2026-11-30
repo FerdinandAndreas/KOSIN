@@ -111,6 +111,11 @@ fun OwnerPaymentVerificationScreen(
 ) {
     val context = LocalContext.current
     val invoices by viewModel.invoicesList.collectAsState()
+    val roomsList by viewModel.roomsList.collectAsState()
+
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        viewModel.refreshOwnerContacts()
+    }
     val invoice = remember(invoiceId, invoices) {
         viewModel.getInvoiceById(invoiceId) ?: invoices.firstOrNull() ?: OwnerInvoiceItem(
             id = invoiceId,
@@ -223,22 +228,24 @@ fun OwnerPaymentVerificationScreen(
                             .padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        // Avatar Bulat Ungu
-                        Box(
-                            modifier = Modifier
-                                .size(64.dp)
-                                .clip(CircleShape)
-                                .background(Color(0xFFF9F7FF))
-                                .border(2.dp, PrimaryPurple, CircleShape),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Person,
-                                contentDescription = null,
-                                tint = PrimaryPurple,
-                                modifier = Modifier.size(34.dp)
-                            )
-                        }
+                        // Avatar Foto Profil Penghuni
+                        val tenantAvatarUrl = viewModel.resolveTenantAvatar(
+                            directAvatarUrl = invoice.tenantAvatarUrl,
+                            tenantUid = invoice.tenantUid,
+                            roomId = invoice.roomId,
+                            tenantName = invoice.tenantName,
+                            rooms = roomsList
+                        )
+                        com.kosin.app.core.components.TenantAvatarBadge(
+                            name = invoice.tenantName,
+                            avatarUrl = tenantAvatarUrl,
+                            size = 64.dp,
+                            backgroundColor = Color(0xFFF9F7FF),
+                            borderColor = PrimaryPurple,
+                            borderWidth = 2.dp,
+                            textColor = PrimaryPurple,
+                            fontSize = 22.sp
+                        )
 
                         Spacer(modifier = Modifier.width(14.dp))
 

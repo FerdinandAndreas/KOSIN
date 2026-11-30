@@ -105,7 +105,8 @@ data class OwnerTenantSearchItem(
     val status: String,
     val amountIdr: Int,
     val dueDate: String,
-    val chatId: String? = null
+    val chatId: String? = null,
+    val avatarUrl: String? = null
 )
 
 /**
@@ -146,14 +147,15 @@ fun OwnerDashboardScreen(
 
     androidx.compose.runtime.LaunchedEffect(Unit) {
         viewModel.refreshOwnerInvoices()
+        viewModel.refreshOwnerContacts()
     }
 
     // State pencarian
     var searchQuery by remember { mutableStateOf("") }
     var selectedSearchTab by remember { mutableStateOf(OwnerSearchTab.ALL) }
 
-    // Kumpulan data seluruh penyewa dari invoice & percakapan chat
-    val allTenants = remember(invoicesList, chatConversations) {
+    // Kumpulan data seluruh penyewa dari invoice, kamar terisi, & percakapan chat
+    val allTenants = remember(invoicesList, roomsList, chatConversations) {
         val list = invoicesList.map { inv ->
             OwnerTenantSearchItem(
                 id = inv.id,
@@ -162,9 +164,36 @@ fun OwnerDashboardScreen(
                 status = inv.status,
                 amountIdr = inv.amountIdr,
                 dueDate = inv.dueDate,
-                chatId = inv.chatId
+                chatId = inv.chatId,
+                avatarUrl = viewModel.resolveTenantAvatar(
+                    directAvatarUrl = inv.tenantAvatarUrl,
+                    tenantUid = inv.tenantUid,
+                    roomId = inv.roomId,
+                    tenantName = inv.tenantName,
+                    rooms = roomsList
+                )
             )
         }.toMutableList()
+        roomsList.forEach { room ->
+            val occupied = com.kosin.app.core.util.RoomStatusUtils.isOccupied(room.status)
+            val tenantName = room.tenantName?.trim().orEmpty()
+            if (occupied && tenantName.isNotEmpty() && list.none {
+                    it.name.equals(tenantName, ignoreCase = true)
+                }
+            ) {
+                list.add(
+                    OwnerTenantSearchItem(
+                        id = room.id,
+                        name = tenantName,
+                        roomInfo = room.name,
+                        status = "Aktif",
+                        amountIdr = room.priceMonthlyIdr,
+                        dueDate = "-",
+                        avatarUrl = room.tenantAvatarUrl
+                    )
+                )
+            }
+        }
 
         chatConversations.filter { !it.isOfficial }.forEach { chat ->
             if (list.none { it.name.contains(chat.name, ignoreCase = true) || chat.name.contains(it.name, ignoreCase = true) }) {
@@ -1153,21 +1182,16 @@ private fun TenantSearchResultCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Avatar Ikon Profil
-                Box(
-                    modifier = Modifier
-                        .size(46.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xFFEDE8FF)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Person,
-                        contentDescription = null,
-                        tint = PrimaryPurple,
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
+                // Avatar Foto Profil Penghuni
+                com.kosin.app.core.components.TenantAvatarBadge(
+                    name = tenant.name,
+                    avatarUrl = tenant.avatarUrl,
+                    size = 46.dp,
+                    backgroundColor = Color(0xFFEDE8FF),
+                    borderColor = PrimaryPurple.copy(alpha = 0.25f),
+                    textColor = PrimaryPurple,
+                    fontSize = 17.sp
+                )
 
                 // Info Nama & Kamar
                 Column(modifier = Modifier.weight(1f)) {

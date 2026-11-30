@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import com.kosin.app.core.util.CurrencyUtils
 import com.kosin.app.core.util.ImageUploadHelper
 import com.kosin.app.core.util.RoomStatusUtils
+import com.kosin.app.core.util.TenantAvatarUtils
 import com.kosin.app.data.local.AppMode
 import com.kosin.app.data.local.SessionManager
 import com.kosin.app.data.local.TenantHousingContext
@@ -32,6 +33,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
@@ -54,6 +56,8 @@ data class OwnerRoomItem(
     val roomCode: String = "",
     val tenantName: String? = null,
     val tenantPhone: String? = null,
+    val tenantUid: String = "",
+    val tenantAvatarUrl: String? = null,
     val kosName: String = ""
 )
 
@@ -80,6 +84,7 @@ data class OwnerInvoiceItem(
     val kosName: String = "",
     val kosAddress: String = "",
     val kosImageUrl: String = "",
+    val tenantAvatarUrl: String? = null,
     val updatedAt: Long = 0L
 )
 
@@ -124,7 +129,10 @@ data class OwnerTenantContactItem(
     val roomTag: String,
     val phoneNumber: String,
     val status: String = "Sewa Aktif",
-    val isOfficial: Boolean = false
+    val isOfficial: Boolean = false,
+    val avatarUrl: String? = null,
+    val tenantUid: String = "",
+    val kosName: String = ""
 )
 
 enum class ActivityType {
@@ -173,6 +181,7 @@ data class OwnerComplaintItem(
     val tenantUid: String = "",
     val tenantName: String = "",
     val tenantPhone: String = "",
+    val tenantAvatarUrl: String? = null,
     val title: String = "",
     val description: String = "",
     val imageUrl: String? = null,
@@ -289,18 +298,26 @@ class OwnerViewModel @Inject constructor(
     private val _chatConversations = MutableStateFlow<List<ChatConversationItem>>(emptyList())
     val chatConversations: StateFlow<List<ChatConversationItem>> = _chatConversations.asStateFlow()
 
-    // Daftar Lengkap Kontak Penghuni Kos untuk tombol "Chat Penghuni"
+    // Daftar Lengkap Kontak Penghuni Kos untuk menu Hubungi Penghuni (reaktif terhadap perubahan foto/status kamar)
+    val tenantContacts: StateFlow<List<OwnerTenantContactItem>> = _roomsList
+        .map { rooms ->
+            rooms.filter { it.status.equals("Terisi", true) && !it.tenantName.isNullOrBlank() }
+                .map { room ->
+                    OwnerTenantContactItem(
+                        id = "tenant-${room.id}",
+                        name = room.tenantName ?: "Penghuni",
+                        roomTag = room.name,
+                        phoneNumber = room.tenantPhone.orEmpty(),
+                        avatarUrl = room.tenantAvatarUrl?.takeIf { it.isNotBlank() },
+                        tenantUid = room.tenantUid,
+                        kosName = room.kosName
+                    )
+                }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
     val allTenantContacts: List<OwnerTenantContactItem>
-        get() = _roomsList.value
-            .filter { it.status.equals("Terisi", true) && !it.tenantName.isNullOrBlank() }
-            .map { room ->
-                OwnerTenantContactItem(
-                    id = "tenant-${room.id}",
-                    name = room.tenantName ?: "Penghuni",
-                    roomTag = room.name,
-                    phoneNumber = room.tenantPhone.orEmpty()
-                )
-            }
+        get() = tenantContacts.value
 
     // Map riwayat pesan percakapan untuk tiap kamar (Image #12)
     private val _chatMessagesMap = MutableStateFlow<Map<String, List<MessageBubbleItem>>>(emptyMap())
@@ -334,10 +351,12 @@ class OwnerViewModel @Inject constructor(
     private var tenantRoomListener: ListenerRegistration? = null
     private var ownerInvoicesByOwnerListener: ListenerRegistration? = null
     private var tenantInvoicesListener: ListenerRegistration? = null
+    private val ownerRoomsListeners = mutableListOf<ListenerRegistration>()
     private var ownerSourceComplaints: Map<String, OwnerComplaintItem> = emptyMap()
     private var propSourceComplaints: Map<String, OwnerComplaintItem> = emptyMap()
     private var ownerSourceInvoices: Map<String, OwnerInvoiceItem> = emptyMap()
     private var propSourceInvoices: Map<String, OwnerInvoiceItem> = emptyMap()
+    private var ownerRoomsByProperty: MutableMap<String, List<OwnerRoomItem>> = linkedMapOf()
 
     val lastAppMode = sessionManager.lastAppMode
 
@@ -394,10 +413,12 @@ class OwnerViewModel @Inject constructor(
         ownerInvoicesByOwnerListener = null
         tenantInvoicesListener?.remove()
         tenantInvoicesListener = null
+        clearOwnerRoomListeners()
         ownerSourceComplaints = emptyMap()
         propSourceComplaints = emptyMap()
         ownerSourceInvoices = emptyMap()
         propSourceInvoices = emptyMap()
+        ownerRoomsByProperty.clear()
 
         _registrationData.value = OwnerRegistrationData()
         _ownerProperties.value = emptyList()
@@ -464,34 +485,14 @@ class OwnerViewModel @Inject constructor(
 
                     // Muat subkoleksi rooms nyata dari SELURUH properti pemilik (SYNC-04 & SYNC-05)
                     val loadedRooms = mutableListOf<OwnerRoomItem>()
+                    ownerRoomsByProperty.clear()
                     for (prop in remoteProps) {
                         try {
                             val roomsSnap = firestore.collection("properties").document(prop.id)
                                 .collection("rooms").get().await()
-                            roomsSnap.documents.mapNotNullTo(loadedRooms) { doc ->
-                                val name = doc.getString("name") ?: return@mapNotNullTo null
-                                val price = RoomStatusUtils.resolveEffectiveRoomPrice(
-                                    (doc.getLong("priceMonthlyIdr") ?: doc.getLong("priceIdr") ?: 0L).toInt(),
-                                    prop.priceIdr
-                                )
-                                val status = mapFirestoreRoomStatus(doc.getString("status"))
-                                val facilities = (doc.get("facilities") as? List<*>)
-                                    ?.mapNotNull { it?.toString() } ?: emptyList()
-                                OwnerRoomItem(
-                                    id = doc.id,
-                                    name = name,
-                                    propertyId = prop.id,
-                                    roomCode = doc.getString("roomCode") ?: "",
-                                    priceMonthlyIdr = price,
-                                    status = status,
-                                    tenantName = doc.getString("tenantName"),
-                                    tenantPhone = doc.getString("tenantPhone"),
-                                    imageUrl = doc.getString("imageUrl")
-                                        ?: "https://images.unsplash.com/photo-1598928506311-c55ded91a20c?w=600&auto=format&fit=crop&q=80",
-                                    facilities = facilities,
-                                    kosName = prop.name
-                                )
-                            }
+                            val propRooms = roomsSnap.documents.mapNotNull { it.toOwnerRoomItem(prop) }
+                            ownerRoomsByProperty[prop.id] = propRooms
+                            loadedRooms.addAll(propRooms)
                         } catch (e: CancellationException) {
                             throw e
                         } catch (e: Exception) {
@@ -507,9 +508,14 @@ class OwnerViewModel @Inject constructor(
                         _occupiedRooms.value = 0
                     }
 
+                    // Pantau kamar secara real-time agar penghuni baru & foto profil penghuni sinkron otomatis
+                    observeOwnerRooms(remoteProps)
+
                     // Muat & pantau tagihan nyata milik owner/properti ini secara real-time dari Firestore
                     loadOwnerInvoices(ownerId, remoteProps.map { it.id })
                 } else {
+                    clearOwnerRoomListeners()
+                    ownerRoomsByProperty.clear()
                     _ownerProperties.value = emptyList()
                     _featuredProperty.value = emptyFeaturedProperty()
                     _totalProperties.value = 0
@@ -531,6 +537,131 @@ class OwnerViewModel @Inject constructor(
                 observeOwnerComplaints(ownerId, _ownerProperties.value.map { it.id })
             }
         }
+    }
+
+    private fun clearOwnerRoomListeners() {
+        ownerRoomsListeners.forEach { it.remove() }
+        ownerRoomsListeners.clear()
+    }
+
+    private fun DocumentSnapshot.toOwnerRoomItem(prop: KosUiModel): OwnerRoomItem? {
+        val name = getString("name") ?: return null
+        val price = RoomStatusUtils.resolveEffectiveRoomPrice(
+            (getLong("priceMonthlyIdr") ?: getLong("priceIdr") ?: 0L).toInt(),
+            prop.priceIdr
+        )
+        val status = mapFirestoreRoomStatus(getString("status"))
+        val facilities = (get("facilities") as? List<*>)
+            ?.mapNotNull { it?.toString() } ?: emptyList()
+        return OwnerRoomItem(
+            id = id,
+            name = name,
+            propertyId = prop.id,
+            roomCode = getString("roomCode") ?: "",
+            priceMonthlyIdr = price,
+            status = status,
+            tenantName = getString("tenantName")?.ifBlank { null },
+            tenantPhone = getString("tenantPhone")?.ifBlank { null },
+            tenantUid = getString("tenantUid").orEmpty(),
+            tenantAvatarUrl = getString("tenantAvatarUrl")?.ifBlank { null },
+            imageUrl = getString("imageUrl")
+                ?: "https://images.unsplash.com/photo-1598928506311-c55ded91a20c?w=600&auto=format&fit=crop&q=80",
+            facilities = facilities,
+            kosName = prop.name
+        )
+    }
+
+    private fun observeOwnerRooms(properties: List<KosUiModel>) {
+        clearOwnerRoomListeners()
+        if (properties.isEmpty()) return
+
+        properties.forEach { prop ->
+            val reg = firestore.collection("properties").document(prop.id)
+                .collection("rooms")
+                .addSnapshotListener { snapshot, error ->
+                    if (error != null) {
+                        Log.w(TAG, "Listener kamar ${prop.id} notice: ${error.message}")
+                        return@addSnapshotListener
+                    }
+                    if (snapshot != null) {
+                        val updatedPropRooms = snapshot.documents.mapNotNull { it.toOwnerRoomItem(prop) }
+                        ownerRoomsByProperty[prop.id] = updatedPropRooms
+                        val merged = ownerRoomsByProperty.values.flatten().distinctBy { it.id }
+                        _roomsList.value = merged
+                        if (merged.isNotEmpty()) {
+                            updateRoomStats()
+                        }
+                    }
+                }
+            ownerRoomsListeners.add(reg)
+        }
+    }
+
+    fun refreshOwnerContacts() {
+        val ownerId = firebaseAuth.currentUser?.uid ?: activeObservedUid ?: return
+        if (ownerId.isBlank()) return
+        viewModelScope.launch {
+            val props = _ownerProperties.value
+            if (props.isEmpty()) {
+                loadOwnerData(ownerId)
+                return@launch
+            }
+            if (ownerRoomsListeners.isEmpty()) {
+                observeOwnerRooms(props)
+            }
+            val loaded = mutableListOf<OwnerRoomItem>()
+            for (prop in props) {
+                try {
+                    val snap = firestore.collection("properties").document(prop.id)
+                        .collection("rooms").get().await()
+                    val propRooms = snap.documents.mapNotNull { it.toOwnerRoomItem(prop) }
+                    ownerRoomsByProperty[prop.id] = propRooms
+                    loaded.addAll(propRooms)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {}
+            }
+            if (loaded.isNotEmpty()) {
+                _roomsList.value = loaded.distinctBy { it.id }
+                updateRoomStats()
+            }
+        }
+    }
+
+    fun resolveTenantAvatar(
+        directAvatarUrl: String?,
+        tenantUid: String = "",
+        roomId: String = "",
+        tenantName: String = "",
+        rooms: List<OwnerRoomItem> = _roomsList.value
+    ): String? {
+        val occupiedWithAvatar = rooms.filter { room ->
+            com.kosin.app.core.util.RoomStatusUtils.isOccupied(room.status) &&
+                com.kosin.app.core.util.TenantAvatarUtils.normalizeRemoteAvatarUrl(room.tenantAvatarUrl) != null
+        }
+        val avatarByUid = occupiedWithAvatar
+            .mapNotNull { room ->
+                room.tenantUid.trim().takeIf { it.isNotBlank() }?.let { it to room.tenantAvatarUrl }
+            }
+            .toMap()
+        val avatarByRoomId = occupiedWithAvatar.associate { it.id to it.tenantAvatarUrl }
+        val avatarByNameLower = occupiedWithAvatar
+            .mapNotNull { room ->
+                room.tenantName?.trim()?.lowercase(java.util.Locale.ROOT)
+                    ?.takeIf { it.isNotBlank() }
+                    ?.let { it to room.tenantAvatarUrl }
+            }
+            .toMap()
+
+        return com.kosin.app.core.util.TenantAvatarUtils.resolveTenantAvatarUrl(
+            directAvatarUrl = directAvatarUrl,
+            tenantUid = tenantUid,
+            roomId = roomId,
+            tenantName = tenantName,
+            avatarByUid = avatarByUid,
+            avatarByRoomId = avatarByRoomId,
+            avatarByNameLower = avatarByNameLower
+        )
     }
 
     fun refreshOwnerInvoices() {
@@ -915,6 +1046,31 @@ class OwnerViewModel @Inject constructor(
                             if (!roomFacs.isNullOrEmpty()) {
                                 facilities = roomFacs
                             }
+                            val localAvatar = TenantAvatarUtils.normalizeRemoteAvatarUrl(profile?.avatarUrl)
+                            val remoteRoomAvatar = TenantAvatarUtils.normalizeRemoteAvatarUrl(roomSnap.getString("tenantAvatarUrl"))
+                            if (localAvatar != null && localAvatar != remoteRoomAvatar) {
+                                try {
+                                    firestore.collection("properties").document(propId)
+                                        .collection("rooms").document(roomId)
+                                        .update(
+                                            mapOf(
+                                                "status" to "occupied",
+                                                "tenantAvatarUrl" to localAvatar
+                                            )
+                                        ).await()
+                                    if (housing.roomCode.isNotBlank()) {
+                                        firestore.collection("room_codes").document(housing.roomCode.trim())
+                                            .update(
+                                                mapOf(
+                                                    "status" to "occupied",
+                                                    "tenantAvatarUrl" to localAvatar
+                                                )
+                                            ).await()
+                                    }
+                                } catch (e: CancellationException) {
+                                    throw e
+                                } catch (_: Exception) {}
+                            }
                         }
                     } catch (e: CancellationException) {
                         throw e
@@ -1094,6 +1250,7 @@ class OwnerViewModel @Inject constructor(
             kosName = getString("kosName").orEmpty(),
             kosAddress = getString("kosAddress").orEmpty(),
             kosImageUrl = getString("kosImageUrl").orEmpty(),
+            tenantAvatarUrl = getString("tenantAvatarUrl")?.ifBlank { null },
             updatedAt = getLong("updatedAt") ?: 0L
         )
     }
@@ -1184,15 +1341,27 @@ class OwnerViewModel @Inject constructor(
 
     fun updateUserAvatar(avatarUrl: String, onComplete: () -> Unit = {}) {
         viewModelScope.launch {
-            val current = sessionManager.userSession.firstOrNull() ?: UserProfile()
-            val updated = current.copy(avatarUrl = if (avatarUrl.isBlank()) null else avatarUrl)
-            sessionManager.saveSession(updated)
-            val uid = firebaseAuth.currentUser?.uid ?: current.id
+            val cleanUrl = avatarUrl.trim()
+            val normalizedAvatar = TenantAvatarUtils.normalizeRemoteAvatarUrl(cleanUrl)
+            val uid = firebaseAuth.currentUser?.uid ?: currentProfile.value?.id.orEmpty()
+
+            authRepository.updateUserAvatar(cleanUrl)
+
             if (uid.isNotBlank()) {
-                try {
-                    firestore.collection("users").document(uid).update("avatarUrl", avatarUrl).await()
-                } catch (e: Exception) {
-                    Log.w(TAG, "Update avatar to Firestore notice: ${e.message}")
+                _roomsList.value = _roomsList.value.map { room ->
+                    if (room.tenantUid == uid) room.copy(tenantAvatarUrl = normalizedAvatar) else room
+                }
+                ownerRoomsByProperty.keys.toList().forEach { key ->
+                    val list = ownerRoomsByProperty[key] ?: return@forEach
+                    ownerRoomsByProperty[key] = list.map { room ->
+                        if (room.tenantUid == uid) room.copy(tenantAvatarUrl = normalizedAvatar) else room
+                    }
+                }
+                _invoicesList.value = _invoicesList.value.map { inv ->
+                    if (inv.tenantUid == uid) inv.copy(tenantAvatarUrl = normalizedAvatar) else inv
+                }
+                _complaintsList.value = _complaintsList.value.map { comp ->
+                    if (comp.tenantUid == uid) comp.copy(tenantAvatarUrl = normalizedAvatar) else comp
                 }
             }
             onComplete()
@@ -1987,6 +2156,8 @@ class OwnerViewModel @Inject constructor(
             val firestoreStatus = toFirestoreRoomStatus(normalizedUiStatus)
             val finalTenantName = if (normalizedUiStatus == "Terisi") (tenantName ?: existing?.tenantName) else null
             val finalTenantPhone = if (normalizedUiStatus == "Terisi") (tenantPhone ?: existing?.tenantPhone) else null
+            val finalTenantUid = if (normalizedUiStatus == "Terisi") existing?.tenantUid.orEmpty() else ""
+            val finalTenantAvatar = if (normalizedUiStatus == "Terisi") existing?.tenantAvatarUrl else null
             val effectiveCode = roomCode ?: existing?.roomCode
 
             try {
@@ -1996,7 +2167,9 @@ class OwnerViewModel @Inject constructor(
                     "status" to firestoreStatus,
                     "facilities" to facilities,
                     "tenantName" to (finalTenantName ?: ""),
-                    "tenantPhone" to (finalTenantPhone ?: "")
+                    "tenantPhone" to (finalTenantPhone ?: ""),
+                    "tenantUid" to finalTenantUid,
+                    "tenantAvatarUrl" to (finalTenantAvatar ?: "")
                 )
                 if (uploadedUrl != null) updateMap["imageUrl"] = uploadedUrl
                 if (effectiveCode != null) updateMap["roomCode"] = effectiveCode
@@ -2013,7 +2186,9 @@ class OwnerViewModel @Inject constructor(
                                 "status" to firestoreStatus,
                                 "facilities" to facilities,
                                 "tenantName" to (finalTenantName ?: ""),
-                                "tenantPhone" to (finalTenantPhone ?: "")
+                                "tenantPhone" to (finalTenantPhone ?: ""),
+                                "tenantUid" to finalTenantUid,
+                                "tenantAvatarUrl" to (finalTenantAvatar ?: "")
                             ),
                             SetOptions.merge()
                         ).await()
@@ -2031,6 +2206,8 @@ class OwnerViewModel @Inject constructor(
                         imageUrl = finalImageUrl,
                         tenantName = finalTenantName,
                         tenantPhone = finalTenantPhone,
+                        tenantUid = finalTenantUid,
+                        tenantAvatarUrl = finalTenantAvatar,
                         roomCode = effectiveCode.orEmpty()
                     )
                     current[index] = updated
@@ -2234,10 +2411,13 @@ class OwnerViewModel @Inject constructor(
                 onError("Kamar ini sudah terisi oleh penghuni lain.")
                 return
             }
+            val tenantAvatar = TenantAvatarUtils.normalizeRemoteAvatarUrl(currentProfile.value?.avatarUrl)
             val updatedRoom = room.copy(
                 status = "Terisi",
                 tenantName = tenantName,
-                tenantPhone = tenantPhone
+                tenantPhone = tenantPhone,
+                tenantUid = authUid,
+                tenantAvatarUrl = tenantAvatar
             )
 
             viewModelScope.launch {
@@ -2249,7 +2429,8 @@ class OwnerViewModel @Inject constructor(
                                 "status" to "occupied",
                                 "tenantUid" to authUid,
                                 "tenantName" to tenantName,
-                                "tenantPhone" to tenantPhone
+                                "tenantPhone" to tenantPhone,
+                                "tenantAvatarUrl" to (tenantAvatar ?: "")
                             )
                         ).await()
                     current[index] = updatedRoom
@@ -2396,11 +2577,14 @@ class OwnerViewModel @Inject constructor(
                     val ownerId = propSnap.getString("ownerId").orEmpty()
                         .ifBlank { codeSnap.getString("ownerId").orEmpty() }
 
+                    val profileAvatar = TenantAvatarUtils.normalizeRemoteAvatarUrl(curProfile.avatarUrl)
+
                     val roomClaimUpdate = mutableMapOf<String, Any>(
                         "status" to "occupied",
                         "tenantUid" to authUser.uid,
                         "tenantName" to profileName,
                         "tenantPhone" to cleanPhone,
+                        "tenantAvatarUrl" to (profileAvatar ?: ""),
                         "roomCode" to cleanCode
                     )
                     if (rPrice > 0) {
@@ -2420,7 +2604,8 @@ class OwnerViewModel @Inject constructor(
                             "status" to "occupied",
                             "tenantUid" to authUser.uid,
                             "tenantName" to profileName,
-                            "tenantPhone" to cleanPhone
+                            "tenantPhone" to cleanPhone,
+                            "tenantAvatarUrl" to (profileAvatar ?: "")
                         )
                         tx.set(codeRef, codeClaimUpdate, SetOptions.merge())
                     }
@@ -2434,6 +2619,8 @@ class OwnerViewModel @Inject constructor(
                         status = "Terisi",
                         tenantName = profileName,
                         tenantPhone = cleanPhone,
+                        tenantUid = authUser.uid,
+                        tenantAvatarUrl = profileAvatar,
                         kosName = resolvedPropName,
                         facilities = rFac
                     )
@@ -2786,6 +2973,7 @@ class OwnerViewModel @Inject constructor(
                     kosName = kosName,
                     kosAddress = housing.kosAddress,
                     kosImageUrl = housing.kosImageUrl,
+                    tenantAvatarUrl = TenantAvatarUtils.normalizeRemoteAvatarUrl(profile?.avatarUrl),
                     updatedAt = nowMs
                 )
 
@@ -2814,6 +3002,7 @@ class OwnerViewModel @Inject constructor(
                     "kosName" to submittedInvoice.kosName,
                     "kosAddress" to submittedInvoice.kosAddress,
                     "kosImageUrl" to submittedInvoice.kosImageUrl,
+                    "tenantAvatarUrl" to (submittedInvoice.tenantAvatarUrl ?: ""),
                     "updatedAt" to nowMs
                 )
                 firestore.collection("invoices").document(invoiceId).set(invoicePayload).await()
@@ -3234,6 +3423,7 @@ class OwnerViewModel @Inject constructor(
                     tenantUid = tenantUid,
                     tenantName = profile?.fullName?.ifBlank { "Penghuni" } ?: "Penghuni",
                     tenantPhone = housing.tenantPhone.ifBlank { profile?.phone.orEmpty() },
+                    tenantAvatarUrl = TenantAvatarUtils.normalizeRemoteAvatarUrl(profile?.avatarUrl),
                     title = cleanTitle,
                     description = cleanDesc,
                     imageUrl = uploadedImageUrl,
@@ -3255,6 +3445,7 @@ class OwnerViewModel @Inject constructor(
                     "tenantUid" to complaintItem.tenantUid,
                     "tenantName" to complaintItem.tenantName,
                     "tenantPhone" to complaintItem.tenantPhone,
+                    "tenantAvatarUrl" to (complaintItem.tenantAvatarUrl ?: ""),
                     "title" to complaintItem.title,
                     "description" to complaintItem.description,
                     "imageUrl" to (complaintItem.imageUrl ?: ""),
@@ -3362,6 +3553,7 @@ class OwnerViewModel @Inject constructor(
             tenantUid = getString("tenantUid").orEmpty(),
             tenantName = getString("tenantName").orEmpty().ifBlank { "Penghuni" },
             tenantPhone = getString("tenantPhone").orEmpty(),
+            tenantAvatarUrl = getString("tenantAvatarUrl")?.ifBlank { null },
             title = title,
             description = description,
             imageUrl = rawImg,
@@ -3378,6 +3570,7 @@ class OwnerViewModel @Inject constructor(
         tenantRoomListener?.remove()
         ownerInvoicesByOwnerListener?.remove()
         tenantInvoicesListener?.remove()
+        clearOwnerRoomListeners()
         super.onCleared()
     }
 }

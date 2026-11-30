@@ -91,9 +91,11 @@ fun OwnerInvoicesScreen(
     val context = LocalContext.current
     val invoices by viewModel.invoicesList.collectAsState()
     val properties by viewModel.ownerProperties.collectAsState()
+    val roomsList by viewModel.roomsList.collectAsState()
 
     androidx.compose.runtime.LaunchedEffect(Unit) {
         viewModel.refreshOwnerInvoices()
+        viewModel.refreshOwnerContacts()
     }
 
     val hasMultipleProperties = properties.size > 1
@@ -511,8 +513,16 @@ fun OwnerInvoicesScreen(
             }
         } else {
             items(filteredInvoices, key = { it.id }) { inv ->
+                val tenantAvatarUrl = viewModel.resolveTenantAvatar(
+                    directAvatarUrl = inv.tenantAvatarUrl,
+                    tenantUid = inv.tenantUid,
+                    roomId = inv.roomId,
+                    tenantName = inv.tenantName,
+                    rooms = roomsList
+                )
                 InvoiceCardItem(
                     invoice = inv,
+                    avatarUrl = tenantAvatarUrl,
                     onDetailClick = {
                         onNavigateToVerification(inv.id)
                     }
@@ -835,6 +845,7 @@ private fun InvoiceSummaryStatCard(
 @Composable
 private fun InvoiceCardItem(
     invoice: OwnerInvoiceItem,
+    avatarUrl: String? = null,
     onDetailClick: () -> Unit
 ) {
     val (badgeBg, badgeText) = when (invoice.status.lowercase()) {
@@ -859,22 +870,17 @@ private fun InvoiceCardItem(
                 .padding(14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Avatar Bulat Berbingkai Ungu
-            Box(
-                modifier = Modifier
-                    .size(54.dp)
-                    .clip(CircleShape)
-                    .background(Color(0xFFF9F7FF))
-                    .border(2.dp, PrimaryPurple, CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Person,
-                    contentDescription = null,
-                    tint = PrimaryPurple,
-                    modifier = Modifier.size(28.dp)
-                )
-            }
+            // Avatar Foto Profil Penghuni
+            com.kosin.app.core.components.TenantAvatarBadge(
+                name = invoice.tenantName,
+                avatarUrl = avatarUrl,
+                size = 54.dp,
+                backgroundColor = Color(0xFFF9F7FF),
+                borderColor = PrimaryPurple,
+                borderWidth = 2.dp,
+                textColor = PrimaryPurple,
+                fontSize = 20.sp
+            )
 
             Spacer(modifier = Modifier.width(14.dp))
 

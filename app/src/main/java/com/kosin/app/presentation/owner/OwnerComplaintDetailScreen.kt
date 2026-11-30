@@ -124,15 +124,28 @@ fun OwnerComplaintDetailScreen(
     val context = LocalContext.current
     val complaints by viewModel.complaintsList.collectAsState()
     val tenantComplaints by viewModel.tenantComplaintsList.collectAsState()
+    val roomsList by viewModel.roomsList.collectAsState()
 
     LaunchedEffect(complaintId) {
         if (viewModel.getComplaintById(complaintId) == null) {
             viewModel.fetchComplaintById(complaintId)
         }
+        viewModel.refreshOwnerContacts()
     }
 
     val complaint = remember(complaintId, complaints, tenantComplaints) {
         viewModel.getComplaintById(complaintId)
+    }
+    val tenantAvatarUrl = remember(complaint, roomsList) {
+        complaint?.let {
+            viewModel.resolveTenantAvatar(
+                directAvatarUrl = it.tenantAvatarUrl,
+                tenantUid = it.tenantUid,
+                roomId = it.roomId,
+                tenantName = it.tenantName,
+                rooms = roomsList
+            )
+        }
     }
 
     var showCompleteDialog by remember { mutableStateOf(false) }
@@ -446,20 +459,15 @@ fun OwnerComplaintDetailScreen(
                                     .padding(horizontal = 16.dp, vertical = 14.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(44.dp)
-                                        .clip(CircleShape)
-                                        .background(DetailSoftButtonBg),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Person,
-                                        contentDescription = null,
-                                        tint = DetailPrimaryPurple,
-                                        modifier = Modifier.size(22.dp)
-                                    )
-                                }
+                                com.kosin.app.core.components.TenantAvatarBadge(
+                                    name = complaint.tenantName,
+                                    avatarUrl = tenantAvatarUrl,
+                                    size = 44.dp,
+                                    backgroundColor = DetailSoftButtonBg,
+                                    borderColor = DetailPrimaryPurple.copy(alpha = 0.25f),
+                                    textColor = DetailPrimaryPurple,
+                                    fontSize = 17.sp
+                                )
 
                                 Spacer(modifier = Modifier.width(12.dp))
 

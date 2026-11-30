@@ -361,7 +361,7 @@
         </div>
         <div class="topbar-meta">
           Aplikasi: <code>com.kosin.app</code> (v1.0.0, API 26&ndash;35) &bull; Pembaruan: 30 November 2026 &bull;
-          Baseline Git: <code>67aba67</code> (+ Sesi 5&ndash;7 Sinkronisasi, CTA WA, &amp; Multi-Kampus Madiun) &bull;
+          Baseline Git: <code>bf14d65</code> (+ Sesi 8 Kontak Penghuni &amp; Sinkronisasi Foto Profil) &bull;
           Acuan: <a href="./QA_AUDIT_REPORT.html" style="color:#ffffff; text-decoration:underline;">QA_AUDIT_REPORT</a> &amp;
           <a href="./POST_AUDIT_HANDOFF_PROMPT.md" style="color:#ffffff; text-decoration:underline;">POST_AUDIT_HANDOFF_PROMPT.md</a>
         </div>
@@ -550,6 +550,21 @@
           <li><strong>Verifikasi Aktual:</strong> Menambah 5 unit test JVM di <code>CampusLocationUtilsTest.kt</code>. <code>.\gradlew.bat testDebugUnitTest assembleDebug --offline --no-daemon --console=plain</code> &rarr; <strong>BUILD SUCCESSFUL in 2m 38s</strong> (51 task: 17 executed, 34 up-to-date); JUnit XML total <strong>25/25 passed, 0 failed, 0 skipped</strong> (<code>SecurityHardeningTest</code> 5/5 + <code>CampusLocationUtilsTest</code> 5/5 + <code>Fase3ValidationAndFilterTest</code> 4/4 + <code>Fase4UiAndHardeningTest</code> 3/3 + <code>RoomStatsAndStatusTest</code> 8/8).</li>
         </ul>
       </div>
+
+      <div class="batch-block">
+        <div class="batch-header">
+          <div>
+            <strong>Sesi 8 (Working Tree Pasca <code>bf14d65</code>) &mdash; Daftar Kontak Langsung Penghuni &amp; Sinkronisasi Foto Profil (PP) ke Pengelola Kos</strong>
+          </div>
+          <span class="badge st-done">BUILD + UNIT TEST 28/28 LULUS</span>
+        </div>
+        <ul>
+          <li><strong>Halaman Hubungi Penghuni Langsung:</strong> Merancang ulang <code>OwnerChatListScreen.kt</code> (menghapus daftar isi pesan, tab <em>Semua/Belum Dibaca/Sudah Dibaca/Pengaduan</em>, filter sheet, &amp; pop-up terpisah); mengganti pencarian menjadi <em>"Cari nomor telepon atau nama penghuni..."</em> (<code>matchesTenantContactQuery</code> mendukung awalan <code>08</code> &amp; <code>+62</code>) dan langsung merender <strong>DAFTAR PENGHUNI KOS</strong> berisi foto profil, nama, badge kamar, nama kos, nomor HP, &amp; tombol WhatsApp.</li>
+          <li><strong>Sinkronisasi Foto Profil Lintas Perangkat (Sesuai <code>firestore.rules</code>):</strong> Memperbarui <code>AuthRepository.kt</code> (<code>updateUserAvatar</code> &rarr; <code>syncTenantAvatarToLinkedRecords</code>), <code>SessionManager.kt</code>, &amp; <code>OwnerViewModel.kt</code> (<code>observeOwnerRooms</code>, <code>loadTenantData</code> auto-backfill, <code>tenantContacts</code>, <code>refreshOwnerContacts</code>, &amp; <code>resolveTenantAvatar</code>) untuk menyebarkan <code>tenantAvatarUrl</code> ke dokumen kamar <code>rooms</code>, <code>room_codes</code>, dan tagihan <code>invoices</code> yang belum lunas.</li>
+          <li><strong>Avatar Asli di Seluruh Halaman Pengelola:</strong> Menambah <code>TenantAvatarUtils.kt</code> &amp; <code>TenantAvatarBadge.kt</code> lalu memasangnya di <code>OwnerChatListScreen.kt</code>, <code>OwnerDashboardScreen.kt</code>, <code>OwnerInvoicesScreen.kt</code>, <code>OwnerPaymentVerificationScreen.kt</code>, <code>OwnerComplaintsScreen.kt</code>, <code>OwnerComplaintDetailScreen.kt</code>, &amp; <code>OwnerRoomsScreen.kt</code>.</li>
+          <li><strong>Verifikasi Aktual:</strong> Menambah 3 unit test JVM di <code>TenantAvatarUtilsTest.kt</code>. <code>.\gradlew.bat testDebugUnitTest assembleDebug --offline --no-daemon --console=plain</code> &rarr; <strong>BUILD SUCCESSFUL in 3m 37s</strong> (51 task: 21 executed, 30 up-to-date); JUnit XML total <strong>28/28 passed, 0 failed, 0 skipped</strong> (<code>SecurityHardeningTest</code> 5/5 + <code>CampusLocationUtilsTest</code> 5/5 + <code>Fase3ValidationAndFilterTest</code> 4/4 + <code>Fase4UiAndHardeningTest</code> 3/3 + <code>RoomStatsAndStatusTest</code> 8/8 + <code>TenantAvatarUtilsTest</code> 3/3).</li>
+        </ul>
+      </div>
     </section>
 
     <section class="card">
@@ -657,9 +672,9 @@
       <div class="step-row">
         <div class="step-num">1</div>
         <div>
-          <strong>Seluruh Perbaikan Kode Aplikasi Selesai (Fase 1&ndash;4 + Sesi 5&ndash;7)</strong>
+          <strong>Seluruh Perbaikan Kode Aplikasi Selesai (Fase 1&ndash;4 + Sesi 5&ndash;8)</strong>
           <p style="color: var(--muted); font-size: 12.5px; margin-top: 2px;">
-            Seluruh <strong>58 temuan kode</strong> sisi klien telah ditangani (<strong>54 SELESAI</strong>, <strong>4 PARSIAL sisi Console/Server</strong>, <strong>0 BELUM</strong>), dengan 25/25 unit test JVM &amp; <code>assembleDebug</code> lulus setelah pembaruan Sesi 7 (<code>minifyReleaseWithR8</code> lulus pada pass Fase 4).
+            Seluruh <strong>58 temuan kode</strong> sisi klien telah ditangani (<strong>54 SELESAI</strong>, <strong>4 PARSIAL sisi Console/Server</strong>, <strong>0 BELUM</strong>), dengan 28/28 unit test JVM &amp; <code>assembleDebug</code> lulus setelah pembaruan Sesi 8 (<code>minifyReleaseWithR8</code> lulus pada pass Fase 4).
           </p>
         </div>
       </div>

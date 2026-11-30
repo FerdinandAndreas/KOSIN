@@ -344,19 +344,127 @@ class AuthRepository @Inject constructor(
     }
 
     suspend fun updateUserAvatar(avatarUrl: String) = withContext(Dispatchers.IO) {
-        val current = currentSession.firstOrNull() ?: return@withContext
-        val updated = current.copy(avatarUrl = if (avatarUrl.isBlank()) null else avatarUrl)
-        sessionManager.saveSession(updated)
-        val uid = if (current.id.isNotBlank()) current.id else firebaseAuth.currentUser?.uid
+        val current = currentSession.firstOrNull()
+        val uid = current?.id?.takeIf { it.isNotBlank() } ?: firebaseAuth.currentUser?.uid
+        val cleanUrl = avatarUrl.trim()
+        if (current != null) {
+            val updated = current.copy(avatarUrl = cleanUrl.ifBlank { null })
+            sessionManager.saveSession(updated)
+        }
         if (!uid.isNullOrBlank()) {
             try {
-                firestore.collection("users").document(uid).update("avatarUrl", avatarUrl).await()
+                firestore.collection("users").document(uid).update("avatarUrl", cleanUrl).await()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.w(TAG, "Update avatar in Firestore notice: ${e.message}")
             }
+            syncTenantAvatarToLinkedRecords(uid, cleanUrl)
         }
+    }
+
+    /**
+     * Menyebarkan pembaruan foto profil ke dokumen kamar, room_code, dan tagihan terbuka milik penghuni
+     * agar akun pemilik kos selalu menerima foto terbaru tanpa melanggar aturan privasi /users/{uid}.
+     */
+    private suspend fun syncTenantAvatarToLinkedRecords(uid: String, avatarUrl: String) {
+        data class RoomTarget(val propertyId: String, val roomId: String, val roomCode: String)
+
+        val targets = linkedMapOf<String, RoomTarget>()
+        try {
+            val housing = sessionManager.getTenantHousingContext()
+            if (housing.propertyId.isNotBlank() && housing.roomId.isNotBlank()) {
+                targets["${housing.propertyId}/${housing.roomId}"] = RoomTarget(
+                    propertyId = housing.propertyId,
+                    roomId = housing.roomId,
+                    roomCode = housing.roomCode
+                )
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {}
+
+        try {
+            val occupiedRooms = firestore.collectionGroup("rooms")
+                .whereEqualTo("tenantUid", uid)
+                .get()
+                .await()
+            for (doc in occupiedRooms.documents) {
+                val propId = doc.getString("propertyId").orEmpty()
+                    .ifBlank { doc.reference.parent.parent?.id.orEmpty() }
+                val roomId = doc.id
+                val code = doc.getString("roomCode").orEmpty()
+                if (propId.isNotBlank() && roomId.isNotBlank()) {
+                    val key = "$propId/$roomId"
+                    val existingCode = targets[key]?.roomCode.orEmpty()
+                    targets[key] = RoomTarget(
+                        propertyId = propId,
+                        roomId = roomId,
+                        roomCode = code.ifBlank { existingCode }
+                    )
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Query room untuk sinkronisasi foto profil notice: ${e.message}")
+        }
+
+        val roomCodes = linkedSetOf<String>()
+        targets.values.forEach { target ->
+            if (target.roomCode.isNotBlank()) roomCodes.add(target.roomCode)
+            try {
+                firestore.collection("properties").document(target.propertyId)
+                    .collection("rooms").document(target.roomId)
+                    .update(
+                        mapOf(
+                            "status" to "occupied",
+                            "tenantAvatarUrl" to avatarUrl
+                        )
+                    )
+                    .await()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Sinkronisasi avatar kamar ${target.roomId} notice: ${e.message}")
+            }
+        }
+
+        roomCodes.forEach { code ->
+            try {
+                val codeRef = firestore.collection("room_codes").document(code)
+                val codeSnap = codeRef.get().await()
+                if (codeSnap.exists() && codeSnap.getString("tenantUid") == uid) {
+                    codeRef.update(
+                        mapOf(
+                            "status" to "occupied",
+                            "tenantAvatarUrl" to avatarUrl
+                        )
+                    ).await()
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {}
+        }
+
+        try {
+            val invSnap = firestore.collection("invoices")
+                .whereEqualTo("tenantUid", uid)
+                .get()
+                .await()
+            for (invDoc in invSnap.documents) {
+                val status = invDoc.getString("status").orEmpty()
+                if (!status.equals("Lunas", ignoreCase = true)) {
+                    try {
+                        invDoc.reference.update("tenantAvatarUrl", avatarUrl).await()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {}
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {}
     }
 
     private suspend fun fetchProfileFromFirestore(userId: String, email: String): UserProfile {

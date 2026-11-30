@@ -798,11 +798,15 @@ private fun RoomCardRowItem(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Person,
-                            contentDescription = null,
-                            tint = Color(0xFFF97316),
-                            modifier = Modifier.size(13.dp)
+                        com.kosin.app.core.components.TenantAvatarBadge(
+                            name = room.tenantName.orEmpty(),
+                            avatarUrl = room.tenantAvatarUrl,
+                            size = 18.dp,
+                            backgroundColor = Color(0xFFFFEDD5),
+                            borderColor = Color(0xFFF97316).copy(alpha = 0.45f),
+                            borderWidth = 0.8.dp,
+                            textColor = Color(0xFFD97706),
+                            fontSize = 9.sp
                         )
                         Text(
                             text = "Dihuni: ${room.tenantName}",
