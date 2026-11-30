@@ -99,18 +99,26 @@ fun TenantPaymentDetailScreen(
     val context = LocalContext.current
     val currentProfile by viewModel.currentProfile.collectAsState()
     val housingContext by viewModel.tenantHousingContext.collectAsState()
+    val housingDetails by viewModel.tenantHousingDetails.collectAsState()
     val tenantBillStatus by viewModel.tenantBillStatus.collectAsState()
     val tenantCurrentInvoice by viewModel.tenantCurrentInvoice.collectAsState()
     val isSubmitting by viewModel.isPaymentSubmitting.collectAsState()
 
-    val kosName = housingContext.kosName.ifBlank { currentProfile?.currentKosName.orEmpty() }.ifBlank { "Hunian Kos" }
-    val roomName = housingContext.roomName.ifBlank { currentProfile?.currentRoomName.orEmpty() }.ifBlank { "-" }
-    val kosAddress = housingContext.kosAddress.ifBlank {
+    val kosName = housingDetails.kosName.ifBlank { housingContext.kosName }.ifBlank { currentProfile?.currentKosName.orEmpty() }.ifBlank { "Hunian Kos" }
+    val roomName = housingDetails.roomName.ifBlank { housingContext.roomName }.ifBlank { currentProfile?.currentRoomName.orEmpty() }.ifBlank { "-" }
+    val kosAddress = housingDetails.kosAddress.ifBlank {
+        housingContext.kosAddress
+    }.ifBlank {
         tenantCurrentInvoice?.kosAddress.orEmpty()
     }.ifBlank { "Alamat hunian belum tersedia" }
-    val billAmount = tenantCurrentInvoice?.amountIdr?.takeIf { it > 0 }?.let {
-        CurrencyUtils.formatRupiah(it)
-    } ?: "Belum ditentukan"
+    val effectiveAmountIdr = tenantCurrentInvoice?.amountIdr?.takeIf { it > 0 }
+        ?: housingDetails.rentPriceIdr.takeIf { it > 0 }
+        ?: housingContext.rentPriceIdr
+    val billAmount = if (effectiveAmountIdr > 0) {
+        CurrencyUtils.formatRupiah(effectiveAmountIdr)
+    } else {
+        "Belum ditentukan"
+    }
     val fullDueDate = tenantCurrentInvoice?.dueDate?.ifBlank { "-" } ?: "-"
     val dueParts = fullDueDate.trim().split(" ")
     val dueDateText = if (dueParts.size >= 3) dueParts.dropLast(1).joinToString(" ") else fullDueDate

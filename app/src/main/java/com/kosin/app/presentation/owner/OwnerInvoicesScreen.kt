@@ -92,6 +92,10 @@ fun OwnerInvoicesScreen(
     val invoices by viewModel.invoicesList.collectAsState()
     val properties by viewModel.ownerProperties.collectAsState()
 
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        viewModel.refreshOwnerInvoices()
+    }
+
     val hasMultipleProperties = properties.size > 1
 
     var selectedFilterTab by remember { mutableStateOf("Semua") }
@@ -147,7 +151,7 @@ fun OwnerInvoicesScreen(
 
     val countUnpaid = filteredInvoices.count { it.status.equals("Belum dibayar", true) }
     val countWaiting = filteredInvoices.count { it.status.equals("Menunggu", true) }
-    val countPaid = filteredInvoices.count { it.status.equals("Lunas", true) }.let { if (it > 0) it else 12 }
+    val countPaid = filteredInvoices.count { it.status.equals("Lunas", true) }
 
     LazyColumn(
         modifier = modifier
@@ -481,14 +485,40 @@ fun OwnerInvoicesScreen(
         }
 
         // 6. Daftar Kartu Tagihan (Figma Image #19)
-        items(filteredInvoices, key = { it.id }) { inv ->
-            InvoiceCardItem(
-                invoice = inv,
-                onDetailClick = {
-                    onNavigateToVerification(inv.id)
+        if (filteredInvoices.isEmpty()) {
+            item {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp)
+                        .border(1.dp, BorderCard, RoundedCornerShape(18.dp)),
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                ) {
+                    Text(
+                        text = "Belum ada pembayaran atau tagihan dari penghuni pada filter ini.",
+                        fontFamily = PlusJakartaSansFamily,
+                        fontSize = 13.sp,
+                        color = TextMuted,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 22.dp)
+                    )
                 }
-            )
-            Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(12.dp))
+            }
+        } else {
+            items(filteredInvoices, key = { it.id }) { inv ->
+                InvoiceCardItem(
+                    invoice = inv,
+                    onDetailClick = {
+                        onNavigateToVerification(inv.id)
+                    }
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+            }
         }
 
         // 7. Bottom Banner: "Bukti Pembayaran Tersedia" (Figma Image #19)
@@ -544,7 +574,8 @@ fun OwnerInvoicesScreen(
 
                     Button(
                         onClick = {
-                            val firstWaiting = invoices.firstOrNull { it.status.equals("Menunggu", true) } ?: invoices.firstOrNull()
+                            val firstWaiting = filteredInvoices.firstOrNull { it.status.equals("Menunggu", true) }
+                                ?: filteredInvoices.firstOrNull()
                             if (firstWaiting != null) {
                                 onNavigateToVerification(firstWaiting.id)
                             } else {

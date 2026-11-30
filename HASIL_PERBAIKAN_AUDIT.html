@@ -360,8 +360,8 @@
           <span class="pill-header">Single Living Ledger</span>
         </div>
         <div class="topbar-meta">
-          Aplikasi: <code>com.kosin.app</code> (v1.0.0, API 26&ndash;35) &bull; Pembaruan: 29 November 2026 &bull;
-          Baseline Git: <code>e848eb8</code> (+ penyesuaian peta &amp; navbar) &bull;
+          Aplikasi: <code>com.kosin.app</code> (v1.0.0, API 26&ndash;35) &bull; Pembaruan: 30 November 2026 &bull;
+          Baseline Git: <code>67aba67</code> (+ Sesi 5&ndash;6 Sinkronisasi Lintas Perangkat &amp; CTA WA) &bull;
           Acuan: <a href="./QA_AUDIT_REPORT.html" style="color:#ffffff; text-decoration:underline;">QA_AUDIT_REPORT</a> &amp;
           <a href="./POST_AUDIT_HANDOFF_PROMPT.md" style="color:#ffffff; text-decoration:underline;">POST_AUDIT_HANDOFF_PROMPT.md</a>
         </div>
@@ -507,6 +507,34 @@
           <li><code>SEC-10</code>, <code>SEC-11</code>, <code>BUG-14</code>, &amp; Unit Test &rarr; Menambah <code>AppLogger.kt</code> (<code>BuildConfig.DEBUG</code>), <a href="./app/proguard-rules.pro">app/proguard-rules.pro</a>, serta <code>isMinifyEnabled = true</code> &amp; <code>isShrinkResources = true</code> pada <code>app/build.gradle.kts</code>; menghapus 4 DTO Supabase usang + <code>SearchInputBar.kt</code> + <code>resolveBannerAsset</code>; mengisolasi fallback <code>whereIn</code> pada <code>loadOwnerInvoices</code> di <code>OwnerViewModel.kt</code> agar sinkronisasi tagihan lintas perangkat tetap aman saat <code>firestore.rules</code> aktif; menambah <code>Fase4UiAndHardeningTest.kt</code> (3 unit test). Verifikasi <code>.\gradlew.bat testDebugUnitTest assembleDebug --offline --no-daemon --console=plain</code> pasca penyesuaian terakhir &rarr; <strong>BUILD SUCCESSFUL in 1m 56s</strong> (51 task: 19 executed, 32 up-to-date); JUnit XML total <strong>14/14 passed, 0 failed, 0 skipped</strong> (<code>minifyReleaseWithR8</code> lulus pada pass Sesi 4). Uji emulator &amp; deploy Firebase Console belum dijalankan.</li>
         </ul>
       </div>
+
+      <div class="batch-block">
+        <div class="batch-header">
+          <div>
+            <strong>Sesi 5 (Working Tree Pasca <code>67aba67</code>) &mdash; Sinkronisasi Harga Sewa Penghuni &amp; Pencabutan Sesi Saat Kamar Dihapus</strong>
+          </div>
+          <span class="badge st-done">BUILD + UNIT TEST 17/17 LULUS</span>
+        </div>
+        <ul>
+          <li><strong>Harga Sewa &amp; Scoping Tagihan:</strong> Menambah <code>resolveEffectiveRoomPrice</code> &amp; <code>matchesActiveRoomInvoice</code> di <code>RoomStatusUtils.kt</code>; menyimpan <code>rentPriceIdr</code> pada <code>TenantHousingContext</code> (<code>SessionManager.kt</code>); menghapus seluruh fallback fiktif <code>750000</code> (<code>OwnerViewModel.kt</code>, <code>SessionManager.kt</code>, <code>OwnerEditRoomScreen.kt</code>); menyinkronkan tarif kamar standar saat <code>updateProperty()</code>; memfilter tagihan Penghuni khusus kamar/properti aktif agar invoice lama <code>750rb</code> tidak menimpa kos baru (mis. 5,4 juta); serta memperbarui tampilan harga &amp; info pengelola di <code>TenantDashboardScreen</code>, <code>TenantBillsScreen</code>, <code>TenantHousingInfoScreen</code>, &amp; <code>TenantPaymentDetailScreen</code>.</li>
+          <li><strong>Pencabutan Sesi Otomatis Saat Kamar Dihapus:</strong> Menambah <code>verifyActiveTenantConnection()</code>, listener real-time <code>observeTenantRoomMembership()</code>, &amp; <code>revokeDeletedTenantSession()</code> di <code>OwnerViewModel.kt</code>, <code>removeRoomFromRegistry()</code> di <code>SessionManager.kt</code>, serta observer <code>tenantKickedNotice</code> di <code>MainActivity.kt</code> agar perangkat Penghuni otomatis keluar ke Beranda saat kamar/properti dihapus oleh pengelola.</li>
+          <li><strong>Verifikasi Aktual:</strong> Menambah 3 unit test JVM baru di <code>RoomStatsAndStatusTest.kt</code>. <code>.\gradlew.bat testDebugUnitTest assembleDebug --offline --no-daemon --console=plain</code> &rarr; <strong>BUILD SUCCESSFUL in 3m 32s</strong> (51 task: 19 executed, 32 up-to-date); JUnit XML total <strong>17/17 passed, 0 failed, 0 skipped</strong> (<code>SecurityHardeningTest</code> 5/5 + <code>Fase3ValidationAndFilterTest</code> 4/4 + <code>Fase4UiAndHardeningTest</code> 3/3 + <code>RoomStatsAndStatusTest</code> 5/5). Uji lintas 2 perangkat fisik pasca perubahan ini menunggu Anda jalankan di HP.</li>
+        </ul>
+      </div>
+
+      <div class="batch-block">
+        <div class="batch-header">
+          <div>
+            <strong>Sesi 6 (Working Tree Pasca <code>67aba67</code>) &mdash; Integrasi Pembayaran Real-Time Penghuni &harr; Pemilik &amp; Tombol Tunggal WhatsApp Detail Kos</strong>
+          </div>
+          <span class="badge st-done">BUILD + UNIT TEST 20/20 LULUS</span>
+        </div>
+        <ul>
+          <li><strong>Integrasi Pembayaran Lintas Perangkat:</strong> Menambah <code>countPendingInvoices()</code>, <code>toTenantBillStatusLabel()</code>, &amp; <code>selectActiveTenantInvoiceId()</code> di <code>RoomStatusUtils.kt</code>; memasang listener real-time Firestore <code>observeOwnerInvoices(ownerId)</code> &amp; <code>observeTenantInvoices(...)</code>, <code>updatedAt</code> pada <code>OwnerInvoiceItem</code>, <code>refreshOwnerInvoices()</code>, fallback <code>ownerId</code> lewat <code>room_codes</code>/<code>properties</code> + guard <code>ownerId.isBlank()</code> pada <code>submitTenantPayment()</code> di <code>OwnerViewModel.kt</code>; menambahkan <code>LaunchedEffect(Unit)</code> refresh &amp; menghapus fallback palsu <code>12</code> di <code>OwnerInvoicesScreen.kt</code> / <code>OwnerDashboardScreen.kt</code>; serta memperbaiki badge status <code>Ditolak</code>/<code>Belum Dibayar</code> di <code>TenantBillsScreen.kt</code>.</li>
+          <li><strong>Satu Tombol WhatsApp Detail Kos:</strong> Menghapus tombol <em>Kirim Minat Kos</em> &amp; modal <code>showInquirySheet</code> / <code>showSuccessDialog</code> di <code>DetailKosScreen.kt</code>, menjadikan <code>bottomBar</code> satu tombol penuh <strong>Hubungi Pemilik</strong> (ikon <code>ic_whatsapp</code> + <code>navigationBarsPadding()</code>) yang langsung membuka WhatsApp via <code>WhatsAppHelper.openWhatsApp()</code>.</li>
+          <li><strong>Verifikasi Aktual:</strong> Menambah 3 unit test JVM baru di <code>RoomStatsAndStatusTest.kt</code>. <code>.\gradlew.bat testDebugUnitTest assembleDebug --offline --no-daemon --console=plain</code> &rarr; <strong>BUILD SUCCESSFUL in 2m 59s</strong> (51 task: 14 executed, 37 up-to-date); JUnit XML total <strong>20/20 passed, 0 failed, 0 skipped</strong> (<code>SecurityHardeningTest</code> 5/5 + <code>Fase3ValidationAndFilterTest</code> 4/4 + <code>Fase4UiAndHardeningTest</code> 3/3 + <code>RoomStatsAndStatusTest</code> 8/8). Uji langsung transaksi 2 perangkat fisik menunggu pengujian di HP.</li>
+        </ul>
+      </div>
     </section>
 
     <section class="card">
@@ -543,7 +571,7 @@
           <tr><th style="width:82px;">ID</th><th style="width:92px;">Severity</th><th>Judul Ringkas</th><th style="width:92px;">Status</th><th style="width:86px;">Fase</th><th>Catatan Target</th></tr>
         </thead>
         <tbody>
-          <tr><td><code>SYNC-01</code></td><td><span class="badge sev-critical">CRITICAL</span></td><td><em>Kirim Minat Kos</em> hanya dialog lokal tanpa simpan Firestore</td><td><span class="badge st-done">SELESAI</span></td><td>&mdash;</td><td>Selesai di Fase 3 (<code>inquiries</code> Firestore, <code>DetailKosScreen</code>, &amp; <code>InquiryHistoryScreen</code>)</td></tr>
+          <tr><td><code>SYNC-01</code></td><td><span class="badge sev-critical">CRITICAL</span></td><td><em>Kirim Minat Kos</em> hanya dialog lokal tanpa simpan Firestore</td><td><span class="badge st-done">SELESAI</span></td><td>&mdash;</td><td>Selesai di Fase 3 (<code>inquiries</code> &amp; <code>InquiryHistoryScreen</code>); di Sesi 6 <code>DetailKosScreen</code> disederhanakan menjadi 1 CTA <em>Hubungi Pemilik</em> langsung ke WhatsApp atas permintaan pengguna</td></tr>
           <tr><td><code>SYNC-02</code></td><td><span class="badge sev-high">HIGH</span></td><td>State Owner bocor/tidak reload setelah Logout &rarr; Re-login</td><td><span class="badge st-done">SELESAI</span></td><td>&mdash;</td><td>Observasi <code>userSession</code> + reset lengkap &amp; reload otomatis di <code>OwnerViewModel</code></td></tr>
           <tr><td><code>SYNC-03</code></td><td><span class="badge sev-high">HIGH</span></td><td><code>updateRoom</code>/<code>deleteRoom</code> ke <code>_featuredProperty.id</code>, tanpa hapus UI, kamar yatim</td><td><span class="badge st-done">SELESAI</span></td><td>&mdash;</td><td>Pakai <code>room.propertyId</code>, bersihkan <code>rooms</code>/<code>room_codes</code>, + UI Hapus Kamar</td></tr>
           <tr><td><code>SYNC-04</code></td><td><span class="badge sev-high">HIGH</span></td><td><code>PropertyRepository</code> pakai kamar statis <code>A1..A4</code> / <code>01..04</code> &amp; <code>totalRooms = 4</code></td><td><span class="badge st-done">SELESAI</span></td><td>&mdash;</td><td><code>getPropertyDetail</code> muat subkoleksi <code>rooms</code> nyata &amp; <code>updatePropertyRoomCounts</code></td></tr>
@@ -614,9 +642,9 @@
       <div class="step-row">
         <div class="step-num">1</div>
         <div>
-          <strong>Seluruh Perbaikan Kode Aplikasi Selesai (Fase 1&ndash;4)</strong>
+          <strong>Seluruh Perbaikan Kode Aplikasi Selesai (Fase 1&ndash;4 + Sesi 5&ndash;6)</strong>
           <p style="color: var(--muted); font-size: 12.5px; margin-top: 2px;">
-            Seluruh <strong>58 temuan kode</strong> sisi klien telah ditangani (<strong>54 SELESAI</strong>, <strong>4 PARSIAL sisi Console/Server</strong>, <strong>0 BELUM</strong>), dengan 14/14 unit test JVM &amp; <code>assembleDebug</code> lulus setelah penyesuaian peta/navbar (<code>minifyReleaseWithR8</code> lulus pada pass Sesi 4).
+            Seluruh <strong>58 temuan kode</strong> sisi klien telah ditangani (<strong>54 SELESAI</strong>, <strong>4 PARSIAL sisi Console/Server</strong>, <strong>0 BELUM</strong>), dengan 20/20 unit test JVM &amp; <code>assembleDebug</code> lulus setelah perbaikan Sesi 6 (<code>minifyReleaseWithR8</code> lulus pada pass Fase 4).
           </p>
         </div>
       </div>

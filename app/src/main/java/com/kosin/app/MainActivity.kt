@@ -3,6 +3,7 @@ package com.kosin.app
 import android.app.Activity
 import android.graphics.Color as AndroidColor
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -15,11 +16,15 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color as ComposeColor
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import kotlinx.coroutines.launch
@@ -121,6 +126,36 @@ fun MainApp() {
     // ViewModel Pemilik Kos Shared untuk Alur Registrasi & Dashboard
     val ownerViewModel: OwnerViewModel = hiltViewModel()
     val coroutineScope = rememberCoroutineScope()
+    val appContext = LocalContext.current
+    val tenantKickedNotice by ownerViewModel.tenantKickedNotice.collectAsState()
+
+    val tenantRoutes = remember {
+        setOf(
+            Screen.TenantDashboard.route,
+            Screen.TenantProfile.route,
+            Screen.TenantBills.route,
+            Screen.TenantPaymentDetail.route,
+            Screen.TenantInvoiceHistory.route,
+            Screen.TenantHousingInfo.route,
+            Screen.TenantComplaint.route
+        )
+    }
+
+    LaunchedEffect(tenantKickedNotice, currentRoute) {
+        val notice = tenantKickedNotice
+        if (!notice.isNullOrBlank()) {
+            if (currentRoute in tenantRoutes) {
+                Toast.makeText(appContext, notice, Toast.LENGTH_LONG).show()
+                ownerViewModel.clearTenantKickedNotice()
+                navController.navigate(Screen.Home.route) {
+                    popUpTo(0) { inclusive = true }
+                    launchSingleTop = true
+                }
+            } else {
+                ownerViewModel.clearTenantKickedNotice()
+            }
+        }
+    }
 
     // Tampilkan Bottom Bar hanya pada 5 Tab Utama Pencari Kos (Onboarding tidak menampilkan bottom bar)
     val isBottomBarVisible = Screen.matchesBottomNavRoute(currentRoute)
@@ -167,7 +202,8 @@ fun MainApp() {
                                     }
                                 }
                                 AppMode.TENANT -> {
-                                    val isConnected = ownerViewModel.hasAuthenticatedUser() && ownerViewModel.isTenantConnected()
+                                    val isConnected = ownerViewModel.hasAuthenticatedUser() &&
+                                        ownerViewModel.verifyActiveTenantConnection()
                                     if (isConnected) {
                                         navController.navigate(Screen.TenantDashboard.route) {
                                             popUpTo(Screen.Onboarding.route) { inclusive = true }
@@ -307,7 +343,8 @@ fun MainApp() {
                                 navController.navigate(Screen.Auth.createRoute(isRegister = false))
                                 return@launch
                             }
-                            val isConnected = ownerViewModel.isTenantConnected()
+                            val wasLocallyConnected = ownerViewModel.isTenantConnected()
+                            val isConnected = ownerViewModel.verifyActiveTenantConnection()
                             if (isConnected) {
                                 ownerViewModel.switchToTenantMode {
                                     navController.navigate(Screen.TenantDashboard.route) {
@@ -315,6 +352,13 @@ fun MainApp() {
                                     }
                                 }
                             } else {
+                                if (wasLocallyConnected) {
+                                    Toast.makeText(
+                                        appContext,
+                                        "Kamar Anda sebelumnya telah dihapus atau dilepas oleh pengelola kos.",
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                }
                                 navController.navigate(Screen.TenantLogin.route) {
                                     launchSingleTop = true
                                 }

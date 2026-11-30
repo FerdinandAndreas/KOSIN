@@ -99,7 +99,8 @@ fun TenantHousingInfoScreen(
     val kosName = housingDetails.kosName.ifBlank { housingContext.kosName }.ifBlank { currentProfile?.currentKosName.orEmpty() }.ifBlank { "Hunian Kos" }
     val roomName = housingDetails.roomName.ifBlank { housingContext.roomName }.ifBlank { currentProfile?.currentRoomName.orEmpty() }.ifBlank { "-" }
     val kosAddress = housingDetails.kosAddress.ifBlank { housingContext.kosAddress }.ifBlank { "Alamat hunian kos" }
-    val rentPriceText = if (housingDetails.rentPriceIdr > 0) CurrencyUtils.formatRupiah(housingDetails.rentPriceIdr) else "-"
+    val effectiveRentPriceIdr = housingDetails.rentPriceIdr.takeIf { it > 0 } ?: housingContext.rentPriceIdr
+    val rentPriceText = if (effectiveRentPriceIdr > 0) CurrencyUtils.formatRupiah(effectiveRentPriceIdr) else "-"
     val rawPhoto = housingDetails.kosImageUrl.ifBlank { housingContext.kosImageUrl }
     val kosPhotoModel = if (rawPhoto.startsWith("http://") || rawPhoto.startsWith("https://") || rawPhoto.startsWith("file:///")) {
         rawPhoto

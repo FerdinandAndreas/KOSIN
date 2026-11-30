@@ -53,7 +53,8 @@ data class TenantHousingContext(
     val kosAddress: String = "",
     val kosImageUrl: String = "",
     val kosType: String = "",
-    val tenantPhone: String = ""
+    val tenantPhone: String = "",
+    val rentPriceIdr: Int = 0
 )
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "kosin_user_session")
@@ -82,6 +83,7 @@ class SessionManager @Inject constructor(
         private val KEY_TENANT_KOS_ADDRESS = stringPreferencesKey("tenant_kos_address")
         private val KEY_TENANT_KOS_IMAGE_URL = stringPreferencesKey("tenant_kos_image_url")
         private val KEY_TENANT_KOS_TYPE = stringPreferencesKey("tenant_kos_type")
+        private val KEY_TENANT_RENT_PRICE_IDR = intPreferencesKey("tenant_rent_price_idr")
 
         // Mode Navigasi Aktif Terakhir (Pencari Kos, Pengelola Kos, Penghuni Kos)
         private val KEY_LAST_APP_MODE = stringPreferencesKey("last_app_mode")
@@ -221,7 +223,8 @@ class SessionManager @Inject constructor(
         kosAddress = this[KEY_TENANT_KOS_ADDRESS] ?: "",
         kosImageUrl = this[KEY_TENANT_KOS_IMAGE_URL] ?: "",
         kosType = this[KEY_TENANT_KOS_TYPE] ?: "",
-        tenantPhone = decryptField(this[KEY_PHONE])
+        tenantPhone = decryptField(this[KEY_PHONE]),
+        rentPriceIdr = this[KEY_TENANT_RENT_PRICE_IDR] ?: 0
     )
 
     suspend fun getIsTenantConnected(): Boolean {
@@ -244,7 +247,8 @@ class SessionManager @Inject constructor(
         roomId: String = "",
         kosAddress: String = "",
         kosImageUrl: String = "",
-        kosType: String = ""
+        kosType: String = "",
+        rentPriceIdr: Int = 0
     ) {
         try {
             context.dataStore.edit { prefs ->
@@ -260,7 +264,10 @@ class SessionManager @Inject constructor(
                     if (kosAddress.isNotBlank()) prefs[KEY_TENANT_KOS_ADDRESS] = kosAddress
                     if (kosImageUrl.isNotBlank()) prefs[KEY_TENANT_KOS_IMAGE_URL] = kosImageUrl
                     if (kosType.isNotBlank()) prefs[KEY_TENANT_KOS_TYPE] = kosType
+                    if (rentPriceIdr > 0) prefs[KEY_TENANT_RENT_PRICE_IDR] = rentPriceIdr else prefs.remove(KEY_TENANT_RENT_PRICE_IDR)
                 } else {
+                    prefs.remove(KEY_KOS_NAME)
+                    prefs.remove(KEY_ROOM_NAME)
                     prefs.remove(KEY_TENANT_ROOM_CODE)
                     prefs.remove(KEY_TENANT_PROPERTY_ID)
                     prefs.remove(KEY_TENANT_OWNER_ID)
@@ -268,6 +275,7 @@ class SessionManager @Inject constructor(
                     prefs.remove(KEY_TENANT_KOS_ADDRESS)
                     prefs.remove(KEY_TENANT_KOS_IMAGE_URL)
                     prefs.remove(KEY_TENANT_KOS_TYPE)
+                    prefs.remove(KEY_TENANT_RENT_PRICE_IDR)
                 }
             }
         } catch (e: Exception) {
@@ -429,6 +437,7 @@ class SessionManager @Inject constructor(
             prefs.remove(KEY_TENANT_KOS_ADDRESS)
             prefs.remove(KEY_TENANT_KOS_IMAGE_URL)
             prefs.remove(KEY_TENANT_KOS_TYPE)
+            prefs.remove(KEY_TENANT_RENT_PRICE_IDR)
             prefs.remove(KEY_ROOMS_REGISTRY)
 
             // Kembalikan mode ke Pencari Kos / Dashboard Umum saat keluar akun
@@ -690,28 +699,36 @@ class SessionManager @Inject constructor(
                     existing.add(roomToSave)
                 }
             }
-            val array = JSONArray()
-            existing.forEach { r ->
-                val obj = JSONObject().apply {
-                    put("id", r.id)
-                    put("name", r.name)
-                    put("propertyId", r.propertyId)
-                    put("roomCode", r.roomCode)
-                    put("priceMonthlyIdr", r.priceMonthlyIdr)
-                    put("status", r.status)
-                    put("tenantName", r.tenantName ?: "")
-                    put("tenantPhone", r.tenantPhone ?: "")
-                    put("imageUrl", r.imageUrl)
-                    put("facilities", JSONArray(r.facilities))
-                    put("kosName", r.kosName)
-                }
-                array.put(obj)
-            }
-            context.dataStore.edit { prefs ->
-                prefs[KEY_ROOMS_REGISTRY] = encryptField(array.toString())
-            }
+            persistRoomRegistry(existing)
         } catch (e: Exception) {
             Log.w("SessionManager", "Gagal menyimpan daftar kamar ke persisten: ${e.message}")
+        }
+    }
+
+    private suspend fun persistRoomRegistry(rooms: List<OwnerRoomItem>) {
+        val array = JSONArray()
+        rooms.forEach { r ->
+            val obj = JSONObject().apply {
+                put("id", r.id)
+                put("name", r.name)
+                put("propertyId", r.propertyId)
+                put("roomCode", r.roomCode)
+                put("priceMonthlyIdr", r.priceMonthlyIdr)
+                put("status", r.status)
+                put("tenantName", r.tenantName ?: "")
+                put("tenantPhone", r.tenantPhone ?: "")
+                put("imageUrl", r.imageUrl)
+                put("facilities", JSONArray(r.facilities))
+                put("kosName", r.kosName)
+            }
+            array.put(obj)
+        }
+        context.dataStore.edit { prefs ->
+            if (rooms.isEmpty()) {
+                prefs.remove(KEY_ROOMS_REGISTRY)
+            } else {
+                prefs[KEY_ROOMS_REGISTRY] = encryptField(array.toString())
+            }
         }
     }
 
@@ -721,33 +738,21 @@ class SessionManager @Inject constructor(
     suspend fun removeRoomsForProperty(propertyId: String) {
         if (propertyId.isBlank()) return
         try {
-            val remaining = getRegisteredRooms().filter { it.propertyId != propertyId }
-            val array = JSONArray()
-            remaining.forEach { r ->
-                val obj = JSONObject().apply {
-                    put("id", r.id)
-                    put("name", r.name)
-                    put("propertyId", r.propertyId)
-                    put("roomCode", r.roomCode)
-                    put("priceMonthlyIdr", r.priceMonthlyIdr)
-                    put("status", r.status)
-                    put("tenantName", r.tenantName ?: "")
-                    put("tenantPhone", r.tenantPhone ?: "")
-                    put("imageUrl", r.imageUrl)
-                    put("facilities", JSONArray(r.facilities))
-                    put("kosName", r.kosName)
-                }
-                array.put(obj)
-            }
-            context.dataStore.edit { prefs ->
-                if (remaining.isEmpty()) {
-                    prefs.remove(KEY_ROOMS_REGISTRY)
-                } else {
-                    prefs[KEY_ROOMS_REGISTRY] = encryptField(array.toString())
-                }
-            }
+            persistRoomRegistry(getRegisteredRooms().filter { it.propertyId != propertyId })
         } catch (e: Exception) {
             Log.w("SessionManager", "Gagal menghapus kamar properti $propertyId: ${e.message}")
+        }
+    }
+
+    /**
+     * Menghapus satu kamar dari registri persisten setelah dihapus pengelola.
+     */
+    suspend fun removeRoomFromRegistry(roomId: String) {
+        if (roomId.isBlank()) return
+        try {
+            persistRoomRegistry(getRegisteredRooms().filter { it.id != roomId })
+        } catch (e: Exception) {
+            Log.w("SessionManager", "Gagal menghapus kamar $roomId dari registri: ${e.message}")
         }
     }
 
@@ -774,7 +779,7 @@ class SessionManager @Inject constructor(
                     OwnerRoomItem(
                         id = obj.optString("id", ""),
                         name = obj.optString("name", "Kamar 01"),
-                        priceMonthlyIdr = obj.optInt("priceMonthlyIdr", 750000),
+                        priceMonthlyIdr = obj.optInt("priceMonthlyIdr", 0),
                         status = obj.optString("status", "Tersedia"),
                         imageUrl = obj.optString("imageUrl", "https://images.unsplash.com/photo-1598928506311-c55ded91a20c?w=600&auto=format&fit=crop&q=80"),
                         facilities = if (facilities.isNotEmpty()) facilities else listOf("Wi-Fi", "Kasur", "Lemari"),

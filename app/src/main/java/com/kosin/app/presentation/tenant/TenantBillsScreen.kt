@@ -105,7 +105,9 @@ fun TenantBillsScreen(
     val roomName = housingDetails.roomName.ifBlank { housingContext.roomName }.ifBlank { currentProfile?.currentRoomName.orEmpty() }.ifBlank { "-" }
     val kosAddress = housingDetails.kosAddress.ifBlank { housingContext.kosAddress }.ifBlank { "Alamat hunian kos" }
     val dueDateText = tenantCurrentInvoice?.dueDate?.ifBlank { "-" } ?: "-"
-    val effectiveAmountIdr = tenantCurrentInvoice?.amountIdr?.takeIf { it > 0 } ?: housingDetails.rentPriceIdr
+    val effectiveAmountIdr = tenantCurrentInvoice?.amountIdr?.takeIf { it > 0 }
+        ?: housingDetails.rentPriceIdr.takeIf { it > 0 }
+        ?: housingContext.rentPriceIdr
     val billAmountText = if (effectiveAmountIdr > 0) {
         com.kosin.app.core.util.CurrencyUtils.formatRupiah(effectiveAmountIdr)
     } else {
@@ -435,7 +437,7 @@ fun TenantBillsScreen(
                             )
                             Spacer(modifier = Modifier.height(3.dp))
                             Text(
-                                text = if (currentBillStatus == "Lunas") "Rp 0" else billAmountText,
+                                text = if (currentBillStatus.equals("Lunas", ignoreCase = true)) "Rp 0" else billAmountText,
                                 fontFamily = PlusJakartaSansFamily,
                                 fontSize = 20.sp,
                                 fontWeight = FontWeight.Bold,
@@ -445,7 +447,7 @@ fun TenantBillsScreen(
                     }
 
                     // Dynamic Status Badge
-                    if (currentBillStatus == "Belum Dibayar") {
+                    if (currentBillStatus.equals("Belum Dibayar", ignoreCase = true)) {
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(50))
@@ -472,7 +474,9 @@ fun TenantBillsScreen(
                                 )
                             }
                         }
-                    } else if (currentBillStatus == "Menunggu Verifikasi") {
+                    } else if (currentBillStatus.equals("Menunggu Verifikasi", ignoreCase = true) ||
+                        currentBillStatus.equals("Menunggu", ignoreCase = true)
+                    ) {
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(50))
@@ -496,6 +500,33 @@ fun TenantBillsScreen(
                                     fontSize = 10.5.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = TenantPrimaryPurple
+                                )
+                            }
+                        }
+                    } else if (currentBillStatus.equals("Ditolak", ignoreCase = true)) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(Color(0xFFFEE2E2))
+                                .border(1.dp, Color(0xFFFCA5A5), RoundedCornerShape(50))
+                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Error,
+                                    contentDescription = null,
+                                    tint = Color(0xFFDC2626),
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Text(
+                                    text = "Ditolak",
+                                    fontFamily = PlusJakartaSansFamily,
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFFDC2626)
                                 )
                             }
                         }
@@ -777,19 +808,26 @@ fun TenantBillsScreen(
                     // Tombol Bayar Tagihan (Membuka Frame Detail Pembayaran Lengkap)
                     Button(
                         onClick = onNavigateToPaymentDetail,
-                        enabled = (currentBillStatus != "Lunas"),
+                        enabled = !currentBillStatus.equals("Lunas", ignoreCase = true),
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(48.dp),
                         shape = RoundedCornerShape(25.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = if (currentBillStatus == "Menunggu Verifikasi") Color(0xFF7C3AED) else TenantPrimaryPurple
+                            containerColor = when {
+                                currentBillStatus.equals("Menunggu Verifikasi", ignoreCase = true) ||
+                                    currentBillStatus.equals("Menunggu", ignoreCase = true) -> Color(0xFF7C3AED)
+                                currentBillStatus.equals("Ditolak", ignoreCase = true) -> Color(0xFFDC2626)
+                                else -> TenantPrimaryPurple
+                            }
                         )
                     ) {
                         Text(
-                            text = when (currentBillStatus) {
-                                "Menunggu Verifikasi" -> "Bukti Terkirim (Menunggu Verifikasi)"
-                                "Lunas" -> "Tagihan Telah Lunas"
+                            text = when {
+                                currentBillStatus.equals("Menunggu Verifikasi", ignoreCase = true) ||
+                                    currentBillStatus.equals("Menunggu", ignoreCase = true) -> "Bukti Terkirim (Menunggu Verifikasi)"
+                                currentBillStatus.equals("Lunas", ignoreCase = true) -> "Tagihan Telah Lunas"
+                                currentBillStatus.equals("Ditolak", ignoreCase = true) -> "Unggah Ulang Bukti Pembayaran"
                                 else -> "Bayar Tagihan Sekarang"
                             },
                             fontFamily = PlusJakartaSansFamily,

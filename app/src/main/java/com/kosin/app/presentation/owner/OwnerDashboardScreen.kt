@@ -144,6 +144,10 @@ fun OwnerDashboardScreen(
     val chatConversations by viewModel.chatConversations.collectAsState()
     val activities by viewModel.activities.collectAsState()
 
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        viewModel.refreshOwnerInvoices()
+    }
+
     // State pencarian
     var searchQuery by remember { mutableStateOf("") }
     var selectedSearchTab by remember { mutableStateOf(OwnerSearchTab.ALL) }

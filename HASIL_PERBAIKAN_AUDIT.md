@@ -1,12 +1,12 @@
 # Buku Induk Progres & Hasil Perbaikan Bug Audit — KOSIN
 
 - **Aplikasi**: KOSIN (`com.kosin.app`, v`1.0.0`, `compileSdk = 35`, `targetSdk = 35`, `minSdk = 26`)
-- **Pembaruan Terakhir**: 29 November 2026 *(Fase 1 `P0` Keamanan + Fase 2 `P0–P1` Sinkronisasi & Penghapusan Mock + Fase 3 `P1–P2` Bug Fungsional + Fase 4 `P2–P3` UI Android 15, Performa, Hardening Release, & Cleanup di atas baseline `428ef72` + `67bde2a`)*
+- **Pembaruan Terakhir**: 30 November 2026 *(Fase 1 `P0` Keamanan + Fase 2 `P0–P1` Sinkronisasi & Penghapusan Mock + Fase 3 `P1–P2` Bug Fungsional + Fase 4 `P2–P3` UI Android 15, Performa, Hardening Release, & Cleanup + Sesi 5–6 Sinkronisasi Lintas Perangkat & CTA WhatsApp Detail Kos di atas baseline `67aba67`)*
 - **Dokumen Acuan & Protokol**:
   - Laporan Audit Baku (`58 Temuan + BLK-06`): [QA_AUDIT_REPORT.md](./QA_AUDIT_REPORT.md) | [QA_AUDIT_REPORT.html](./QA_AUDIT_REPORT.html)
   - Ketentuan & Prompt Estafet Akun: [POST_AUDIT_HANDOFF_PROMPT.md](./POST_AUDIT_HANDOFF_PROMPT.md)
 
-> **Catatan Estafet Lintas Akun:** Dokumen ini adalah **Single Living Ledger** yang menggabungkan seluruh riwayat perbaikan lintas sesi (`428ef72`, `67bde2a`, Fase 1 Keamanan, Fase 2 Sinkronisasi, Fase 3 Fungsional, dan Fase 4 UI/Performa/Release), rekonsiliasi kondisi kode aktual, **Matriks Status 58 Temuan + `BLK-06`**, serta **Checkpoint Lanjutan**. Ikuti aturan pada [POST_AUDIT_HANDOFF_PROMPT.md](./POST_AUDIT_HANDOFF_PROMPT.md) setiap kali menambah pembaruan.
+> **Catatan Estafet Lintas Akun:** Dokumen ini adalah **Single Living Ledger** yang menggabungkan seluruh riwayat perbaikan lintas sesi (`428ef72`, `67bde2a`, `e848eb8`, `67aba67`, Fase 1 Keamanan, Fase 2 Sinkronisasi, Fase 3 Fungsional, Fase 4 UI/Performa/Release, Sesi 5 Sinkronisasi Harga/Hapus Kamar, dan Sesi 6 Integrasi Tagihan Real-Time/CTA WhatsApp Tunggal), rekonsiliasi kondisi kode aktual, **Matriks Status 58 Temuan + `BLK-06`**, serta **Checkpoint Lanjutan**. Ikuti aturan pada [POST_AUDIT_HANDOFF_PROMPT.md](./POST_AUDIT_HANDOFF_PROMPT.md) setiap kali menambah pembaruan.
 
 ---
 
@@ -16,7 +16,7 @@ Dari total **58 temuan audit** (`7 CRITICAL`, `20 HIGH`, `20 MEDIUM`, `9 LOW`, `
 
 | Status Matrix | Jumlah | ID Temuan / Keterangan |
 | :--- | :---: | :--- |
-| **SELESAI** | **54** | Seluruh `BUG-01`..`BUG-15` (**15/15**), `SYNC-01`..`SYNC-10` (**10/10**), `UI-01`..`UI-13` (**13/13**), `ERR-01`..`ERR-05` (**5/5**), serta `SEC-01`..`SEC-03`, `SEC-06`, `SEC-07`, `SEC-09`..`SEC-14` (**11/15**; `testDebugUnitTest` 14/14 & `assembleDebug` lulus setelah perbaikan final, `minifyReleaseWithR8` lulus sebelum penyesuaian peta/navbar; deploy `.rules` Console belum dijalankan) |
+| **SELESAI** | **54** | Seluruh `BUG-01`..`BUG-15` (**15/15**), `SYNC-01`..`SYNC-10` (**10/10**), `UI-01`..`UI-13` (**13/13**), `ERR-01`..`ERR-05` (**5/5**), serta `SEC-01`..`SEC-03`, `SEC-06`, `SEC-07`, `SEC-09`..`SEC-14` (**11/15**; `testDebugUnitTest` 20/20 & `assembleDebug` lulus setelah perbaikan Sesi 6, `minifyReleaseWithR8` lulus pada Fase 4; `firestore.rules` sudah dipublish pengguna di Console, tinggal `storage.rules` untuk versi Blaze) |
 | **PARSIAL** | **4** | `SEC-04` *(guard klien & draf `firestore.rules` selesai; Custom Claims butuh Cloud Functions/Console)*, `SEC-05` *(API key ImgBB dihapus & KYC terenkripsi lokal; migrasi Firebase Storage tunggu aktivasi bucket Console)*, `SEC-08` *(rate limit klien Daftar/Reset/Klaim selesai; proteksi server belum)*, `SEC-15` *(`local.properties` diaudit; `MapScreen` memulihkan tile Google Maps default sesuai tampilan semula atas permintaan visual pengguna untuk tugas kuliah; App Check Play Integrity, SHA-1, & migrasi Google Maps SDK butuh Console untuk rilis produksi)* |
 | **BELUM** | **0** | Seluruh item kode sisi klien (`Fase 1–4`) telah dikerjakan |
 | **BLOCKED (Server)** | **1** | `BLK-06` *(draf [firestore.rules](./firestore.rules) & [storage.rules](./storage.rules) tersedia di root repo, tinggal deploy di Firebase Console `kosin-mdn`)* |
@@ -178,6 +178,52 @@ Dari pemeriksaan langsung terhadap kode di `main` pasca `67bde2a`, ditemukan 4 h
 
 ---
 
+### Sesi 5 (Working Tree Pasca `67aba67`) — Sinkronisasi Harga Sewa Penghuni & Pencabutan Sesi Saat Kamar Dihapus
+
+- **Cakupan**: Memperbaiki 2 bug sinkronisasi lintas akun/perangkat yang dilaporkan setelah uji coba perangkat:
+  1. Harga sewa di akun Penghuni masih menampilkan `Rp 750.000` meski Pemilik menetapkan harga awal `Rp 5.400.000` (atau memperbarui harga properti).
+  2. Ketika Pemilik menghapus salah satu kamar (`deleteRoom`), halaman Mode Penghuni tetap bertahan di perangkat Penghuni yang sebelumnya menempati kamar tersebut.
+- **Rincian File & Perubahan**:
+  1. **Eliminasi Fallback `750.000`, Scoping Invoice Kamar Aktif, & Propagasi Harga Properti**:
+     - [RoomStatusUtils.kt](./app/src/main/java/com/kosin/app/core/util/RoomStatusUtils.kt): Menambah `resolveEffectiveRoomPrice`, `isRoomStillAssignedToTenant`, & `matchesActiveRoomInvoice`.
+     - [SessionManager.kt](./app/src/main/java/com/kosin/app/data/local/SessionManager.kt): Menambah `rentPriceIdr` pada `TenantHousingContext` (`KEY_TENANT_RENT_PRICE_IDR`), membersihkan key penghuni secara menyeluruh di `setTenantConnected(false)`/`clearSession()`, mengganti default `750000` pada `getRegisteredRooms()` menjadi `0`, & menambah `removeRoomFromRegistry(roomId)`.
+     - [OwnerEditRoomScreen.kt](./app/src/main/java/com/kosin/app/presentation/owner/OwnerEditRoomScreen.kt): Menghapus default `750000` pada field harga.
+     - [OwnerViewModel.kt](./app/src/main/java/com/kosin/app/presentation/owner/OwnerViewModel.kt): Menghapus fallback `750000` pada `OwnerRoomItem` & `connectTenantWithRoomCode` (mengambil harga `roomSnap` &rarr; `codeSnap` &rarr; `propSnap`), menyimpan `rentPriceIdr` ke `SessionManager` + `currentKosName`/`currentRoomName` ke `users/{uid}`, menyinkronkan harga kamar standar pada `updateProperty`, serta memfilter `loadTenantData` (`_tenantInvoicesList` & `_tenantCurrentInvoice`) khusus terhadap properti/kamar yang sedang dihuni agar tagihan lama `750rb` tidak menimpa hunian baru.
+     - [TenantDashboardScreen.kt](./app/src/main/java/com/kosin/app/presentation/tenant/TenantDashboardScreen.kt), [TenantBillsScreen.kt](./app/src/main/java/com/kosin/app/presentation/tenant/TenantBillsScreen.kt), [TenantHousingInfoScreen.kt](./app/src/main/java/com/kosin/app/presentation/tenant/TenantHousingInfoScreen.kt), & [TenantPaymentDetailScreen.kt](./app/src/main/java/com/kosin/app/presentation/tenant/TenantPaymentDetailScreen.kt): Menampilkan harga sewa dari `housingDetails.rentPriceIdr` & `housingContext.rentPriceIdr`, membersihkan sisa copy statis dialog `TenantDashboardScreen` (*"KosMandiri_WiFi"* & *"Bpk. H. Supriyanto"*), serta mem fallback-kan nominal *Pembayaran Tagihan* ke tarif sewa aktif bila belum ada invoice.
+  2. **Deteksi Real-Time & Saat Masuk Mode Penghuni Ketika Kamar/Properti Dihapus**:
+     - [OwnerViewModel.kt](./app/src/main/java/com/kosin/app/presentation/owner/OwnerViewModel.kt): Menambah `verifyActiveTenantConnection()` (`Source.SERVER` + fallback `room_codes/{code}` saat `PERMISSION_DENIED` akibat hapus properti), `observeTenantRoomMembership()` (`tenantRoomListener` real-time ke `rooms/{roomId}`), `revokeDeletedTenantSession()` (`_tenantKickedNotice`), & `sessionManager.removeRoomFromRegistry(roomId)` di `deleteRoom`.
+     - [MainActivity.kt](./app/src/main/java/com/kosin/app/MainActivity.kt): Memverifikasi status kamar aktif via `verifyActiveTenantConnection()` saat masuk dari *Onboarding* maupun *"Kos yang Saya Huni"* di Profil, serta mengobservasi `tenantKickedNotice` di seluruh rute `Tenant*` agar otomatis menutup halaman Penghuni & kembali ke Beranda dengan notifikasi Toast ketika kamar dihapus pengelola.
+  3. **Unit Test JVM**:
+     - [RoomStatsAndStatusTest.kt](./app/src/test/java/com/kosin/app/core/util/RoomStatsAndStatusTest.kt): Menambah 3 unit test JVM (`resolveEffectiveRoomPrice`, `isRoomStillAssignedToTenant`, & `matchesActiveRoomInvoice`).
+- **Hasil Verifikasi Aktual Sesi 5**:
+  - `.\gradlew.bat testDebugUnitTest assembleDebug --offline --no-daemon --console=plain`: **BUILD SUCCESSFUL in 3m 32s** (`51 actionable tasks: 19 executed, 32 up-to-date`).
+  - `:app:testDebugUnitTest`: **`17` tests, `17` passed, `0` failed, `0` skipped** ([SecurityHardeningTest.kt](./app/src/test/java/com/kosin/app/core/security/SecurityHardeningTest.kt): `5/5`; [Fase3ValidationAndFilterTest.kt](./app/src/test/java/com/kosin/app/core/util/Fase3ValidationAndFilterTest.kt): `4/4`; [Fase4UiAndHardeningTest.kt](./app/src/test/java/com/kosin/app/core/util/Fase4UiAndHardeningTest.kt): `3/3`; [RoomStatsAndStatusTest.kt](./app/src/test/java/com/kosin/app/core/util/RoomStatsAndStatusTest.kt): `5/5`).
+  - *Catatan cakupan*: Uji skenario real-time 2 perangkat langsung di HP setelah perubahan Sesi 5 belum dijalankan.
+
+---
+
+### Sesi 6 (Working Tree Pasca `67aba67`) — Integrasi Pembayaran Real-Time Penghuni <-> Pemilik & Tombol Tunggal WhatsApp Detail Kos
+
+- **Cakupan**: Memperbaiki 2 kendala lanjutan hasil pengujian pengguna:
+  1. Pembayaran yang dikirim penghuni belum otomatis tersinkronisasi secara real-time ke akun pemilik kos (dan status verifikasi pemilik kembali ke penghuni), ditambah sisa hardcode jumlah lunas `12` di layar tagihan pemilik.
+  2. Tombol bawah di `DetailKosScreen` sebelumnya memisahkan *"Hubungi Pemilik"* dan *"Kirim Minat Kos"* (modal in-app), disederhanakan menjadi satu tombol *"Hubungi Pemilik"* yang langsung membuka WhatsApp.
+- **Rincian File & Perubahan**:
+  1. **Integrasi Pembayaran & Sinkronisasi Tagihan Real-Time Lintas Perangkat**:
+     - [RoomStatusUtils.kt](./app/src/main/java/com/kosin/app/core/util/RoomStatusUtils.kt): Menambah `countPendingInvoices()`, `toTenantBillStatusLabel()`, dan `selectActiveTenantInvoiceId()` agar hitungan tagihan pending (`Belum dibayar` + `Menunggu`), pemetaan status penghuni, dan pemilihan ID invoice tetap konsisten (tidak menimpa histori `Lunas`).
+     - [OwnerViewModel.kt](./app/src/main/java/com/kosin/app/presentation/owner/OwnerViewModel.kt): Menambah `updatedAt` pada `OwnerInvoiceItem`, memasang listener real-time Firestore `observeOwnerInvoices(ownerId)` & `observeTenantInvoices(...)`, menyatukan sumber owner + legacy properti lewat `publishMergedOwnerInvoices()` terurut terbaru, menambah `refreshOwnerInvoices()`, fallback resolusi `ownerId` via `room_codes/{roomCode}` & `properties/{propId}` dengan guard `ownerId.isBlank()` di `submitTenantPayment()`, serta membersihkan seluruh listener di `resetAllOwnerAndTenantInMemoryState()`, `clearLocalTenantSessionState()`, & `onCleared()`.
+     - [OwnerDashboardScreen.kt](./app/src/main/java/com/kosin/app/presentation/owner/OwnerDashboardScreen.kt) & [OwnerInvoicesScreen.kt](./app/src/main/java/com/kosin/app/presentation/owner/OwnerInvoicesScreen.kt): Menambahkan `LaunchedEffect(Unit) { viewModel.refreshOwnerInvoices() }`, menghapus fallback palsu `countPaid = ... else 12`, menambah empty state tagihan, dan menyelaraskan tombol *"Verifikasi Pembayaran"* terhadap `filteredInvoices`.
+     - [TenantBillsScreen.kt](./app/src/main/java/com/kosin/app/presentation/tenant/TenantBillsScreen.kt): Menangani status `Belum Dibayar`, `Menunggu Verifikasi`, `Ditolak` (badge merah & CTA *"Unggah Ulang Bukti Pembayaran"*), dan `Lunas` secara *case-insensitive*.
+  2. **Satu Tombol `"Hubungi Pemilik"` Langsung ke WhatsApp**:
+     - [DetailKosScreen.kt](./app/src/main/java/com/kosin/app/presentation/detail/DetailKosScreen.kt): Menghapus tombol *"Kirim Minat Kos"* beserta modal `showInquirySheet` / `showSuccessDialog`, menyatukan `bottomBar` menjadi satu tombol penuh **"Hubungi Pemilik"** (logo `ic_whatsapp` + gradien ungu + `.navigationBarsPadding()`) yang langsung memanggil `WhatsAppHelper.openWhatsApp(...)`.
+  3. **Unit Test JVM**:
+     - [RoomStatsAndStatusTest.kt](./app/src/test/java/com/kosin/app/core/util/RoomStatsAndStatusTest.kt): Menambah 3 unit test JVM baru (`countPendingInvoices`, `toTenantBillStatusLabel`, `selectActiveTenantInvoiceId`).
+- **Hasil Verifikasi Aktual Sesi 6**:
+  - `.\gradlew.bat testDebugUnitTest assembleDebug --offline --no-daemon --console=plain`: **BUILD SUCCESSFUL in 2m 59s** (`51 actionable tasks: 14 executed, 37 up-to-date`).
+  - `:app:testDebugUnitTest`: **`20` tests, `20` passed, `0` failed, `0` skipped** ([SecurityHardeningTest.kt](./app/src/test/java/com/kosin/app/core/security/SecurityHardeningTest.kt): `5/5`; [Fase3ValidationAndFilterTest.kt](./app/src/test/java/com/kosin/app/core/util/Fase3ValidationAndFilterTest.kt): `4/4`; [Fase4UiAndHardeningTest.kt](./app/src/test/java/com/kosin/app/core/util/Fase4UiAndHardeningTest.kt): `3/3`; [RoomStatsAndStatusTest.kt](./app/src/test/java/com/kosin/app/core/util/RoomStatsAndStatusTest.kt): `8/8`).
+  - *Catatan cakupan*: Uji langsung skenario transfer pembayaran & tombol WhatsApp pada 2 perangkat fisik menunggu pengujian Anda di HP.
+
+---
+
 ## 3. Matriks Status Lengkap 58 Temuan + `BLK-06`
 
 > Legenda: **SELESAI** = perubahan terverifikasi di kode & terkompilasi *(uji runtime dicatat terpisah)* | **PARSIAL** = sebagian selesai / masih ada sisa | **BELUM** = belum dikerjakan | **BLOCKED** = membutuhkan konfigurasi/akses di luar repo (Firebase Console).
@@ -207,7 +253,7 @@ Dari pemeriksaan langsung terhadap kode di `main` pasca `67bde2a`, ditemukan 4 h
 
 | ID | Severity | Judul Ringkas | Status | Target Fase | Catatan |
 | :--- | :---: | :--- | :---: | :---: | :--- |
-| `SYNC-01` | `CRITICAL` | *"Kirim Minat Kos"* hanya dialog lokal tanpa simpan Firestore | **SELESAI** | — | Selesai di Fase 3 (`PropertyRepository.submitInquiry`/`getUserInquiries`, `DetailViewModel`, `DetailKosScreen`, & `InquiryHistoryScreen`) |
+| `SYNC-01` | `CRITICAL` | *"Kirim Minat Kos"* hanya dialog lokal tanpa simpan Firestore | **SELESAI** | — | Diselesaikan di Fase 3 (`inquiries` & `InquiryHistoryScreen`); di Sesi 6 `DetailKosScreen` disederhanakan menjadi 1 CTA *"Hubungi Pemilik"* langsung via WhatsApp sesuai permintaan |
 | `SYNC-02` | `HIGH` | State Owner bocor/tidak reload setelah Logout &rarr; Re-login | **SELESAI** | — | Selesai di Fase 2 (`OwnerViewModel` observasi `userSession` + `resetAllOwnerAndTenantInMemoryState` + `clearSessionCaches`) |
 | `SYNC-03` | `HIGH` | `updateRoom`/`deleteRoom` ke `_featuredProperty.id`, tanpa hapus kamar UI, & kamar yatim | **SELESAI** | — | Selesai di Fase 2 (`room.propertyId`, hapus `rooms` & `room_codes` + `SessionManager`, UI hapus di `OwnerEditRoom`/`OwnerRooms`) |
 | `SYNC-04` | `HIGH` | `PropertyRepository` pakai kamar palsu `A1..A4` / `01..04` & `totalRooms = 4` | **SELESAI** | — | Selesai di Fase 2 (`getPropertyDetail` muat subkoleksi `rooms`, `additionalImages`, & `updatePropertyRoomCounts`) |
@@ -273,5 +319,5 @@ Seluruh fase perbaikan sisi aplikasi (**Fase 1–4**) telah selesai diimplementa
 2. **Verifikasi Akhir End-to-End Runtime:** Pengujian interaksi UI, lokasi GPS, & baca/tulis Firestore langsung serta skenario Maestro pada emulator (`Pixel 9a`).
 
 ### Status Git Saat Dokumen Disusun
-- Commit terakhir di `main`: `e848eb8` (di atas `67bde2a` & `428ef72`).
-- Pembaruan pasca `e848eb8` ([MapScreen.kt](./app/src/main/java/com/kosin/app/presentation/map/MapScreen.kt), [BottomNavBar.kt](./app/src/main/java/com/kosin/app/core/navigation/BottomNavBar.kt), [MainActivity.kt](./app/src/main/java/com/kosin/app/MainActivity.kt), [OwnerViewModel.kt](./app/src/main/java/com/kosin/app/presentation/owner/OwnerViewModel.kt), [HASIL_PERBAIKAN_AUDIT.md](./HASIL_PERBAIKAN_AUDIT.md), & [HASIL_PERBAIKAN_AUDIT.html](./HASIL_PERBAIKAN_AUDIT.html)) berada di working tree belum di-commit.
+- Commit terakhir di `main`: `67aba67` (di atas `e848eb8`, `67bde2a`, & `428ef72`).
+- Pembaruan Sesi 5–6 pasca `67aba67` ([RoomStatusUtils.kt](./app/src/main/java/com/kosin/app/core/util/RoomStatusUtils.kt), [SessionManager.kt](./app/src/main/java/com/kosin/app/data/local/SessionManager.kt), [DetailKosScreen.kt](./app/src/main/java/com/kosin/app/presentation/detail/DetailKosScreen.kt), [OwnerDashboardScreen.kt](./app/src/main/java/com/kosin/app/presentation/owner/OwnerDashboardScreen.kt), [OwnerInvoicesScreen.kt](./app/src/main/java/com/kosin/app/presentation/owner/OwnerInvoicesScreen.kt), [OwnerEditRoomScreen.kt](./app/src/main/java/com/kosin/app/presentation/owner/OwnerEditRoomScreen.kt), [OwnerViewModel.kt](./app/src/main/java/com/kosin/app/presentation/owner/OwnerViewModel.kt), [TenantDashboardScreen.kt](./app/src/main/java/com/kosin/app/presentation/tenant/TenantDashboardScreen.kt), [TenantBillsScreen.kt](./app/src/main/java/com/kosin/app/presentation/tenant/TenantBillsScreen.kt), [TenantHousingInfoScreen.kt](./app/src/main/java/com/kosin/app/presentation/tenant/TenantHousingInfoScreen.kt), [TenantPaymentDetailScreen.kt](./app/src/main/java/com/kosin/app/presentation/tenant/TenantPaymentDetailScreen.kt), [MainActivity.kt](./app/src/main/java/com/kosin/app/MainActivity.kt), [RoomStatsAndStatusTest.kt](./app/src/test/java/com/kosin/app/core/util/RoomStatsAndStatusTest.kt), [HASIL_PERBAIKAN_AUDIT.md](./HASIL_PERBAIKAN_AUDIT.md), & [HASIL_PERBAIKAN_AUDIT.html](./HASIL_PERBAIKAN_AUDIT.html)) berada di working tree belum di-commit.

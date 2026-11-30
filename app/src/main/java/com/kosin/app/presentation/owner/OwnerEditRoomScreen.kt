@@ -95,7 +95,7 @@ fun OwnerEditRoomScreen(
     val room = remember(roomId) { viewModel.getRoomById(roomId) }
 
     var roomName by remember { mutableStateOf(room?.name ?: "Kamar 01") }
-    var priceText by remember { mutableStateOf((room?.priceMonthlyIdr ?: 750000).toString()) }
+    var priceText by remember { mutableStateOf(room?.priceMonthlyIdr?.takeIf { it > 0 }?.toString() ?: "") }
     var selectedStatus by remember { mutableStateOf(room?.status ?: "Tersedia") }
     var tenantNameText by remember(room) { mutableStateOf(room?.tenantName ?: "") }
     var tenantPhoneText by remember(room) { mutableStateOf(room?.tenantPhone ?: "") }

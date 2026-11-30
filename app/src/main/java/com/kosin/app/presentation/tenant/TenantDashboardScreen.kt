@@ -179,12 +179,19 @@ fun TenantDashboardScreen(
     val kosName = housingDetails.kosName.ifBlank { housingContext.kosName }.ifBlank { currentProfile?.currentKosName.orEmpty() }.ifBlank { "Hunian Kos" }
     val roomName = housingDetails.roomName.ifBlank { housingContext.roomName }.ifBlank { currentProfile?.currentRoomName.orEmpty() }.ifBlank { "-" }
     val kosAddress = housingDetails.kosAddress.ifBlank { housingContext.kosAddress }.ifBlank { "Alamat kos tersedia di detail hunian" }
-    val activeAmountIdr = tenantCurrentInvoice?.amountIdr?.takeIf { it > 0 } ?: housingDetails.rentPriceIdr
-    val rentPriceText = if (activeAmountIdr > 0) com.kosin.app.core.util.CurrencyUtils.formatRupiah(activeAmountIdr) else "Belum ada tagihan"
-    val billAmountText = if (tenantCurrentInvoice != null && tenantCurrentInvoice!!.amountIdr > 0) {
-        com.kosin.app.core.util.CurrencyUtils.formatRupiah(tenantCurrentInvoice!!.amountIdr)
-    } else if (housingDetails.rentPriceIdr > 0) {
-        com.kosin.app.core.util.CurrencyUtils.formatRupiah(housingDetails.rentPriceIdr)
+    val effectiveHousingPriceIdr = housingDetails.rentPriceIdr.takeIf { it > 0 }
+        ?: housingContext.rentPriceIdr.takeIf { it > 0 }
+        ?: tenantCurrentInvoice?.amountIdr?.takeIf { it > 0 }
+        ?: 0
+    val rentPriceText = if (effectiveHousingPriceIdr > 0) {
+        com.kosin.app.core.util.CurrencyUtils.formatRupiah(effectiveHousingPriceIdr)
+    } else {
+        "Belum ditentukan"
+    }
+    val effectiveBillAmountIdr = tenantCurrentInvoice?.amountIdr?.takeIf { it > 0 }
+        ?: effectiveHousingPriceIdr
+    val billAmountText = if (effectiveBillAmountIdr > 0) {
+        com.kosin.app.core.util.CurrencyUtils.formatRupiah(effectiveBillAmountIdr)
     } else {
         "-"
     }
@@ -454,7 +461,7 @@ fun TenantDashboardScreen(
                         color = TenantPrimaryPurple
                     )
                     Text(
-                        text = "Alamat: $kosAddress\nKamar: $roomName (Tipe Standard)\nSewa: $rentPriceText / Bulan",
+                        text = "Alamat: $kosAddress\nKamar: $roomName\nSewa: $rentPriceText / Bulan",
                         fontFamily = PlusJakartaSansFamily,
                         fontSize = 13.sp,
                         color = TextDark,
@@ -472,7 +479,11 @@ fun TenantDashboardScreen(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "Wi-Fi Kos: KosMandiri_WiFi (Pass: kosmandiri2026)",
+                            text = if (housingDetails.facilities.isNotEmpty()) {
+                                "Fasilitas: ${housingDetails.facilities.joinToString(", ")}"
+                            } else {
+                                "Fasilitas kos mengikuti rincian properti"
+                            },
                             fontFamily = PlusJakartaSansFamily,
                             fontSize = 12.5.sp,
                             fontWeight = FontWeight.Medium,
@@ -488,8 +499,10 @@ fun TenantDashboardScreen(
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
+                        val ownerDisplay = housingDetails.ownerName.ifBlank { "Pemilik $kosName" }
+                        val ownerContact = housingDetails.ownerPhone.ifBlank { "-" }
                         Text(
-                            text = "Pemilik: Bpk. H. Supriyanto (0877-5777-1142)",
+                            text = "Pengelola: $ownerDisplay ($ownerContact)",
                             fontFamily = PlusJakartaSansFamily,
                             fontSize = 12.5.sp,
                             color = TextDark

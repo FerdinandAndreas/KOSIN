@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -27,14 +28,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.Chat
-import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.AcUnit
 import androidx.compose.material.icons.filled.Bathtub
 import androidx.compose.material.icons.filled.Bed
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.DoNotDisturb
 import androidx.compose.material.icons.filled.Favorite
@@ -52,22 +50,16 @@ import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.filled.Wifi
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -103,7 +95,6 @@ import com.kosin.app.data.remote.dto.RoomUiModel
 private val DetailPurplePrimary = Color(0xFF5731DB)
 private val DetailPurpleButton = Color(0xFF5341CD)
 private val DetailPurpleLight = Color(0xFFF3F2FF)
-private val DetailPurpleSoftBtn = Color(0xFF9987D7)
 private val DetailTextDark = Color(0xFF04164D)
 private val DetailTextMuted = Color(0xFF484555)
 private val DetailGreenAvailable = Color(0xFF82F9BB)
@@ -112,7 +103,6 @@ private val DetailGreenRoomText = Color(0xFF1FA87A)
 private val DetailGreenRoomBg = Color(0xFFE9FAF4)
 private val DetailStarAmber = Color(0xFFF59E0B)
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DetailKosScreen(
     kosId: String,
@@ -223,203 +213,12 @@ fun DetailKosScreen(
     }
 
     val kos = liveKos!!
-    val userProfile by viewModel.currentUserProfile.collectAsState()
-    val isSubmittingInquiry by viewModel.isSubmittingInquiry.collectAsState()
-    val inquiryError by viewModel.inquiryError.collectAsState()
-
-    var showInquirySheet by remember { mutableStateOf(false) }
-    var showSuccessDialog by remember { mutableStateOf(false) }
     var isDescriptionExpanded by remember { mutableStateOf(false) }
     var showAllFacilities by remember { mutableStateOf(false) }
     var currentPhotoIndex by remember { mutableIntStateOf(0) }
 
     val gallery = remember(kos) {
         (listOf(kos.imageUrl) + kos.additionalImages).filter { it.isNotBlank() }.distinct()
-    }
-
-    // Modal Bottom Sheet untuk Formulir Kirim Minat Sewa
-    if (showInquirySheet) {
-        var inquiryName by remember(userProfile?.fullName) { mutableStateOf(userProfile?.fullName.orEmpty()) }
-        var inquiryPhone by remember(userProfile?.phone) { mutableStateOf(userProfile?.phone.orEmpty()) }
-        var inquiryMessage by remember(kos.id) { mutableStateOf("Halo, saya tertarik dengan ${kos.name} dan ingin mengajukan minat sewa.") }
-
-        ModalBottomSheet(
-            onDismissRequest = {
-                if (!isSubmittingInquiry) {
-                    viewModel.clearInquiryError()
-                    showInquirySheet = false
-                }
-            },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-            containerColor = Color.White
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(24.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Kirim Minat Sewa",
-                        fontFamily = PlusJakartaSansFamily,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = DetailTextDark
-                    )
-                    IconButton(
-                        enabled = !isSubmittingInquiry,
-                        onClick = {
-                            viewModel.clearInquiryError()
-                            showInquirySheet = false
-                        }
-                    ) {
-                        Icon(Icons.Default.Close, contentDescription = "Tutup")
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                OutlinedTextField(
-                    value = inquiryName,
-                    onValueChange = {
-                        inquiryName = it
-                        viewModel.clearInquiryError()
-                    },
-                    label = { Text("Nama Lengkap") },
-                    singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = DetailPurplePrimary,
-                        unfocusedBorderColor = Color(0xFFF1EBFF)
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                OutlinedTextField(
-                    value = inquiryPhone,
-                    onValueChange = {
-                        inquiryPhone = it
-                        viewModel.clearInquiryError()
-                    },
-                    label = { Text("Nomor WhatsApp (cth: 081234567890)") },
-                    singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = DetailPurplePrimary,
-                        unfocusedBorderColor = Color(0xFFF1EBFF)
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                OutlinedTextField(
-                    value = inquiryMessage,
-                    onValueChange = { inquiryMessage = it },
-                    label = { Text("Pesan Tambahan") },
-                    maxLines = 3,
-                    shape = RoundedCornerShape(14.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = DetailPurplePrimary,
-                        unfocusedBorderColor = Color(0xFFF1EBFF)
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                if (!inquiryError.isNullOrBlank()) {
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Text(
-                        text = inquiryError.orEmpty(),
-                        fontFamily = PlusJakartaSansFamily,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = Color(0xFFDC2626)
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(20.dp))
-
-                Button(
-                    onClick = {
-                        viewModel.submitInquiry(
-                            kos = kos,
-                            applicantName = inquiryName,
-                            applicantPhone = inquiryPhone,
-                            message = inquiryMessage,
-                            onSuccess = {
-                                showInquirySheet = false
-                                showSuccessDialog = true
-                            }
-                        )
-                    },
-                    enabled = !isSubmittingInquiry,
-                    shape = RoundedCornerShape(50),
-                    colors = ButtonDefaults.buttonColors(containerColor = DetailPurplePrimary),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(50.dp)
-                ) {
-                    if (isSubmittingInquiry) {
-                        CircularProgressIndicator(
-                            color = Color.White,
-                            modifier = Modifier.size(20.dp),
-                            strokeWidth = 2.dp
-                        )
-                    } else {
-                        Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "Kirim Pengajuan Minat",
-                            fontFamily = PlusJakartaSansFamily,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White
-                        )
-                    }
-                }
-            }
-        }
-    }
-
-    // Dialog Sukses Kirim Minat
-    if (showSuccessDialog) {
-        AlertDialog(
-            onDismissRequest = { showSuccessDialog = false },
-            title = {
-                Text(
-                    text = "Minat Terkirim! 🎉",
-                    fontFamily = PlusJakartaSansFamily,
-                    fontWeight = FontWeight.Bold,
-                    color = DetailTextDark
-                )
-            },
-            text = {
-                Text(
-                    text = "Pemilik ${kos.name} telah menerima data minat Anda dan akan segera menghubungi Anda melalui WhatsApp.",
-                    fontFamily = PlusJakartaSansFamily,
-                    fontSize = 13.sp,
-                    color = DetailTextMuted
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = { showSuccessDialog = false },
-                    shape = RoundedCornerShape(50),
-                    colors = ButtonDefaults.buttonColors(containerColor = DetailPurplePrimary)
-                ) {
-                    Text("Selesai", color = Color.White, fontWeight = FontWeight.Bold)
-                }
-            },
-            shape = RoundedCornerShape(20.dp),
-            containerColor = Color.White
-        )
     }
 
     Scaffold(
@@ -505,23 +304,25 @@ fun DetailKosScreen(
             }
         },
         bottomBar = {
-            // Fixed Bottom Action CTA Buttons (Figma Node: 367:8814 & 367:8817)
-            Row(
+            // Satu tombol aksi langsung menghubungi pemilik melalui WhatsApp
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(Color.White)
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .navigationBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
             ) {
-                // Tombol Hubungi Pemilik (Soft Purple Lavender Pill)
                 Box(
                     modifier = Modifier
-                        .weight(1f)
-                        .height(48.dp)
-                        .shadow(elevation = 3.dp, shape = RoundedCornerShape(50), spotColor = Color(0x337050F5))
+                        .fillMaxWidth()
+                        .height(50.dp)
+                        .shadow(elevation = 4.dp, shape = RoundedCornerShape(50), spotColor = Color(0x4D7050F5))
                         .clip(RoundedCornerShape(50))
-                        .background(DetailPurpleSoftBtn)
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(Color(0xFF7050F5), Color(0xFF5731DB))
+                            )
+                        )
                         .clickable {
                             val draftMessage = "Halo Pemilik ${kos.name}, saya melihat listing kos Anda di aplikasi KOSIN dan berminat untuk menanyakan ketersediaan kamar."
                             com.kosin.app.core.util.WhatsAppHelper.openWhatsApp(
@@ -535,46 +336,22 @@ fun DetailKosScreen(
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Icon(
                             painter = androidx.compose.ui.res.painterResource(id = com.kosin.app.R.drawable.ic_whatsapp),
                             contentDescription = null,
                             tint = Color.White,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(20.dp)
                         )
                         Text(
                             text = "Hubungi Pemilik",
                             fontFamily = PlusJakartaSansFamily,
-                            fontSize = 14.5.sp,
+                            fontSize = 15.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = Color.White
                         )
                     }
-                }
-
-                // Tombol Kirim Minat Kos (Gradient Ungu Tegas)
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(48.dp)
-                        .shadow(elevation = 4.dp, shape = RoundedCornerShape(50), spotColor = Color(0x4D7050F5))
-                        .clip(RoundedCornerShape(50))
-                        .background(
-                            Brush.horizontalGradient(
-                                listOf(Color(0xFF7050F5), Color(0xFF5731DB))
-                            )
-                        )
-                        .clickable { showInquirySheet = true },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "Kirim Minat Kos",
-                        fontFamily = PlusJakartaSansFamily,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color.White
-                    )
                 }
             }
         }
