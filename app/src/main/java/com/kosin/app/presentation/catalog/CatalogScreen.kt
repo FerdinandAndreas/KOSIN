@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.DoorSliding
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.SwapVert
@@ -83,6 +84,7 @@ import com.kosin.app.core.theme.BadgePutraText
 import com.kosin.app.core.theme.BadgePutriBg
 import com.kosin.app.core.theme.BadgePutriText
 import com.kosin.app.core.theme.PlusJakartaSansFamily
+import com.kosin.app.core.util.CampusLocationUtils
 import com.kosin.app.core.util.CurrencyUtils
 import com.kosin.app.data.remote.dto.KosUiModel
 
@@ -676,6 +678,39 @@ private fun CatalogHorizontalCard(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                }
+
+                val campusMatch = remember(kos) {
+                    CampusLocationUtils.findNearestCampusMatch(kos)
+                }
+                if (campusMatch != null) {
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(Color(0xFFECFDF5))
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.School,
+                            contentDescription = null,
+                            tint = Color(0xFF059669),
+                            modifier = Modifier.size(11.dp)
+                        )
+                        Text(
+                            text = CampusLocationUtils.formatProximityLabel(
+                                result = campusMatch,
+                                useFullCampusName = true
+                            ),
+                            fontFamily = PlusJakartaSansFamily,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color(0xFF047857),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
 
                 // Fasilitas Chips Row

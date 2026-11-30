@@ -1,5 +1,6 @@
 package com.kosin.app.presentation.home
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -21,14 +22,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.School
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -37,6 +42,8 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -74,7 +81,9 @@ import com.kosin.app.R
 import com.kosin.app.core.components.KosGridCard
 import com.kosin.app.core.components.KosinLogo
 import com.kosin.app.core.theme.PlusJakartaSansFamily
+import com.kosin.app.core.util.CampusLocationUtils
 import kotlinx.coroutines.delay
+import kotlin.math.roundToInt
 
 // Warna spesifik Figma Homepage (Node: 454:49)
 private val FigmaPrimaryPurple = Color(0xFF5341CD)
@@ -126,6 +135,8 @@ fun HomeScreen(
     val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsState()
     val selectedFeature by viewModel.selectedFeatureFilter.collectAsState()
+    val selectedCampusIds by viewModel.selectedCampusIds.collectAsState()
+    val campusRadiusMeters by viewModel.campusRadiusMeters.collectAsState()
 
     LaunchedEffect(Unit) {
         viewModel.loadProperties()
@@ -450,8 +461,22 @@ fun HomeScreen(
             }
         }
 
+        // 4B. Panel Filter Kampus & Radius (Aktif saat tab "Dekat Kampus" dipilih)
+        item(key = "campus_radius_filter_panel") {
+            AnimatedVisibility(visible = selectedFeature == "Dekat Kampus") {
+                CampusRadiusFilterPanel(
+                    selectedCampusIds = selectedCampusIds,
+                    campusRadiusMeters = campusRadiusMeters,
+                    onSelectAllCampuses = { viewModel.onSelectAllCampuses() },
+                    onToggleCampus = { id -> viewModel.onCampusToggle(id) },
+                    onRadiusChange = { meters -> viewModel.onCampusRadiusChange(meters) }
+                )
+            }
+        }
+
         // 5. Section Heading: "Kos Populer di Madiun" dengan Ikon Flame dan Link "Lihat Semua" di Sisi Kanan
         item {
+            val isCampusMode = selectedFeature == "Dekat Kampus"
             val isShowingAll = showAllKos && selectedFeature == null
             Row(
                 modifier = Modifier
@@ -472,7 +497,11 @@ fun HomeScreen(
                     )
 
                     Text(
-                        text = "Kos Populer di Madiun",
+                        text = if (isCampusMode) {
+                            "Kos Dekat Kampus (${displayedKos.size})"
+                        } else {
+                            "Kos Populer di Madiun"
+                        },
                         fontFamily = PlusJakartaSansFamily,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
@@ -480,16 +509,23 @@ fun HomeScreen(
                     )
                 }
 
-                // Link "Lihat Semua" di sebelah kanan tulisan Kos Populer di Madiun
+                // Link "Lihat Semua" / "Reset Filter" di sebelah kanan heading
                 Text(
-                    text = if (isShowingAll) "Tampilkan Sedikit" else "Lihat Semua",
+                    text = when {
+                        isCampusMode -> "Reset Filter"
+                        isShowingAll -> "Tampilkan Sedikit"
+                        else -> "Lihat Semua"
+                    },
                     fontFamily = PlusJakartaSansFamily,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     color = FigmaPrimaryPurple,
                     textDecoration = TextDecoration.Underline,
                     modifier = Modifier.clickable {
-                        if (isShowingAll) {
+                        if (isCampusMode) {
+                            showAllKos = false
+                            viewModel.clearFilters()
+                        } else if (isShowingAll) {
                             showAllKos = false
                         } else {
                             showAllKos = true
@@ -557,7 +593,11 @@ fun HomeScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Text(
-                        text = if (allKosList.isEmpty()) "Belum ada kos terdaftar di Madiun.\nDaftarkan kos Anda sekarang!" else "Tidak ada kos yang cocok dengan kriteria filter.",
+                        text = when {
+                            allKosList.isEmpty() -> "Belum ada kos terdaftar di Madiun.\nDaftarkan kos Anda sekarang!"
+                            selectedFeature == "Dekat Kampus" -> "Tidak ada kos dalam radius ${CampusLocationUtils.formatRadiusBadge(campusRadiusMeters)} dari kampus yang dipilih.\nCoba perbesar radius jarak atau pilih kampus lain."
+                            else -> "Tidak ada kos yang cocok dengan kriteria filter."
+                        },
                         fontFamily = PlusJakartaSansFamily,
                         fontSize = 13.sp,
                         color = Color(0xFF787586),
@@ -586,6 +626,12 @@ fun HomeScreen(
                 }
             }
         } else {
+            val activeCampusTargetIds = if (selectedFeature == "Dekat Kampus") selectedCampusIds else emptySet()
+            val activeCampusMaxMeters = if (selectedFeature == "Dekat Kampus") {
+                campusRadiusMeters
+            } else {
+                CampusLocationUtils.PASSIVE_CARD_BADGE_MAX_METERS
+            }
             val chunked = displayedKos.chunked(2)
             items(
                 items = chunked,
@@ -594,6 +640,7 @@ fun HomeScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .height(IntrinsicSize.Max)
                         .padding(horizontal = 20.dp, vertical = 7.dp),
                     horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
@@ -602,7 +649,11 @@ fun HomeScreen(
                             kos = kos,
                             onClick = { onNavigateToDetail(kos.id) },
                             onFavoriteToggle = { viewModel.toggleFavorite(kos.id) },
-                            modifier = Modifier.weight(1f)
+                            targetCampusIds = activeCampusTargetIds,
+                            maxCampusRadiusMeters = activeCampusMaxMeters,
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
                         )
                     }
                     if (rowItems.size == 1) {
@@ -611,5 +662,275 @@ fun HomeScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun CampusRadiusFilterPanel(
+    selectedCampusIds: Set<String>,
+    campusRadiusMeters: Int,
+    onSelectAllCampuses: () -> Unit,
+    onToggleCampus: (String) -> Unit,
+    onRadiusChange: (Int) -> Unit
+) {
+    val selectedCampuses = remember(selectedCampusIds) {
+        CampusLocationUtils.CAMPUSES.filter { it.id in selectedCampusIds }
+    }
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 8.dp)
+            .border(1.dp, Color(0xFFE4DCFF), RoundedCornerShape(18.dp)),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFFFAF8FF)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.School,
+                        contentDescription = null,
+                        tint = FigmaPrimaryPurple,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = "Pilih Kampus di Madiun",
+                        fontFamily = PlusJakartaSansFamily,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = FigmaTextTitleDark
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(Color(0xFFEDE9FE))
+                        .padding(horizontal = 9.dp, vertical = 3.dp)
+                ) {
+                    Text(
+                        text = if (selectedCampusIds.isEmpty()) {
+                            "Semua (${CampusLocationUtils.CAMPUSES.size})"
+                        } else {
+                            "${selectedCampusIds.size} dipilih"
+                        },
+                        fontFamily = PlusJakartaSansFamily,
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = FigmaPrimaryPurple
+                    )
+                }
+            }
+
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                item(key = "all_campuses") {
+                    val isAllSelected = selectedCampusIds.isEmpty()
+                    CampusChipItem(
+                        label = "Semua Kampus",
+                        selected = isAllSelected,
+                        onClick = onSelectAllCampuses
+                    )
+                }
+                items(CampusLocationUtils.CAMPUSES, key = { it.id }) { campus ->
+                    CampusChipItem(
+                        label = campus.shortName,
+                        selected = campus.id in selectedCampusIds,
+                        onClick = { onToggleCampus(campus.id) }
+                    )
+                }
+            }
+
+            // Alamat singkat kampus yang sedang dipilih
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Color.White)
+                    .border(1.dp, Color(0xFFEDE8FF), RoundedCornerShape(10.dp))
+                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.LocationOn,
+                    contentDescription = null,
+                    tint = Color(0xFF059669),
+                    modifier = Modifier.size(14.dp)
+                )
+                Text(
+                    text = when {
+                        selectedCampuses.isEmpty() ->
+                            "Mencakup 7 kampus di Madiun (UNIPMA, PNM, PNM Kampus 2, UNMER, BHM, UKWMS, UMMAD)"
+                        selectedCampuses.size == 1 ->
+                            "${selectedCampuses.first().name} — ${selectedCampuses.first().address}"
+                        else ->
+                            selectedCampuses.joinToString(" • ") { it.shortName }
+                    },
+                    fontFamily = PlusJakartaSansFamily,
+                    fontSize = 11.sp,
+                    color = Color(0xFF474554),
+                    lineHeight = 15.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            // Kontrol Radius dalam Meter
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Atur Radius Jarak",
+                    fontFamily = PlusJakartaSansFamily,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = FigmaTextTitleDark
+                )
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(FigmaPrimaryPurple)
+                        .padding(horizontal = 10.dp, vertical = 3.dp)
+                ) {
+                    Text(
+                        text = CampusLocationUtils.formatRadiusBadge(campusRadiusMeters),
+                        fontFamily = PlusJakartaSansFamily,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    )
+                }
+            }
+
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                items(CampusLocationUtils.radiusPresetsMeters, key = { it }) { preset ->
+                    val active = campusRadiusMeters == preset
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(if (active) FigmaPrimaryPurple else Color.White)
+                            .border(
+                                width = 1.dp,
+                                color = if (active) FigmaPrimaryPurple else Color(0xFFDDD6FE),
+                                shape = RoundedCornerShape(50)
+                            )
+                            .clickable { onRadiusChange(preset) }
+                            .padding(horizontal = 10.dp, vertical = 5.dp)
+                    ) {
+                        Text(
+                            text = CampusLocationUtils.formatDistanceMeters(preset),
+                            fontFamily = PlusJakartaSansFamily,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (active) Color.White else FigmaPrimaryPurple
+                        )
+                    }
+                }
+            }
+
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Slider(
+                    value = campusRadiusMeters.toFloat(),
+                    onValueChange = { raw ->
+                        val snapped = ((raw / 100f).roundToInt() * 100).coerceIn(
+                            CampusLocationUtils.MIN_RADIUS_METERS,
+                            CampusLocationUtils.MAX_RADIUS_METERS
+                        )
+                        onRadiusChange(snapped)
+                    },
+                    valueRange = CampusLocationUtils.MIN_RADIUS_METERS.toFloat()..CampusLocationUtils.MAX_RADIUS_METERS.toFloat(),
+                    steps = 28,
+                    colors = SliderDefaults.colors(
+                        thumbColor = FigmaPrimaryPurple,
+                        activeTrackColor = FigmaPrimaryPurple,
+                        inactiveTrackColor = Color(0xFFE5DEFF)
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "100 m",
+                        fontFamily = PlusJakartaSansFamily,
+                        fontSize = 10.sp,
+                        color = Color(0xFF787586)
+                    )
+                    Text(
+                        text = "1.500 m",
+                        fontFamily = PlusJakartaSansFamily,
+                        fontSize = 10.sp,
+                        color = Color(0xFF787586)
+                    )
+                    Text(
+                        text = "3.000 m",
+                        fontFamily = PlusJakartaSansFamily,
+                        fontSize = 10.sp,
+                        color = Color(0xFF787586)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CampusChipItem(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(if (selected) FigmaPrimaryPurple else Color.White)
+            .border(
+                width = 1.dp,
+                color = if (selected) FigmaPrimaryPurple else Color(0xFFDDD6FE),
+                shape = RoundedCornerShape(50)
+            )
+            .clickable { onClick() }
+            .padding(horizontal = 11.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        if (selected) {
+            Icon(
+                imageVector = Icons.Default.Check,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(13.dp)
+            )
+        }
+        Text(
+            text = label,
+            fontFamily = PlusJakartaSansFamily,
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = if (selected) Color.White else FigmaTextTitleDark,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }

@@ -361,7 +361,7 @@
         </div>
         <div class="topbar-meta">
           Aplikasi: <code>com.kosin.app</code> (v1.0.0, API 26&ndash;35) &bull; Pembaruan: 30 November 2026 &bull;
-          Baseline Git: <code>67aba67</code> (+ Sesi 5&ndash;6 Sinkronisasi Lintas Perangkat &amp; CTA WA) &bull;
+          Baseline Git: <code>67aba67</code> (+ Sesi 5&ndash;7 Sinkronisasi, CTA WA, &amp; Multi-Kampus Madiun) &bull;
           Acuan: <a href="./QA_AUDIT_REPORT.html" style="color:#ffffff; text-decoration:underline;">QA_AUDIT_REPORT</a> &amp;
           <a href="./POST_AUDIT_HANDOFF_PROMPT.md" style="color:#ffffff; text-decoration:underline;">POST_AUDIT_HANDOFF_PROMPT.md</a>
         </div>
@@ -535,6 +535,21 @@
           <li><strong>Verifikasi Aktual:</strong> Menambah 3 unit test JVM baru di <code>RoomStatsAndStatusTest.kt</code>. <code>.\gradlew.bat testDebugUnitTest assembleDebug --offline --no-daemon --console=plain</code> &rarr; <strong>BUILD SUCCESSFUL in 2m 59s</strong> (51 task: 14 executed, 37 up-to-date); JUnit XML total <strong>20/20 passed, 0 failed, 0 skipped</strong> (<code>SecurityHardeningTest</code> 5/5 + <code>Fase3ValidationAndFilterTest</code> 4/4 + <code>Fase4UiAndHardeningTest</code> 3/3 + <code>RoomStatsAndStatusTest</code> 8/8). Uji langsung transaksi 2 perangkat fisik menunggu pengujian di HP.</li>
         </ul>
       </div>
+
+      <div class="batch-block">
+        <div class="batch-header">
+          <div>
+            <strong>Sesi 7 (Working Tree Pasca <code>67aba67</code>) &mdash; Filter Multi-Kampus Kota Madiun, Pengaturan Radius Meter, &amp; Label Kampus pada Kartu Kos</strong>
+          </div>
+          <span class="badge st-done">BUILD + UNIT TEST 25/25 LULUS</span>
+        </div>
+        <ul>
+          <li><strong>Pusat Data 7 Kampus Madiun &amp; Kalkulasi Radius (Meter):</strong> Membuat <code>CampusLocationUtils.kt</code> berisi 7 kampus resmi Kota Madiun beserta koordinatnya (<em>Universitas PGRI Madiun</em> <code>Jl. Setia Budi</code>, <em>Politeknik Negeri Madiun</em> <code>Jl. Serayu</code>, <em>PNM Kampus 2</em> <code>Jl. Ring Road Barat</code>, <em>Universitas Merdeka Madiun</em> <code>Jl. Serayu</code>, <em>Universitas Bhakti Hasta Mulia Madiun</em> <code>Jl. Taman Praja</code>, <em>UKWMS Kampus Madiun</em> <code>Jl. Manggis</code>, &amp; <em>Universitas Muhammadiyah Madiun</em> <code>Jl. Mayjend. Panjaitan</code>), kalkulator jarak Haversine dalam meter, dukungan seleksi beberapa kampus sekaligus, serta fallback kata kunci jalan bagi properti berpin default.</li>
+          <li><strong>Beranda Mode Pencari Kos (4 Tab Akses Cepat):</strong> Memperbarui <code>HomeViewModel.kt</code> &amp; <code>HomeScreen.kt</code> sehingga tab <em>Dekat Kampus</em> membuka panel pilih multi-kampus + info alamat + chip preset radius (<code>100 m</code>&ndash;<code>3.000 m</code>) + slider presisi per <code>100 m</code> serta mengurutkan kos terdekat ke teratas.</li>
+          <li><strong>Label Keterangan Kampus Terdekat &amp; Peta:</strong> Menampilkan badge <code>Dekat &lt;Nama Kampus&gt;</code> (+ jarak meter bila koordinat dipin) pada <code>KosGridCard.kt</code>, <code>KosCard.kt</code>, <code>CatalogScreen.kt</code>, <code>DetailKosScreen.kt</code>, &amp; preview <code>MapScreen.kt</code>, serta memetakan koordinat 7 kampus di <code>MapScreen.kt</code> &amp; memperbarui tip wilayah di <code>FilterBottomSheet.kt</code>.</li>
+          <li><strong>Verifikasi Aktual:</strong> Menambah 5 unit test JVM di <code>CampusLocationUtilsTest.kt</code>. <code>.\gradlew.bat testDebugUnitTest assembleDebug --offline --no-daemon --console=plain</code> &rarr; <strong>BUILD SUCCESSFUL in 2m 34s</strong> (51 task: 14 executed, 37 up-to-date); JUnit XML total <strong>25/25 passed, 0 failed, 0 skipped</strong> (<code>SecurityHardeningTest</code> 5/5 + <code>CampusLocationUtilsTest</code> 5/5 + <code>Fase3ValidationAndFilterTest</code> 4/4 + <code>Fase4UiAndHardeningTest</code> 3/3 + <code>RoomStatsAndStatusTest</code> 8/8).</li>
+        </ul>
+      </div>
     </section>
 
     <section class="card">
@@ -642,9 +657,9 @@
       <div class="step-row">
         <div class="step-num">1</div>
         <div>
-          <strong>Seluruh Perbaikan Kode Aplikasi Selesai (Fase 1&ndash;4 + Sesi 5&ndash;6)</strong>
+          <strong>Seluruh Perbaikan Kode Aplikasi Selesai (Fase 1&ndash;4 + Sesi 5&ndash;7)</strong>
           <p style="color: var(--muted); font-size: 12.5px; margin-top: 2px;">
-            Seluruh <strong>58 temuan kode</strong> sisi klien telah ditangani (<strong>54 SELESAI</strong>, <strong>4 PARSIAL sisi Console/Server</strong>, <strong>0 BELUM</strong>), dengan 20/20 unit test JVM &amp; <code>assembleDebug</code> lulus setelah perbaikan Sesi 6 (<code>minifyReleaseWithR8</code> lulus pada pass Fase 4).
+            Seluruh <strong>58 temuan kode</strong> sisi klien telah ditangani (<strong>54 SELESAI</strong>, <strong>4 PARSIAL sisi Console/Server</strong>, <strong>0 BELUM</strong>), dengan 25/25 unit test JVM &amp; <code>assembleDebug</code> lulus setelah pembaruan Sesi 7 (<code>minifyReleaseWithR8</code> lulus pada pass Fase 4).
           </p>
         </div>
       </div>

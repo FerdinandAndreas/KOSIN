@@ -45,6 +45,7 @@ import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Pets
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Star
@@ -87,6 +88,7 @@ import coil.compose.AsyncImage
 import com.kosin.app.core.theme.BadgeOccupiedBg
 import com.kosin.app.core.theme.BadgeOccupiedText
 import com.kosin.app.core.theme.PlusJakartaSansFamily
+import com.kosin.app.core.util.CampusLocationUtils
 import com.kosin.app.core.util.CurrencyUtils
 import com.kosin.app.data.remote.dto.KosUiModel
 import com.kosin.app.data.remote.dto.RoomUiModel
@@ -612,6 +614,38 @@ fun DetailKosScreen(
                             fontWeight = FontWeight.Normal,
                             color = DetailTextMuted
                         )
+                    }
+
+                    val campusMatch = remember(kos) {
+                        CampusLocationUtils.findNearestCampusMatch(kos)
+                    }
+                    if (campusMatch != null) {
+                        Row(
+                            modifier = Modifier
+                                .padding(top = 4.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(Color(0xFFECFDF5))
+                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.School,
+                                contentDescription = null,
+                                tint = Color(0xFF059669),
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Text(
+                                text = CampusLocationUtils.formatProximityLabel(
+                                    result = campusMatch,
+                                    useFullCampusName = true
+                                ),
+                                fontFamily = PlusJakartaSansFamily,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color(0xFF047857)
+                            )
+                        }
                     }
                 }
             }

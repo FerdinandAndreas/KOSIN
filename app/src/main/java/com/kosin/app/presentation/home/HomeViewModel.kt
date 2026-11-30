@@ -2,6 +2,7 @@ package com.kosin.app.presentation.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.kosin.app.core.util.CampusLocationUtils
 import com.kosin.app.data.remote.dto.KosUiModel
 import com.kosin.app.data.repository.PropertyRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -37,6 +38,12 @@ class HomeViewModel @Inject constructor(
 
     private val _selectedFeatureFilter = MutableStateFlow<String?>(null)
     val selectedFeatureFilter: StateFlow<String?> = _selectedFeatureFilter.asStateFlow()
+
+    private val _selectedCampusIds = MutableStateFlow<Set<String>>(emptySet())
+    val selectedCampusIds: StateFlow<Set<String>> = _selectedCampusIds.asStateFlow()
+
+    private val _campusRadiusMeters = MutableStateFlow(CampusLocationUtils.DEFAULT_RADIUS_METERS)
+    val campusRadiusMeters: StateFlow<Int> = _campusRadiusMeters.asStateFlow()
 
     init {
         observeFavorites()
@@ -113,10 +120,37 @@ class HomeViewModel @Inject constructor(
         applyFilter()
     }
 
+    fun onCampusToggle(campusId: String) {
+        val next = _selectedCampusIds.value.toMutableSet()
+        if (!next.add(campusId)) {
+            next.remove(campusId)
+        }
+        _selectedCampusIds.value = next
+        _selectedFeatureFilter.value = "Dekat Kampus"
+        applyFilter()
+    }
+
+    fun onSelectAllCampuses() {
+        _selectedCampusIds.value = emptySet()
+        _selectedFeatureFilter.value = "Dekat Kampus"
+        applyFilter()
+    }
+
+    fun onCampusRadiusChange(radiusMeters: Int) {
+        _campusRadiusMeters.value = radiusMeters.coerceIn(
+            CampusLocationUtils.MIN_RADIUS_METERS,
+            CampusLocationUtils.MAX_RADIUS_METERS
+        )
+        _selectedFeatureFilter.value = "Dekat Kampus"
+        applyFilter()
+    }
+
     fun clearFilters() {
         _searchQuery.value = ""
         _selectedCategory.value = "Semua"
         _selectedFeatureFilter.value = null
+        _selectedCampusIds.value = emptySet()
+        _campusRadiusMeters.value = CampusLocationUtils.DEFAULT_RADIUS_METERS
         applyFilter()
     }
 
@@ -130,6 +164,8 @@ class HomeViewModel @Inject constructor(
             val q = _searchQuery.value.trim().lowercase()
             val cat = _selectedCategory.value.lowercase()
             val feature = _selectedFeatureFilter.value
+            val campusIds = _selectedCampusIds.value
+            val radiusMeters = _campusRadiusMeters.value
 
             val filtered = state.allProperties.filter { kos ->
                 val matchesQuery = q.isEmpty() ||
@@ -148,7 +184,11 @@ class HomeViewModel @Inject constructor(
 
                 val matchesFeature = when (feature) {
                     "Lagi Populer" -> kos.rating >= 4.7f || kos.primaryBadge.equals("Populer", ignoreCase = true)
-                    "Dekat Kampus" -> kos.primaryBadge.equals("Dekat Kampus", ignoreCase = true) || kos.address.contains("Serayu", ignoreCase = true)
+                    "Dekat Kampus" -> CampusLocationUtils.findNearestCampusMatch(
+                        kos = kos,
+                        targetCampusIds = campusIds,
+                        maxRadiusMeters = radiusMeters
+                    ) != null
                     "Harga Bersahabat" -> kos.priceIdr <= 600000 || kos.primaryBadge.equals("Harga Bersahabat", ignoreCase = true)
                     "Baru Ditambah" -> true
                     "Harga Terjangkau" -> kos.priceIdr <= 800000
@@ -161,10 +201,16 @@ class HomeViewModel @Inject constructor(
                 matchesQuery && matchesCat && matchesFeature
             }
 
-            val sortedFiltered = if (feature == "Baru Ditambah") {
-                filtered.sortedByDescending { it.createdAt }
-            } else {
-                filtered
+            val sortedFiltered = when (feature) {
+                "Baru Ditambah" -> filtered.sortedByDescending { it.createdAt }
+                "Dekat Kampus" -> filtered.sortedBy { kos ->
+                    CampusLocationUtils.findNearestCampusMatch(
+                        kos = kos,
+                        targetCampusIds = campusIds,
+                        maxRadiusMeters = radiusMeters
+                    )?.distanceMeters ?: Int.MAX_VALUE
+                }
+                else -> filtered
             }
 
             _uiState.value = state.copy(filteredProperties = sortedFiltered)

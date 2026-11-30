@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -21,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.School
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -45,6 +47,7 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.kosin.app.R
 import com.kosin.app.core.theme.PlusJakartaSansFamily
+import com.kosin.app.core.util.CampusLocationUtils
 import com.kosin.app.core.util.CurrencyUtils
 import com.kosin.app.data.remote.dto.KosUiModel
 
@@ -53,9 +56,18 @@ fun KosGridCard(
     kos: KosUiModel,
     onClick: () -> Unit,
     onFavoriteToggle: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    targetCampusIds: Set<String> = emptySet(),
+    maxCampusRadiusMeters: Int = CampusLocationUtils.PASSIVE_CARD_BADGE_MAX_METERS
 ) {
     val context = LocalContext.current
+    val campusMatch = remember(kos, targetCampusIds, maxCampusRadiusMeters) {
+        CampusLocationUtils.findNearestCampusMatch(
+            kos = kos,
+            targetCampusIds = targetCampusIds,
+            maxRadiusMeters = maxCampusRadiusMeters
+        )
+    }
 
     // Decode asset bitmap dengan ARGB_8888 dan FilterQuality.High untuk ketajaman kristal (anti-blur)
     val assetBitmap = remember(kos.imageUrl) {
@@ -79,7 +91,7 @@ fun KosGridCard(
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .height(252.dp)
+            .heightIn(min = 276.dp)
             .shadow(
                 elevation = 4.dp,
                 shape = RoundedCornerShape(24.dp),
@@ -99,7 +111,7 @@ fun KosGridCard(
     ) {
         Column(
             modifier = Modifier
-                .fillMaxSize()
+                .fillMaxWidth()
                 .padding(10.dp)
         ) {
             // 1. Gambar Kos & Badges Overlay (Height 128.dp)
@@ -262,6 +274,36 @@ fun KosGridCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+            }
+
+            if (campusMatch != null) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(Color(0xFFECFDF5))
+                        .padding(horizontal = 6.dp, vertical = 3.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.School,
+                        contentDescription = null,
+                        tint = Color(0xFF059669),
+                        modifier = Modifier.size(11.dp)
+                    )
+                    Text(
+                        text = CampusLocationUtils.formatProximityLabel(campusMatch),
+                        fontFamily = PlusJakartaSansFamily,
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color(0xFF047857),
+                        lineHeight = 12.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(4.dp))

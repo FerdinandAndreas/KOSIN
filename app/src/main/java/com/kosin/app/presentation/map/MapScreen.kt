@@ -52,6 +52,7 @@ import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Tune
@@ -103,6 +104,7 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.kosin.app.core.theme.PlusJakartaSansFamily
 import com.kosin.app.core.util.BindMapViewLifecycle
+import com.kosin.app.core.util.CampusLocationUtils
 import com.kosin.app.core.util.CurrencyUtils
 import com.kosin.app.core.util.KosFilterUtils
 import com.kosin.app.core.util.MapLocationHelper
@@ -190,8 +192,28 @@ private val KNOWN_LOCATIONS = mapOf(
     "kartoharjo" to GeoPoint(-7.618340, 111.512410),
     "taman" to GeoPoint(-7.635120, 111.534250),
     "manguharjo" to GeoPoint(-7.628900, 111.524500),
-    "unipma" to GeoPoint(-7.644500, 111.536000),
-    "pnm" to GeoPoint(-7.643800, 111.538500),
+    "unipma" to GeoPoint(-7.634087, 111.541990),
+    "pgri" to GeoPoint(-7.634087, 111.541990),
+    "setia budi" to GeoPoint(-7.634087, 111.541990),
+    "pnm" to GeoPoint(-7.647686, 111.526543),
+    "politeknik" to GeoPoint(-7.647686, 111.526543),
+    "pnm kampus 2" to GeoPoint(-7.612188, 111.510828),
+    "ring road barat" to GeoPoint(-7.612188, 111.510828),
+    "winongo" to GeoPoint(-7.612188, 111.510828),
+    "unmer" to GeoPoint(-7.648129, 111.526415),
+    "merdeka" to GeoPoint(-7.648129, 111.526415),
+    "serayu" to GeoPoint(-7.647900, 111.526480),
+    "bhakti hasta" to GeoPoint(-7.642198, 111.536414),
+    "bhm" to GeoPoint(-7.642198, 111.536414),
+    "taman praja" to GeoPoint(-7.642198, 111.536414),
+    "widya mandala" to GeoPoint(-7.636935, 111.527938),
+    "ukwms" to GeoPoint(-7.636935, 111.527938),
+    "wima" to GeoPoint(-7.636935, 111.527938),
+    "manggis" to GeoPoint(-7.636935, 111.527938),
+    "muhammadiyah" to GeoPoint(-7.652252, 111.529398),
+    "ummad" to GeoPoint(-7.652252, 111.529398),
+    "panjaitan" to GeoPoint(-7.652252, 111.529398),
+    "banjarejo" to GeoPoint(-7.652252, 111.529398),
     "ponorogo" to GeoPoint(-7.868700, 111.462300),
     "ngawi" to GeoPoint(-7.403900, 111.445200),
     "caruban" to GeoPoint(-7.545800, 111.660100),
@@ -200,7 +222,6 @@ private val KNOWN_LOCATIONS = mapOf(
     "stasiun" to GeoPoint(-7.619000, 111.524000),
     "pahlawan" to GeoPoint(-7.624000, 111.523000),
     "anggrek" to GeoPoint(-7.625120, 111.528410),
-    "serayu" to GeoPoint(-7.644120, 111.537250),
     "oro-oro" to GeoPoint(-7.632100, 111.529800),
     "diponegoro" to GeoPoint(-7.629000, 111.527000)
 )
@@ -700,8 +721,10 @@ fun MapScreen(
                     "Semua" to defaultCenter,
                     "Kartoharjo" to GeoPoint(-7.618340, 111.512410),
                     "Taman" to GeoPoint(-7.635120, 111.534250),
-                    "Dekat UNIPMA" to GeoPoint(-7.644500, 111.536000),
-                    "Manguharjo" to GeoPoint(-7.628900, 111.524500),
+                    "Manguharjo" to GeoPoint(-7.628900, 111.524500)
+                ) + CampusLocationUtils.CAMPUSES.map { campus ->
+                    "Dekat ${campus.shortName}" to GeoPoint(campus.latitude, campus.longitude)
+                } + listOf(
                     "Magetan" to GeoPoint(-7.653400, 111.328300)
                 )
 
@@ -1238,6 +1261,32 @@ fun MapScreen(
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
+                                    }
+
+                                    val campusMatch = remember(kos) {
+                                        CampusLocationUtils.findNearestCampusMatch(kos)
+                                    }
+                                    if (campusMatch != null) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.School,
+                                                contentDescription = null,
+                                                tint = Color(0xFF059669),
+                                                modifier = Modifier.size(11.dp)
+                                            )
+                                            Text(
+                                                text = CampusLocationUtils.formatProximityLabel(campusMatch),
+                                                fontFamily = PlusJakartaSansFamily,
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = Color(0xFF047857),
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
                                     }
 
                                     // Fasilitas Chips (WiFi, AC, KM Dlm)

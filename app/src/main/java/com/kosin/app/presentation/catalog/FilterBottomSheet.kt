@@ -636,7 +636,7 @@ fun FilterBottomSheet(
                         }
 
                         Text(
-                            text = "Tip Madiun: Kos di area Kartoharjo paling dekat ke kampus Poltrans & RSUD Sogaten.",
+                            text = "Tip Madiun: Area Kartoharjo dekat ke UNIPMA (Jl. Setia Budi), sedangkan Taman & Manguharjo dekat ke PNM, UNMER, UKWMS, BHM, & UMMAD.",
                             fontFamily = PlusJakartaSansFamily,
                             fontSize = 12.sp,
                             color = FilterTextMuted,
