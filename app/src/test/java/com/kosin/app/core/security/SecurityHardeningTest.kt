@@ -65,5 +65,10 @@ class SecurityHardeningTest {
         assertTrue(AuthSecurityException.ServerRateLimited.message!!.contains("tunggu", ignoreCase = true))
         val suspended = AuthSecurityException.DeviceSuspended(5)
         assertFalse(suspended.message!!.contains("demo", ignoreCase = true))
+        val emailNotVerified = AuthSecurityException.EmailNotVerified("pengguna@example.com")
+        assertEquals("pengguna@example.com", emailNotVerified.email)
+        assertTrue(emailNotVerified.message!!.contains("verifikasi", ignoreCase = true))
+        val pendingCheck = AuthSecurityException.EmailVerificationPendingCheck()
+        assertTrue(pendingCheck.message.contains("verifikasi", ignoreCase = true))
     }
 }

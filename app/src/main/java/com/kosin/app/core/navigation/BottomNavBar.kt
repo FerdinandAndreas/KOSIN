@@ -45,13 +45,17 @@ import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import com.kosin.app.R
+import com.kosin.app.core.theme.KosinBorder
+import com.kosin.app.core.theme.KosinPrimary
+import com.kosin.app.core.theme.KosinPrimaryGradientEnd
+import com.kosin.app.core.theme.KosinTextSecondary
 import com.kosin.app.core.theme.PlusJakartaSansFamily
 
 /**
- * Navbar Utama Aplikasi KOSIN (Sliding Blue Oval Indicator)
- * - Bubble kapsul biru royal/navy yang meluncur halus (spring physics)
- * - Ketika aktif: Ikon & teks berwarna PUTIH BERSIH di dalam oval biru
- * - Ketika non-aktif: Ikon & teks berwarna abu-abu/slate elegan di atas navbar putih
+ * Navbar Utama Aplikasi KOSIN (Sliding Soft Lavender Oval Indicator)
+ * - Bubble kapsul ungu-lavender lembut yang meluncur halus (spring physics)
+ * - Ketika aktif: Ikon & teks berwarna PUTIH BERSIH di dalam oval ungu-lavender
+ * - Ketika non-aktif: Ikon & teks berwarna abu-abu lavender di atas navbar putih
  */
 @Composable
 fun BottomNavBar(navController: NavController) {
@@ -78,12 +82,12 @@ fun BottomNavBar(navController: NavController) {
             .shadow(
                 elevation = 16.dp,
                 shape = RoundedCornerShape(36.dp),
-                spotColor = Color(0x281B2F99)
+                spotColor = Color(0x246C5CE7)
             ),
         shape = RoundedCornerShape(36.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White),
         border = CardDefaults.outlinedCardBorder().copy(
-            brush = androidx.compose.ui.graphics.SolidColor(Color(0xFFE2E8F0))
+            brush = androidx.compose.ui.graphics.SolidColor(KosinBorder)
         )
     ) {
         BoxWithConstraints(
@@ -107,7 +111,7 @@ fun BottomNavBar(navController: NavController) {
                 label = "sliding_pill_indicator"
             )
 
-            // 1. OVAL BIRU PEMBUNGKUS DENGAN HIGHLIGHT GLOSSY (Persis Image #15)
+            // 1. OVAL UNGU-LAVENDER PEMBUNGKUS DENGAN HIGHLIGHT GLOSSY
             Box(
                 modifier = Modifier
                     .offset(x = animatedPillOffset, y = 0.dp)
@@ -116,14 +120,14 @@ fun BottomNavBar(navController: NavController) {
                     .shadow(
                         elevation = 8.dp,
                         shape = RoundedCornerShape(28.dp),
-                        spotColor = Color(0x551B32A8)
+                        spotColor = Color(0x4D6C5CE7)
                     )
                     .clip(RoundedCornerShape(28.dp))
                     .background(
                         Brush.verticalGradient(
                             colors = listOf(
-                                Color(0xFF2E53E5), // Royal Blue Terang
-                                Color(0xFF1B32A8)  // Deep Navy Blue (Warna Referensi Image #15)
+                                KosinPrimaryGradientEnd, // #8B7BFF Lavender Cerah
+                                KosinPrimary             // #6C5CE7 Ungu Lembut Utama
                             )
                         )
                     )
@@ -157,9 +161,9 @@ fun BottomNavBar(navController: NavController) {
                     val isSelected = selectedIndex == index
                     val interactionSource = remember { MutableInteractionSource() }
 
-                    // Warna konten: PUTIH saat di dalam bubble biru, Slate saat non-aktif
+                    // Warna konten: PUTIH saat di dalam bubble ungu-lavender, abu-abu lavender saat non-aktif
                     val contentColor by animateColorAsState(
-                        targetValue = if (isSelected) Color.White else Color(0xFF475569),
+                        targetValue = if (isSelected) Color.White else KosinTextSecondary,
                         animationSpec = tween(durationMillis = 220),
                         label = "tab_content_color"
                     )

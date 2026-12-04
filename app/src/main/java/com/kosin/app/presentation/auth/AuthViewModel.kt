@@ -6,6 +6,7 @@ import com.kosin.app.core.security.AuthSecurityException
 import com.kosin.app.core.util.PasswordValidator
 import com.kosin.app.core.util.PhoneValidator
 import com.kosin.app.data.repository.AuthRepository
+import com.kosin.app.data.repository.SignUpOutcome
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -18,12 +19,25 @@ import javax.inject.Inject
 sealed interface AuthUiState {
     object Idle : AuthUiState
     object Loading : AuthUiState
-    data class Success(val message: String) : AuthUiState
+    data class Success(
+        val message: String,
+        val title: String = "Berhasil!",
+        val actionLabel: String = "Lanjutkan",
+        val pendingVerificationOutcome: SignUpOutcome? = null
+    ) : AuthUiState
     data class Error(val message: String) : AuthUiState
     data class Suspended(
         val remainingMinutes: Long = 5,
         val email: String = "",
         val message: String = "Terlalu banyak percobaan login. Silakan coba kembali nanti."
+    ) : AuthUiState
+    data class EmailVerificationPending(
+        val email: String,
+        val isChecking: Boolean = false,
+        val isResending: Boolean = false,
+        val resendCooldownSeconds: Int = 60,
+        val infoMessage: String? = null,
+        val errorMessage: String? = null
     ) : AuthUiState
 }
 
@@ -46,9 +60,19 @@ class AuthViewModel @Inject constructor(
     val resetPasswordState: StateFlow<ResetPasswordUiState> = _resetPasswordState.asStateFlow()
 
     private var countdownJob: Job? = null
+    private var resendCooldownJob: Job? = null
 
     init {
-        checkDeviceSuspension()
+        val pendingEmail = authRepository.getPendingVerificationEmail()
+        if (!pendingEmail.isNullOrBlank()) {
+            enterEmailVerificationState(
+                email = pendingEmail,
+                initialCooldownSeconds = 0,
+                infoMessage = "Selesaikan verifikasi email Anda sebelum melanjutkan."
+            )
+        } else {
+            checkDeviceSuspension()
+        }
     }
 
     /**
@@ -92,10 +116,14 @@ class AuthViewModel @Inject constructor(
             _uiState.value = AuthUiState.Loading
             val result = authRepository.signIn(trimmedEmail, password)
             result.fold(
-                onSuccess = {
+                onSuccess = { profile ->
                     countdownJob?.cancel()
-                    _uiState.value = AuthUiState.Success("Berhasil masuk ke akun!")
-                    onSuccess()
+                    val firstName = profile.fullName.trim().substringBefore(' ').ifBlank { "Pengguna" }
+                    _uiState.value = AuthUiState.Success(
+                        title = "Berhasil Masuk!",
+                        message = "Selamat datang kembali, $firstName. Mengarahkan ke akun KOSIN Anda...",
+                        actionLabel = "Masuk Sekarang"
+                    )
                 },
                 onFailure = { error ->
                     if (error is AuthSecurityException.DeviceSuspended || error is AuthSecurityException.AccountSuspended) {
@@ -109,6 +137,12 @@ class AuthViewModel @Inject constructor(
                             message = "Terlalu banyak percobaan login. Silakan coba kembali nanti."
                         )
                         startLockoutCountdown(remaining)
+                    } else if (error is AuthSecurityException.EmailNotVerified) {
+                        enterEmailVerificationState(
+                            email = error.email,
+                            initialCooldownSeconds = 0,
+                            infoMessage = "Akun Anda belum terverifikasi. Ketuk tautan pada email atau kirim ulang email verifikasi."
+                        )
                     } else if (error is AuthSecurityException.NetworkUnavailable || error is AuthSecurityException.ServerRateLimited) {
                         _uiState.value = AuthUiState.Error(
                             error.message ?: "Terjadi kendala koneksi atau batas permintaan server."
@@ -242,9 +276,17 @@ class AuthViewModel @Inject constructor(
                 isOwnerRole = isOwnerRole
             )
             result.fold(
-                onSuccess = {
-                    _uiState.value = AuthUiState.Success("Pendaftaran berhasil!")
-                    onSuccess()
+                onSuccess = { outcome ->
+                    _uiState.value = AuthUiState.Success(
+                        title = "Akun Berhasil Dibuat!",
+                        message = if (outcome.verificationEmailSent) {
+                            "Tautan verifikasi telah dikirim ke ${outcome.profile.email}."
+                        } else {
+                            "Akun Anda sudah dibuat. Lanjutkan ke halaman verifikasi email."
+                        },
+                        actionLabel = "Lanjut Verifikasi",
+                        pendingVerificationOutcome = outcome
+                    )
                 },
                 onFailure = { error ->
                     _uiState.value = AuthUiState.Error(
@@ -255,13 +297,137 @@ class AuthViewModel @Inject constructor(
         }
     }
 
+    fun proceedAfterRegistrationSuccess(outcome: SignUpOutcome) {
+        if (outcome.verificationEmailSent) {
+            enterEmailVerificationState(
+                email = outcome.profile.email,
+                initialCooldownSeconds = 60,
+                infoMessage = "Tautan verifikasi telah dikirim ke email Anda."
+            )
+        } else {
+            enterEmailVerificationState(
+                email = outcome.profile.email,
+                initialCooldownSeconds = 0,
+                infoMessage = null,
+                errorMessage = outcome.warningMessage
+            )
+        }
+    }
+
+    fun checkEmailVerification(silent: Boolean = false, onSuccess: () -> Unit) {
+        val current = _uiState.value as? AuthUiState.EmailVerificationPending ?: return
+        if (current.isChecking || current.isResending) return
+
+        if (!silent) {
+            _uiState.value = current.copy(isChecking = true, errorMessage = null)
+        }
+
+        viewModelScope.launch {
+            val result = authRepository.checkEmailVerificationAndFinalize()
+            result.fold(
+                onSuccess = { profile ->
+                    resendCooldownJob?.cancel()
+                    _uiState.value = AuthUiState.Success(
+                        title = "Email Terverifikasi!",
+                        message = "Akun ${profile.fullName.ifBlank { "KOSIN" }} kini aktif dan siap digunakan.",
+                        actionLabel = "Mulai Sekarang"
+                    )
+                },
+                onFailure = { error ->
+                    val latest = _uiState.value as? AuthUiState.EmailVerificationPending ?: return@fold
+                    if (silent && error is AuthSecurityException.EmailVerificationPendingCheck) {
+                        _uiState.value = latest.copy(isChecking = false)
+                    } else {
+                        _uiState.value = latest.copy(
+                            isChecking = false,
+                            errorMessage = error.message ?: "Email belum terverifikasi."
+                        )
+                    }
+                }
+            )
+        }
+    }
+
+    fun resendVerificationEmail() {
+        val current = _uiState.value as? AuthUiState.EmailVerificationPending ?: return
+        if (current.isResending || current.isChecking || current.resendCooldownSeconds > 0) return
+
+        _uiState.value = current.copy(isResending = true, errorMessage = null, infoMessage = null)
+        viewModelScope.launch {
+            val result = authRepository.resendVerificationEmail()
+            result.fold(
+                onSuccess = {
+                    val latest = _uiState.value as? AuthUiState.EmailVerificationPending ?: return@fold
+                    _uiState.value = latest.copy(
+                        isResending = false,
+                        resendCooldownSeconds = 60,
+                        infoMessage = "Email verifikasi baru telah dikirim. Periksa Kotak Masuk atau folder Spam.",
+                        errorMessage = null
+                    )
+                    startResendCooldown(60)
+                },
+                onFailure = { error ->
+                    val latest = _uiState.value as? AuthUiState.EmailVerificationPending ?: return@fold
+                    _uiState.value = latest.copy(
+                        isResending = false,
+                        errorMessage = error.message ?: "Gagal mengirim ulang email verifikasi."
+                    )
+                }
+            )
+        }
+    }
+
+    fun cancelEmailVerification(onDone: () -> Unit = {}) {
+        resendCooldownJob?.cancel()
+        viewModelScope.launch {
+            authRepository.signOut()
+            _uiState.value = AuthUiState.Idle
+            onDone()
+        }
+    }
+
+    private fun enterEmailVerificationState(
+        email: String,
+        initialCooldownSeconds: Int,
+        infoMessage: String?,
+        errorMessage: String? = null
+    ) {
+        _uiState.value = AuthUiState.EmailVerificationPending(
+            email = email,
+            isChecking = false,
+            isResending = false,
+            resendCooldownSeconds = initialCooldownSeconds,
+            infoMessage = infoMessage,
+            errorMessage = errorMessage
+        )
+        startResendCooldown(initialCooldownSeconds)
+    }
+
+    private fun startResendCooldown(seconds: Int) {
+        resendCooldownJob?.cancel()
+        if (seconds <= 0) return
+        resendCooldownJob = viewModelScope.launch {
+            var remaining = seconds
+            while (remaining > 0) {
+                delay(1_000L)
+                remaining -= 1
+                val cur = _uiState.value as? AuthUiState.EmailVerificationPending ?: break
+                _uiState.value = cur.copy(resendCooldownSeconds = remaining)
+            }
+        }
+    }
+
     fun resetState() {
-        if (_uiState.value is AuthUiState.Suspended) return
+        if (_uiState.value is AuthUiState.Suspended ||
+            _uiState.value is AuthUiState.EmailVerificationPending ||
+            _uiState.value is AuthUiState.Success
+        ) return
         _uiState.value = AuthUiState.Idle
     }
 
     override fun onCleared() {
         super.onCleared()
         countdownJob?.cancel()
+        resendCooldownJob?.cancel()
     }
 }

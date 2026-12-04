@@ -1,7 +1,11 @@
 package com.kosin.app.presentation.auth
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -30,12 +34,16 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.MarkEmailUnread
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Phone
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AlertDialog
@@ -47,6 +55,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -57,8 +67,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -72,11 +84,19 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.kosin.app.core.components.AnimatedSuccessOverlay
 import com.kosin.app.core.components.KosinLogo
+import com.kosin.app.core.theme.BadgePendingBg
+import com.kosin.app.core.theme.BadgePendingText
+import com.kosin.app.core.theme.KosinPrimaryGradientEnd
 import com.kosin.app.core.theme.PlusJakartaSansFamily
 import com.kosin.app.core.util.PasswordValidator
 
@@ -171,10 +191,68 @@ fun AuthScreen(
         )
     }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(AuthBg)
+    var lastVerificationSnapshot by remember { mutableStateOf<AuthUiState.EmailVerificationPending?>(null) }
+    LaunchedEffect(uiState) {
+        when (val state = uiState) {
+            is AuthUiState.EmailVerificationPending -> lastVerificationSnapshot = state
+            is AuthUiState.Success -> {
+                // Pertahankan tampilan latar belakang verifikasi saat overlay sukses tampil.
+            }
+            else -> lastVerificationSnapshot = null
+        }
+    }
+
+    val activeVerificationState = (uiState as? AuthUiState.EmailVerificationPending)
+        ?: if (uiState is AuthUiState.Success) lastVerificationSnapshot else null
+    val successState = uiState as? AuthUiState.Success
+
+    Box(modifier = modifier.fillMaxSize()) {
+        if (activeVerificationState != null) {
+            val lifecycleOwner = LocalLifecycleOwner.current
+            DisposableEffect(lifecycleOwner) {
+                val observer = LifecycleEventObserver { _, event ->
+                    if (event == Lifecycle.Event.ON_RESUME && uiState is AuthUiState.EmailVerificationPending) {
+                        viewModel.checkEmailVerification(silent = true, onSuccess = onAuthSuccess)
+                    }
+                }
+                lifecycleOwner.lifecycle.addObserver(observer)
+                onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+            }
+
+            BackHandler(enabled = successState == null) {
+                viewModel.cancelEmailVerification()
+            }
+
+            EmailVerificationFrame(
+                state = activeVerificationState,
+                bottomIllustrationBitmap = bottomIllustrationBitmap,
+                onVerifyClick = { viewModel.checkEmailVerification(silent = false, onSuccess = onAuthSuccess) },
+                onResendClick = { viewModel.resendVerificationEmail() },
+                onOpenEmailAppClick = {
+                    val intent = Intent(Intent.ACTION_MAIN).apply {
+                        addCategory(Intent.CATEGORY_APP_EMAIL)
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    try {
+                        context.startActivity(intent)
+                    } catch (_: ActivityNotFoundException) {
+                        Toast.makeText(
+                            context,
+                            "Aplikasi email tidak ditemukan. Silakan buka Gmail atau browser Anda.",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                },
+                onCancelToAuth = {
+                    viewModel.cancelEmailVerification()
+                },
+                modifier = Modifier.fillMaxSize()
+            )
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(AuthBg)
             .statusBarsPadding()
             .navigationBarsPadding()
             .verticalScroll(rememberScrollState())
@@ -591,13 +669,11 @@ fun AuthScreen(
             }
         }
 
-        // Pesan Sukses jika pengiriman email reset kata sandi berhasil (tanpa menimpa AuthUiState.Suspended)
-        val successBannerMessage = when {
-            resetPasswordState is ResetPasswordUiState.Success && !isRegister ->
-                (resetPasswordState as ResetPasswordUiState.Success).message
-            uiState is AuthUiState.Success && !isRegister ->
-                (uiState as AuthUiState.Success).message
-            else -> null
+        // Pesan Sukses hanya untuk pengiriman email reset kata sandi (sukses Masuk & Daftar memakai floating overlay animasi)
+        val successBannerMessage = if (resetPasswordState is ResetPasswordUiState.Success && !isRegister) {
+            (resetPasswordState as ResetPasswordUiState.Success).message
+        } else {
+            null
         }
         if (successBannerMessage != null) {
             Spacer(modifier = Modifier.height(10.dp))
@@ -671,7 +747,35 @@ fun AuthScreen(
             )
         }
 
-        Spacer(modifier = Modifier.height(20.dp))
+        if (isRegister) {
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(AuthPurpleSoftBg)
+                    .padding(horizontal = 12.dp, vertical = 9.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.MarkEmailUnread,
+                    contentDescription = null,
+                    tint = AuthPurplePrimary,
+                    modifier = Modifier.size(16.dp)
+                )
+                Text(
+                    text = "Tautan verifikasi akun akan dikirim ke alamat email Anda setelah mendaftar.",
+                    fontFamily = PlusJakartaSansFamily,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = AuthTextDark,
+                    lineHeight = 16.sp
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(18.dp))
 
         // 5. Tombol Aksi Utama (Daftar Sekarang / Masuk)
         val isSuspended = !isRegister && uiState is AuthUiState.Suspended
@@ -907,6 +1011,30 @@ fun AuthScreen(
             shape = RoundedCornerShape(20.dp)
         )
     }
+        }
+
+        if (successState != null) {
+            val proceedAction = {
+                val pendingOutcome = successState.pendingVerificationOutcome
+                if (pendingOutcome != null) {
+                    viewModel.proceedAfterRegistrationSuccess(pendingOutcome)
+                } else {
+                    onAuthSuccess()
+                }
+            }
+
+            BackHandler {
+                proceedAction()
+            }
+
+            AnimatedSuccessOverlay(
+                title = successState.title,
+                subtitle = successState.message,
+                actionLabel = successState.actionLabel,
+                onContinue = proceedAction
+            )
+        }
+    }
 }
 
 @Composable
@@ -1087,6 +1215,464 @@ private fun PasswordRequirementItem(
             fontWeight = if (isMet) FontWeight.Medium else FontWeight.Normal,
             color = textColor,
             lineHeight = 15.sp,
+            modifier = Modifier.weight(1f)
+        )
+    }
+}
+
+@Composable
+private fun EmailVerificationFrame(
+    state: AuthUiState.EmailVerificationPending,
+    bottomIllustrationBitmap: ImageBitmap?,
+    onVerifyClick: () -> Unit,
+    onResendClick: () -> Unit,
+    onOpenEmailAppClick: () -> Unit,
+    onCancelToAuth: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val canResend = !state.isResending && !state.isChecking && state.resendCooldownSeconds <= 0
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(AuthBg)
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp)
+            .padding(top = 12.dp, bottom = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        // Baris Atas: Tombol Kembali Bulat + Badge Verifikasi
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(
+                onClick = onCancelToAuth,
+                enabled = !state.isChecking && !state.isResending,
+                modifier = Modifier
+                    .size(38.dp)
+                    .clip(CircleShape)
+                    .background(Color.White)
+                    .border(1.dp, AuthInputBorder, CircleShape)
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "Kembali",
+                    tint = AuthTextDark,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(AuthPurpleSoftBg)
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
+            ) {
+                Text(
+                    text = "Verifikasi Email",
+                    fontFamily = PlusJakartaSansFamily,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = AuthPurplePrimary
+                )
+            }
+
+            Spacer(modifier = Modifier.size(38.dp))
+        }
+
+        Spacer(modifier = Modifier.height(22.dp))
+
+        // Hero Ilustrasi Ikon Email Ungu-Lavender Konsisten KOSIN
+        Box(
+            modifier = Modifier
+                .size(96.dp)
+                .clip(CircleShape)
+                .background(AuthPurpleSoftBg),
+            contentAlignment = Alignment.Center
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(68.dp)
+                    .shadow(elevation = 6.dp, shape = CircleShape, spotColor = Color(0x405341CD))
+                    .clip(CircleShape)
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(KosinPrimaryGradientEnd, AuthPurplePrimary)
+                        )
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.MarkEmailUnread,
+                    contentDescription = "Verifikasi Email",
+                    tint = Color.White,
+                    modifier = Modifier.size(32.dp)
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(18.dp))
+
+        Text(
+            text = "Verifikasi Email Anda",
+            fontFamily = PlusJakartaSansFamily,
+            fontSize = 22.sp,
+            fontWeight = FontWeight.ExtraBold,
+            color = AuthTextDark,
+            textAlign = TextAlign.Center
+        )
+
+        Spacer(modifier = Modifier.height(6.dp))
+
+        Text(
+            text = "Kami telah mengirimkan tautan aktivasi akun ke alamat email berikut:",
+            fontFamily = PlusJakartaSansFamily,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Normal,
+            color = AuthTextMuted,
+            textAlign = TextAlign.Center,
+            lineHeight = 19.sp
+        )
+
+        Spacer(modifier = Modifier.height(14.dp))
+
+        // Kartu Target Email + Status Menunggu
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .shadow(elevation = 1.dp, shape = RoundedCornerShape(16.dp), spotColor = Color(0x1404164D))
+                .clip(RoundedCornerShape(16.dp))
+                .background(Color.White)
+                .border(1.dp, AuthInputBorder, RoundedCornerShape(16.dp))
+                .padding(horizontal = 14.dp, vertical = 13.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(AuthPurpleSoftBg),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Email,
+                    contentDescription = null,
+                    tint = AuthPurplePrimary,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+
+            Text(
+                text = state.email,
+                fontFamily = PlusJakartaSansFamily,
+                fontSize = 13.5.sp,
+                fontWeight = FontWeight.Bold,
+                color = AuthTextDark,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(BadgePendingBg)
+                    .padding(horizontal = 9.dp, vertical = 4.dp)
+            ) {
+                Text(
+                    text = "Menunggu",
+                    fontFamily = PlusJakartaSansFamily,
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = BadgePendingText
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(14.dp))
+
+        // Kartu Panduan 3 Langkah (Standar Aplikasi Umum)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .shadow(elevation = 1.dp, shape = RoundedCornerShape(20.dp), spotColor = Color(0x1404164D))
+                .clip(RoundedCornerShape(20.dp))
+                .background(Color.White)
+                .border(1.dp, AuthInputBorder, RoundedCornerShape(20.dp))
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(
+                text = "Langkah Aktivasi Akun",
+                fontFamily = PlusJakartaSansFamily,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                color = AuthTextDark
+            )
+
+            VerificationGuideStepRow(
+                number = "1",
+                text = "Buka email Anda (periksa Kotak Masuk atau folder Spam)."
+            )
+            VerificationGuideStepRow(
+                number = "2",
+                text = "Buka pesan dari KOSIN lalu ketuk tautan verifikasi di dalamnya."
+            )
+            VerificationGuideStepRow(
+                number = "3",
+                text = "Kembali ke aplikasi ini lalu ketuk tombol 'Saya Sudah Verifikasi'."
+            )
+
+            Spacer(modifier = Modifier.height(2.dp))
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(AuthPurpleSoftBg)
+                    .clickable(onClick = onOpenEmailAppClick)
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+                    contentDescription = null,
+                    tint = AuthPurplePrimary,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = "Buka Aplikasi Email",
+                    fontFamily = PlusJakartaSansFamily,
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = AuthPurplePrimary
+                )
+            }
+        }
+
+        // Banner Pesan Sukses atau Error (Konsisten dengan AuthScreen)
+        if (!state.errorMessage.isNullOrBlank()) {
+            Spacer(modifier = Modifier.height(12.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color(0xFFFFEBEE))
+                    .border(1.dp, Color(0xFFFFCDD2), RoundedCornerShape(12.dp))
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.ErrorOutline,
+                    contentDescription = null,
+                    tint = Color(0xFFE53935),
+                    modifier = Modifier.size(18.dp)
+                )
+                Text(
+                    text = state.errorMessage,
+                    fontFamily = PlusJakartaSansFamily,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = Color(0xFFC62828),
+                    lineHeight = 17.sp
+                )
+            }
+        } else if (!state.infoMessage.isNullOrBlank()) {
+            Spacer(modifier = Modifier.height(12.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color(0xFFE8F5E9))
+                    .border(1.dp, Color(0xFFA5D6A7), RoundedCornerShape(12.dp))
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.CheckCircle,
+                    contentDescription = null,
+                    tint = Color(0xFF2E7D32),
+                    modifier = Modifier.size(18.dp)
+                )
+                Text(
+                    text = state.infoMessage,
+                    fontFamily = PlusJakartaSansFamily,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = Color(0xFF2E7D32),
+                    lineHeight = 17.sp
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(20.dp))
+
+        // Tombol Aksi Utama: Saya Sudah Verifikasi
+        val verifyEnabled = !state.isChecking && !state.isResending
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(52.dp)
+                .shadow(
+                    elevation = if (verifyEnabled) 4.dp else 0.dp,
+                    shape = RoundedCornerShape(50),
+                    spotColor = Color(0x3D5341CD)
+                )
+                .clip(RoundedCornerShape(50))
+                .background(if (verifyEnabled) AuthPurplePrimary else Color(0xFFBDBDBD))
+                .clickable(enabled = verifyEnabled, onClick = onVerifyClick),
+            contentAlignment = Alignment.Center
+        ) {
+            if (state.isChecking) {
+                CircularProgressIndicator(
+                    color = Color.White,
+                    modifier = Modifier.size(22.dp),
+                    strokeWidth = 2.5.dp
+                )
+            } else {
+                Text(
+                    text = "Saya Sudah Verifikasi",
+                    fontFamily = PlusJakartaSansFamily,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        // Tombol Sekunder: Kirim Ulang Email Verifikasi + Hitung Mundur
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+                .clip(RoundedCornerShape(50))
+                .background(Color.White)
+                .border(
+                    width = 1.2.dp,
+                    color = if (canResend) AuthPurplePrimary else AuthInputBorder,
+                    shape = RoundedCornerShape(50)
+                )
+                .clickable(enabled = canResend, onClick = onResendClick),
+            contentAlignment = Alignment.Center
+        ) {
+            if (state.isResending) {
+                CircularProgressIndicator(
+                    color = AuthPurplePrimary,
+                    modifier = Modifier.size(20.dp),
+                    strokeWidth = 2.2.dp
+                )
+            } else {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Refresh,
+                        contentDescription = null,
+                        tint = if (canResend) AuthPurplePrimary else AuthTextMuted,
+                        modifier = Modifier.size(17.dp)
+                    )
+                    Text(
+                        text = if (state.resendCooldownSeconds > 0) {
+                            "Kirim Ulang dalam ${state.resendCooldownSeconds} detik"
+                        } else {
+                            "Kirim Ulang Email Verifikasi"
+                        },
+                        fontFamily = PlusJakartaSansFamily,
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (canResend) AuthPurplePrimary else AuthTextMuted
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // Footer: Ganti Email / Kembali ke Login
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Salah email? ",
+                fontFamily = PlusJakartaSansFamily,
+                fontSize = 12.5.sp,
+                color = AuthTextMuted
+            )
+            Text(
+                text = "Kembali ke Masuk / Daftar",
+                fontFamily = PlusJakartaSansFamily,
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.Bold,
+                color = AuthPurplePrimary,
+                modifier = Modifier.clickable(
+                    enabled = !state.isChecking && !state.isResending,
+                    onClick = onCancelToAuth
+                )
+            )
+        }
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        if (bottomIllustrationBitmap != null) {
+            Image(
+                bitmap = bottomIllustrationBitmap,
+                contentDescription = "Madiun Smart Living",
+                contentScale = ContentScale.Fit,
+                filterQuality = FilterQuality.High,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(46.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun VerificationGuideStepRow(
+    number: String,
+    text: String
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.Top,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(22.dp)
+                .clip(CircleShape)
+                .background(AuthPurpleSoftBg),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = number,
+                fontFamily = PlusJakartaSansFamily,
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.Bold,
+                color = AuthPurplePrimary
+            )
+        }
+        Text(
+            text = text,
+            fontFamily = PlusJakartaSansFamily,
+            fontSize = 12.5.sp,
+            fontWeight = FontWeight.Medium,
+            color = AuthTextMuted,
+            lineHeight = 18.sp,
             modifier = Modifier.weight(1f)
         )
     }

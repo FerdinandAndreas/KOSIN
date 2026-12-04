@@ -77,8 +77,12 @@ import coil.request.ImageRequest
 import com.kosin.app.R
 import com.kosin.app.core.components.KosGridCard
 import com.kosin.app.core.components.KosinLogo
+import com.kosin.app.core.components.KosinNotificationItem
+import com.kosin.app.core.components.NotificationCenterFullFrame
+import com.kosin.app.core.components.NotificationVisualType
 import com.kosin.app.core.theme.PlusJakartaSansFamily
 import com.kosin.app.core.util.CampusLocationUtils
+import com.kosin.app.core.util.CurrencyUtils
 import kotlinx.coroutines.delay
 
 // Warna spesifik Figma Homepage (Node: 454:49)
@@ -194,42 +198,94 @@ fun HomeScreen(
     }
 
     var showNotificationsDialog by remember { mutableStateOf(false) }
+    var readNotificationIds by remember { mutableStateOf(setOf<String>()) }
+
+    val availableCount = allKosList.count { it.availableRooms > 0 }
+    val notificationItems = remember(allKosList, availableCount) {
+        buildList {
+            if (allKosList.isNotEmpty()) {
+                add(
+                    KosinNotificationItem(
+                        id = "notif-avail-${allKosList.size}-$availableCount",
+                        category = "Ketersediaan",
+                        title = "Pembaruan Kamar Kos Madiun",
+                        message = "Saat ini terdapat $availableCount dari ${allKosList.size} kos terdaftar di Madiun yang memiliki kamar kosong siap huni.",
+                        timeLabel = "Baru saja",
+                        visualType = NotificationVisualType.HOUSING,
+                        actionLabel = "Lihat di Katalog",
+                        onClickAction = {
+                            showNotificationsDialog = false
+                            onNavigateToCatalog(null)
+                        }
+                    )
+                )
+                allKosList.filter { it.availableRooms > 0 }.take(2).forEach { kos ->
+                    val priceText = if (kos.priceIdr > 0) CurrencyUtils.formatRupiah(kos.priceIdr) else "Lihat detail"
+                    add(
+                        KosinNotificationItem(
+                            id = "notif-kos-${kos.id}",
+                            category = "Rekomendasi",
+                            title = "${kos.name} • ${kos.availableRooms} Kamar Kosong",
+                            message = "${kos.address.ifBlank { kos.district }} • Mulai $priceText/bln. Klik untuk memeriksa fasilitas dan lokasi.",
+                            timeLabel = "Tersedia",
+                            visualType = NotificationVisualType.CAMPUS,
+                            actionLabel = "Buka Detail Kos",
+                            onClickAction = {
+                                showNotificationsDialog = false
+                                onNavigateToDetail(kos.id)
+                            }
+                        )
+                    )
+                }
+            } else {
+                add(
+                    KosinNotificationItem(
+                        id = "notif-empty-catalog",
+                        category = "Ketersediaan",
+                        title = "Menyiapkan Daftar Kos Madiun",
+                        message = "Belum ada listing kos aktif terbaru saat ini. Ketuk segarkan secara berkala untuk melihat pembaruan properti.",
+                        timeLabel = "Hari ini",
+                        visualType = NotificationVisualType.HOUSING
+                    )
+                )
+            }
+            add(
+                KosinNotificationItem(
+                    id = "notif-campus-filter",
+                    category = "Info",
+                    title = "Filter Cepat Dekat 7 Kampus Madiun",
+                    message = "Cari kos dalam radius 100 m – 3.000 m dari UNIPMA, PNM, UNMER, Univ. Bhakti Hasta Mulia, UKWMS Madiun, dan UMMAD.",
+                    timeLabel = "Tips",
+                    visualType = NotificationVisualType.CAMPUS,
+                    actionLabel = "Coba Filter Kampus",
+                    onClickAction = {
+                        showNotificationsDialog = false
+                        viewModel.onSelectAllCampuses()
+                    }
+                )
+            )
+            add(
+                KosinNotificationItem(
+                    id = "notif-safe-contact",
+                    category = "Info",
+                    title = "Hubungi Pemilik Langsung via WhatsApp",
+                    message = "Pastikan meninjau fasilitas, ketersediaan kamar, serta titik lokasi peta sebelum menghubungi pemilik melalui tombol resmi.",
+                    timeLabel = "Info KOSIN",
+                    visualType = NotificationVisualType.SECURITY
+                )
+            )
+        }
+    }
+    val hasUnreadNotifications = notificationItems.any { it.id !in readNotificationIds }
 
     if (showNotificationsDialog) {
-        val availableCount = allKosList.count { it.availableRooms > 0 }
-        AlertDialog(
-            onDismissRequest = { showNotificationsDialog = false },
-            title = {
-                Text(
-                    text = "Pemberitahuan KOSIN",
-                    fontFamily = PlusJakartaSansFamily,
-                    fontWeight = FontWeight.Bold,
-                    color = FigmaBrandTitle
-                )
-            },
-            text = {
-                Text(
-                    text = if (allKosList.isEmpty()) {
-                        "Belum ada listing kos aktif terbaru di Madiun saat ini. Coba segarkan secara berkala."
-                    } else {
-                        "Saat ini terdapat $availableCount dari ${allKosList.size} kos terdaftar di Madiun yang masih memiliki kamar tersedia. Ketuk 'Katalog' atau 'Peta' untuk membandingkan lokasi."
-                    },
-                    fontFamily = PlusJakartaSansFamily,
-                    fontSize = 13.sp,
-                    color = Color(0xFF484555)
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = { showNotificationsDialog = false },
-                    colors = ButtonDefaults.buttonColors(containerColor = FigmaPrimaryPurple),
-                    shape = RoundedCornerShape(50)
-                ) {
-                    Text("Mengerti", color = Color.White, fontWeight = FontWeight.Bold)
-                }
-            },
-            containerColor = Color.White,
-            shape = RoundedCornerShape(20.dp)
+        NotificationCenterFullFrame(
+            headerTitle = "Notifikasi",
+            items = notificationItems,
+            readIds = readNotificationIds,
+            onMarkAsRead = { id -> readNotificationIds = readNotificationIds + id },
+            onMarkAllAsRead = { readNotificationIds = notificationItems.map { it.id }.toSet() },
+            onDismiss = { showNotificationsDialog = false }
         )
     }
 
@@ -281,16 +337,29 @@ fun HomeScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    IconButton(
-                        onClick = { showNotificationsDialog = true },
-                        modifier = Modifier.size(36.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Notifications,
-                            contentDescription = "Pemberitahuan",
-                            tint = FigmaPrimaryPurple,
-                            modifier = Modifier.size(22.dp)
-                        )
+                    Box(modifier = Modifier.size(36.dp), contentAlignment = Alignment.Center) {
+                        IconButton(
+                            onClick = { showNotificationsDialog = true },
+                            modifier = Modifier.size(36.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Notifications,
+                                contentDescription = "Pemberitahuan",
+                                tint = FigmaPrimaryPurple,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                        if (hasUnreadNotifications) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(top = 6.dp, end = 6.dp)
+                                    .size(8.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFFEF4444))
+                                    .border(1.2.dp, Color.White, CircleShape)
+                            )
+                        }
                     }
 
                     Box(

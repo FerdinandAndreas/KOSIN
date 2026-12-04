@@ -85,6 +85,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.kosin.app.core.components.AvatarCropEditorDialog
+import com.kosin.app.core.components.AvatarSourcePickerSheet
+import com.kosin.app.core.components.KosinNotificationItem
+import com.kosin.app.core.components.NotificationCenterFullFrame
+import com.kosin.app.core.components.NotificationVisualType
 import com.kosin.app.core.theme.PlusJakartaSansFamily
 import com.kosin.app.core.util.CurrencyUtils
 import com.kosin.app.core.util.ImageUploadHelper
@@ -140,52 +145,54 @@ fun TenantProfileScreen(
     }
 
     var isUploadingAvatar by remember { mutableStateOf(false) }
+    var pendingCropUri by remember { mutableStateOf<Uri?>(null) }
+    var pendingCameraTempFile by remember { mutableStateOf<File?>(null) }
 
-    // Activity Result Launcher Galeri (Pick Image)
-    val galleryLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetContent()
-    ) { uri: Uri? ->
-        if (uri != null) {
-            isUploadingAvatar = true
-            Toast.makeText(context, "Mengunggah foto profil dari galeri...", Toast.LENGTH_SHORT).show()
-            coroutineScope.launch {
-                try {
-                    val uploadedUrl = ImageUploadHelper.uploadImage(context, uri)
-                    viewModel.updateUserAvatar(uploadedUrl) {
-                        isUploadingAvatar = false
-                        Toast.makeText(context, "Foto profil berhasil diperbarui!", Toast.LENGTH_SHORT).show()
-                    }
-                } catch (e: Exception) {
+    fun uploadCroppedAvatarUri(croppedUri: Uri) {
+        isUploadingAvatar = true
+        Toast.makeText(context, "Mengunggah foto profil...", Toast.LENGTH_SHORT).show()
+        coroutineScope.launch {
+            try {
+                val uploadedUrl = ImageUploadHelper.uploadImage(context, croppedUri)
+                viewModel.updateUserAvatar(uploadedUrl) {
                     isUploadingAvatar = false
-                    Toast.makeText(context, "Gagal mengunggah foto profil: ${e.message}", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, "Foto profil berhasil diperbarui!", Toast.LENGTH_SHORT).show()
                 }
+            } catch (e: Exception) {
+                isUploadingAvatar = false
+                Toast.makeText(context, "Gagal mengunggah foto profil: ${e.message}", Toast.LENGTH_SHORT).show()
+            } finally {
+                croppedUri.path?.let { File(it).delete() }
             }
         }
     }
 
-    // Activity Result Launcher Kamera (Take Photo Preview)
+    // Activity Result Launcher Galeri (Pick Image -> Editor Crop/Zoom/Putar)
+    val galleryLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            pendingCameraTempFile?.delete()
+            pendingCameraTempFile = null
+            pendingCropUri = uri
+        }
+    }
+
+    // Activity Result Launcher Kamera (Take Photo Preview -> Editor Crop/Zoom/Putar)
     val cameraLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.TakePicturePreview()
     ) { bitmap: Bitmap? ->
         if (bitmap != null) {
-            isUploadingAvatar = true
-            Toast.makeText(context, "Mengunggah foto dari kamera...", Toast.LENGTH_SHORT).show()
-            coroutineScope.launch {
-                try {
-                    val tempFile = File(context.cacheDir, "avatar_cam_${System.currentTimeMillis()}.jpg")
-                    FileOutputStream(tempFile).use { fos ->
-                        bitmap.compress(Bitmap.CompressFormat.JPEG, 90, fos)
-                    }
-                    val fileUri = Uri.fromFile(tempFile)
-                    val uploadedUrl = ImageUploadHelper.uploadImage(context, fileUri)
-                    viewModel.updateUserAvatar(uploadedUrl) {
-                        isUploadingAvatar = false
-                        Toast.makeText(context, "Foto profil dari kamera berhasil diperbarui!", Toast.LENGTH_SHORT).show()
-                    }
-                } catch (e: Exception) {
-                    isUploadingAvatar = false
-                    Toast.makeText(context, "Gagal memproses foto kamera: ${e.message}", Toast.LENGTH_SHORT).show()
+            try {
+                val tempFile = File(context.cacheDir, "tenant_cam_raw_${System.currentTimeMillis()}.jpg")
+                FileOutputStream(tempFile).use { fos ->
+                    bitmap.compress(Bitmap.CompressFormat.JPEG, 92, fos)
                 }
+                pendingCameraTempFile?.delete()
+                pendingCameraTempFile = tempFile
+                pendingCropUri = Uri.fromFile(tempFile)
+            } catch (e: Exception) {
+                Toast.makeText(context, "Gagal memproses foto kamera: ${e.message}", Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -560,106 +567,109 @@ fun TenantProfileScreen(
         )
     }
 
-    // 6. Dialog Foto Profil / Ubah Foto
+    // 6. Sheet Pilihan & Editor Crop Foto Profil
     if (showAvatarDialog) {
-        AlertDialog(
-            onDismissRequest = { showAvatarDialog = false },
-            title = { Text("Ubah Foto Profil", fontFamily = PlusJakartaSansFamily, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = TextDark) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Pilih Sumber Foto Profil Baru:", fontFamily = PlusJakartaSansFamily, fontSize = 13.sp, color = TextMuted)
-
-                    Button(
-                        onClick = {
-                            showAvatarDialog = false
-                            galleryLauncher.launch("image/*")
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(containerColor = TenantPrimaryPurple),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Text("Pilih dari Galeri HP", fontFamily = PlusJakartaSansFamily, color = Color.White, fontWeight = FontWeight.Bold)
-                    }
-
-                    OutlinedButton(
-                        onClick = {
-                            showAvatarDialog = false
-                            cameraLauncher.launch(null)
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, TenantPrimaryPurple)
-                    ) {
-                        Text("Ambil Foto dari Kamera", fontFamily = PlusJakartaSansFamily, color = TenantPrimaryPurple, fontWeight = FontWeight.SemiBold)
-                    }
-
-                    if (!currentProfile?.avatarUrl.isNullOrBlank()) {
-                        TextButton(
-                            onClick = {
-                                showAvatarDialog = false
-                                viewModel.updateUserAvatar("") {
-                                    Toast.makeText(context, "Foto profil dihapus (menggunakan avatar bawaan)", Toast.LENGTH_SHORT).show()
-                                }
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text("Hapus Foto Profil", fontFamily = PlusJakartaSansFamily, color = LogoutRed, fontWeight = FontWeight.SemiBold)
-                        }
+        AvatarSourcePickerSheet(
+            currentAvatarUrl = currentProfile?.avatarUrl,
+            onDismiss = { showAvatarDialog = false },
+            onPickGallery = {
+                showAvatarDialog = false
+                galleryLauncher.launch("image/*")
+            },
+            onTakeCamera = {
+                showAvatarDialog = false
+                cameraLauncher.launch(null)
+            },
+            onRemoveAvatar = if (!currentProfile?.avatarUrl.isNullOrBlank()) {
+                {
+                    showAvatarDialog = false
+                    viewModel.updateUserAvatar("") {
+                        Toast.makeText(context, "Foto profil dihapus (menggunakan avatar bawaan)", Toast.LENGTH_SHORT).show()
                     }
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = { showAvatarDialog = false }) {
-                    Text("Batal", fontFamily = PlusJakartaSansFamily, fontWeight = FontWeight.Bold, color = TenantPrimaryPurple)
-                }
-            },
-            shape = RoundedCornerShape(22.dp),
-            containerColor = Color.White
+            } else {
+                null
+            }
         )
     }
 
-    // 7. Dialog Lonceng Notifikasi Atas
+    val activeCropUri = pendingCropUri
+    if (activeCropUri != null) {
+        AvatarCropEditorDialog(
+            sourceUri = activeCropUri,
+            onDismiss = {
+                pendingCropUri = null
+                pendingCameraTempFile?.delete()
+                pendingCameraTempFile = null
+            },
+            onCropConfirmed = { croppedUri ->
+                pendingCropUri = null
+                pendingCameraTempFile?.delete()
+                pendingCameraTempFile = null
+                uploadCroppedAvatarUri(croppedUri)
+            }
+        )
+    }
+
+    // 7. Notification Center Penghuni
+    var readTenantNotifIds by remember { mutableStateOf(setOf<String>()) }
+    val tenantNotificationItems = remember(currentInvoice, kosName, roomName) {
+        buildList {
+            val activeInvoice = currentInvoice
+            if (activeInvoice != null) {
+                add(
+                    KosinNotificationItem(
+                        id = "tenant-inv-${activeInvoice.id}-${activeInvoice.status}",
+                        category = "Tagihan",
+                        title = "Tagihan ${activeInvoice.period} • ${activeInvoice.status}",
+                        message = "Nominal ${CurrencyUtils.formatRupiah(activeInvoice.amountIdr)} untuk $kosName ($roomName). Jatuh tempo: ${activeInvoice.dueDate}.",
+                        timeLabel = activeInvoice.dueDate.ifBlank { "Aktif" },
+                        visualType = NotificationVisualType.BILLING
+                    )
+                )
+            } else {
+                add(
+                    KosinNotificationItem(
+                        id = "tenant-inv-none",
+                        category = "Tagihan",
+                        title = "Status Tagihan Terpantau",
+                        message = "Belum ada tagihan tertunggak saat ini untuk $kosName ($roomName).",
+                        timeLabel = "Terbaru",
+                        visualType = NotificationVisualType.BILLING
+                    )
+                )
+            }
+            add(
+                KosinNotificationItem(
+                    id = "tenant-ann-clean",
+                    category = "Pengumuman",
+                    title = "Pengumuman Pengelola $kosName",
+                    message = "Harap menjaga kebersihan area bersama (dapur, jemuran, parkir) dan ketenangan lingkungan kos.",
+                    timeLabel = "2 hari lalu",
+                    visualType = NotificationVisualType.ANNOUNCEMENT
+                )
+            )
+            add(
+                KosinNotificationItem(
+                    id = "tenant-profile-sync",
+                    category = "Info",
+                    title = "Sinkronisasi Foto Profil Aktif",
+                    message = "Foto profil penghuni otomatis tersinkron ke daftar kamar, tagihan, pengaduan, dan kontak pemilik kos.",
+                    timeLabel = "Info KOSIN",
+                    visualType = NotificationVisualType.SECURITY
+                )
+            )
+        }
+    }
+
     if (showNotificationsListDialog) {
-        AlertDialog(
-            onDismissRequest = { showNotificationsListDialog = false },
-            title = {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(imageVector = Icons.Default.Notifications, contentDescription = null, tint = TenantPrimaryPurple, modifier = Modifier.size(22.dp))
-                    Text("Notifikasi Penghuni", fontFamily = PlusJakartaSansFamily, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = TextDark)
-                }
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    val activeInvoice = currentInvoice
-                    if (activeInvoice != null) {
-                        Card(colors = CardDefaults.cardColors(containerColor = SoftLavenderBg), shape = RoundedCornerShape(12.dp)) {
-                            Column(modifier = Modifier.padding(10.dp)) {
-                                Text("Tagihan ${activeInvoice.period}", fontFamily = PlusJakartaSansFamily, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = TenantPrimaryPurple)
-                                Text(
-                                    "Nominal ${CurrencyUtils.formatRupiah(activeInvoice.amountIdr)} (${activeInvoice.status}) jatuh tempo ${activeInvoice.dueDate}.",
-                                    fontFamily = PlusJakartaSansFamily,
-                                    fontSize = 11.5.sp,
-                                    color = TextDark
-                                )
-                            }
-                        }
-                    } else {
-                        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFF1F5F9)), shape = RoundedCornerShape(12.dp)) {
-                            Column(modifier = Modifier.padding(10.dp)) {
-                                Text("Belum Ada Notifikasi Tagihan", fontFamily = PlusJakartaSansFamily, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = TextDark)
-                                Text("Tagihan atau info terbaru dari pemilik kos akan tampil di sini.", fontFamily = PlusJakartaSansFamily, fontSize = 11.5.sp, color = TextMuted)
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showNotificationsListDialog = false }) {
-                    Text("Tutup", fontFamily = PlusJakartaSansFamily, fontWeight = FontWeight.Bold, color = TenantPrimaryPurple)
-                }
-            },
-            shape = RoundedCornerShape(22.dp),
-            containerColor = Color.White
+        NotificationCenterFullFrame(
+            headerTitle = "Notifikasi Penghuni",
+            items = tenantNotificationItems,
+            readIds = readTenantNotifIds,
+            onMarkAsRead = { id -> readTenantNotifIds = readTenantNotifIds + id },
+            onMarkAllAsRead = { readTenantNotifIds = tenantNotificationItems.map { it.id }.toSet() },
+            onDismiss = { showNotificationsListDialog = false }
         )
     }
 

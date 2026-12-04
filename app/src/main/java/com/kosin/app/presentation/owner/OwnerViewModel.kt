@@ -364,6 +364,12 @@ class OwnerViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
+            // Jika pengguna menutup aplikasi sebelum verifikasi email selesai, bersihkan sesi Auth yang belum teraktivasi.
+            val storedSession = sessionManager.userSession.firstOrNull()
+            if (storedSession == null && firebaseAuth.currentUser != null && !authRepository.isPendingEmailVerification()) {
+                firebaseAuth.signOut()
+            }
+
             sessionManager.userSession.collect { profile ->
                 val resolvedUid = profile?.id?.takeIf { it.isNotBlank() } ?: firebaseAuth.currentUser?.uid
                 if (profile == null || resolvedUid.isNullOrBlank()) {
@@ -759,9 +765,18 @@ class OwnerViewModel @Inject constructor(
     suspend fun verifyActiveTenantConnection(): Boolean {
         val uid = firebaseAuth.currentUser?.uid
         if (uid.isNullOrBlank()) return false
-        if (!sessionManager.getIsTenantConnected()) return false
 
-        val housing = sessionManager.getTenantHousingContext()
+        var housing = sessionManager.getTenantHousingContext()
+        if (!sessionManager.getIsTenantConnected() || housing.propertyId.isBlank() || housing.roomId.isBlank()) {
+            val restored = authRepository.restoreActiveTenantSessionFromServer(uid)
+            if (restored != null) {
+                loadTenantData(uid)
+                return true
+            }
+            if (!sessionManager.getIsTenantConnected()) return false
+            housing = sessionManager.getTenantHousingContext()
+        }
+
         if (housing.propertyId.isBlank() || housing.roomId.isBlank()) {
             clearLocalTenantSessionState(uid)
             return false
@@ -903,7 +918,10 @@ class OwnerViewModel @Inject constructor(
         _tenantKickedNotice.value = reason
     }
 
-    private suspend fun clearLocalTenantSessionState(uid: String? = null) {
+    private suspend fun clearLocalTenantSessionState(
+        uid: String? = null,
+        markDetached: Boolean = false
+    ) {
         tenantComplaintsListener?.remove()
         tenantComplaintsListener = null
         tenantRoomListener?.remove()
@@ -930,9 +948,17 @@ class OwnerViewModel @Inject constructor(
         val resolvedUid = uid ?: firebaseAuth.currentUser?.uid
         if (!resolvedUid.isNullOrBlank()) {
             try {
-                firestore.collection("users").document(resolvedUid).update(
-                    mapOf("currentKosName" to "", "currentRoomName" to "")
-                ).await()
+                val updatePayload = mutableMapOf<String, Any>(
+                    "currentKosName" to "",
+                    "currentRoomName" to "",
+                    "tenantPropertyId" to "",
+                    "tenantRoomId" to "",
+                    "tenantRoomCode" to ""
+                )
+                if (markDetached) {
+                    updatePayload["tenantSessionDetached"] = true
+                }
+                firestore.collection("users").document(resolvedUid).update(updatePayload).await()
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {}
@@ -1316,7 +1342,7 @@ class OwnerViewModel @Inject constructor(
      */
     fun logoutTenantMode(onDone: () -> Unit) {
         viewModelScope.launch {
-            clearLocalTenantSessionState()
+            clearLocalTenantSessionState(markDetached = true)
             onDone()
         }
     }
@@ -2673,11 +2699,21 @@ class OwnerViewModel @Inject constructor(
                     currentRoomName = finalRoom.name
                 )
                 sessionManager.saveSession(newProfile)
+                val resolvedPropertyId = resolvedMeta.propertyId.ifBlank { finalRoom.propertyId }
                 try {
                     firestore.collection("users").document(authUser.uid).update(
                         mapOf(
                             "currentKosName" to effectiveKosName,
-                            "currentRoomName" to finalRoom.name
+                            "currentRoomName" to finalRoom.name,
+                            "tenantPropertyId" to resolvedPropertyId,
+                            "tenantRoomId" to finalRoom.id,
+                            "tenantRoomCode" to cleanCode,
+                            "tenantOwnerId" to resolvedMeta.ownerId,
+                            "tenantKosAddress" to resolvedMeta.kosAddress,
+                            "tenantKosImageUrl" to resolvedMeta.kosImageUrl,
+                            "tenantKosType" to resolvedMeta.kosType,
+                            "tenantRentPriceIdr" to finalRoom.priceMonthlyIdr,
+                            "tenantSessionDetached" to false
                         )
                     ).await()
                 } catch (e: CancellationException) {
@@ -2689,7 +2725,7 @@ class OwnerViewModel @Inject constructor(
                     roomName = finalRoom.name,
                     roomCode = cleanCode,
                     phone = cleanPhone,
-                    propertyId = resolvedMeta.propertyId.ifBlank { finalRoom.propertyId },
+                    propertyId = resolvedPropertyId,
                     ownerId = resolvedMeta.ownerId,
                     roomId = finalRoom.id,
                     kosAddress = resolvedMeta.kosAddress,

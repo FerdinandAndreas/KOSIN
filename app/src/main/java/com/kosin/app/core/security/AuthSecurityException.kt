@@ -48,4 +48,20 @@ sealed class AuthSecurityException(message: String) : Exception(message) {
     ) {
         private fun readResolve(): Any = ServerRateLimited
     }
+
+    /**
+     * Dilemparkan saat akun baru mencoba login sebelum menuntaskan verifikasi email.
+     */
+    data class EmailNotVerified(
+        val email: String
+    ) : AuthSecurityException(
+        "Email akun belum diverifikasi. Silakan periksa Kotak Masuk atau Spam email Anda."
+    )
+
+    /**
+     * Dilemparkan saat pengecekan ulang status verifikasi email mendapati tautan belum diklik.
+     */
+    data class EmailVerificationPendingCheck(
+        override val message: String = "Email belum terverifikasi. Pastikan Anda sudah menekan tautan pada email lalu coba lagi."
+    ) : AuthSecurityException(message)
 }
