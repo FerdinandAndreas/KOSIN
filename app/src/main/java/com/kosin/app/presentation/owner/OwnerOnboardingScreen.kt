@@ -50,7 +50,7 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.kosin.app.core.theme.PlusJakartaSansFamily
 
-private val PrimaryPurple = Color(0xFF5B3CEE)
+private val PrimaryPurple = Color(0xFF6C5CE7)
 private val SubtitleColor = Color(0xFF7A7694)
 private val CardBorderColor = Color(0xFFE4DCFF)
 private val CardBgColor = Color(0xFFF9F7FF)

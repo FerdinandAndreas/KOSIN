@@ -84,8 +84,8 @@ import com.kosin.app.core.theme.PlusJakartaSansFamily
 import com.kosin.app.core.util.CurrencyUtils
 import com.kosin.app.data.remote.dto.KosUiModel
 
-private val PrimaryPurple = Color(0xFF5B3CEE)
-private val DarkPurple = Color(0xFF4C2DD9)
+private val PrimaryPurple = Color(0xFF6C5CE7)
+private val DarkPurple = Color(0xFF8B7BFF)
 private val TextDark = Color(0xFF1B1736)
 private val TextMuted = Color(0xFF7A7694)
 private val BorderCard = Color(0xFFEDE8FF)
@@ -142,8 +142,81 @@ fun OwnerDashboardScreen(
     val ownerProperties by viewModel.ownerProperties.collectAsState()
     val roomsList by viewModel.roomsList.collectAsState()
     val invoicesList by viewModel.invoicesList.collectAsState()
+    val complaintsList by viewModel.complaintsList.collectAsState()
     val chatConversations by viewModel.chatConversations.collectAsState()
     val activities by viewModel.activities.collectAsState()
+
+    val recentActivitySummaries = remember(invoicesList, complaintsList, roomsList, activities) {
+        buildList {
+            invoicesList
+                .filter { it.status.equals("Menunggu", ignoreCase = true) }
+                .take(2)
+                .forEach { inv ->
+                    add(
+                        OwnerActivityItem(
+                            title = "Verifikasi: ${inv.tenantName}",
+                            time = "${inv.period} • Menunggu",
+                            type = ActivityType.APPLICATION_APPROVED
+                        ) to onNavigateToInvoices
+                    )
+                }
+
+            complaintsList
+                .filter { it.status != ComplaintStatus.SELESAI }
+                .take(2)
+                .forEach { comp ->
+                    add(
+                        OwnerActivityItem(
+                            title = "Aduan: ${comp.title}",
+                            time = "${comp.roomName.ifBlank { "Kamar" }} • ${comp.status.label}",
+                            type = ActivityType.APPLICATION_APPROVED
+                        ) to onNavigateToComplaints
+                    )
+                }
+
+            invoicesList
+                .filter { it.status.equals("Belum dibayar", ignoreCase = true) }
+                .take(1)
+                .forEach { inv ->
+                    add(
+                        OwnerActivityItem(
+                            title = "Tagihan: ${inv.tenantName}",
+                            time = "${inv.period} • Belum dibayar",
+                            type = ActivityType.APPLICATION_APPROVED
+                        ) to onNavigateToInvoices
+                    )
+                }
+
+            invoicesList
+                .filter { it.status.equals("Lunas", ignoreCase = true) }
+                .take(1)
+                .forEach { inv ->
+                    add(
+                        OwnerActivityItem(
+                            title = "Lunas: ${inv.tenantName}",
+                            time = "${inv.period} • Terverifikasi",
+                            type = ActivityType.PAYMENT_RECEIVED
+                        ) to onNavigateToInvoices
+                    )
+                }
+
+            activities.take(2).forEach { act ->
+                add(act to onNavigateToRooms)
+            }
+
+            if (roomsList.isNotEmpty()) {
+                val occ = roomsList.count { com.kosin.app.core.util.RoomStatusUtils.isOccupied(it.status) }
+                val avail = roomsList.count { com.kosin.app.core.util.RoomStatusUtils.isAvailable(it.status) }
+                add(
+                    OwnerActivityItem(
+                        title = "$occ/${roomsList.size} kamar terisi",
+                        time = "$avail kamar tersedia",
+                        type = ActivityType.ROOM_ADDED
+                    ) to onNavigateToRooms
+                )
+            }
+        }.take(3)
+    }
 
     androidx.compose.runtime.LaunchedEffect(Unit) {
         viewModel.refreshOwnerInvoices()
@@ -265,7 +338,7 @@ fun OwnerDashboardScreen(
                     .clip(RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp))
                     .background(
                         Brush.verticalGradient(
-                            listOf(PrimaryPurple, DarkPurple)
+                            listOf(DarkPurple, PrimaryPurple)
                         )
                     )
                     .statusBarsPadding()
@@ -287,15 +360,27 @@ fun OwnerDashboardScreen(
                                 .size(54.dp)
                                 .clip(CircleShape)
                                 .background(Color.White)
-                                .border(2.dp, Color.White, CircleShape),
+                                .border(2.dp, Color.White, CircleShape)
+                                .clickable { onNavigateToProfile() },
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.Person,
-                                contentDescription = null,
-                                tint = PrimaryPurple.copy(alpha = 0.5f),
-                                modifier = Modifier.size(32.dp)
-                            )
+                            if (!currentProfile?.avatarUrl.isNullOrBlank()) {
+                                AsyncImage(
+                                    model = currentProfile?.avatarUrl,
+                                    contentDescription = displayName,
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .clip(CircleShape),
+                                    contentScale = ContentScale.Crop
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Default.Person,
+                                    contentDescription = null,
+                                    tint = PrimaryPurple.copy(alpha = 0.5f),
+                                    modifier = Modifier.size(32.dp)
+                                )
+                            }
                         }
 
                         Column {
@@ -941,7 +1026,7 @@ fun OwnerDashboardScreen(
 
                             Spacer(modifier = Modifier.height(10.dp))
 
-                            if (activities.isEmpty()) {
+                            if (recentActivitySummaries.isEmpty()) {
                                 Text(
                                     text = "Belum ada aktivitas terbaru.",
                                     fontFamily = PlusJakartaSansFamily,
@@ -950,8 +1035,11 @@ fun OwnerDashboardScreen(
                                     modifier = Modifier.padding(vertical = 8.dp)
                                 )
                             } else {
-                                activities.forEach { activity ->
-                                    ActivityRowItem(item = activity)
+                                recentActivitySummaries.forEach { (activity, onRowClick) ->
+                                    ActivityRowItem(
+                                        item = activity,
+                                        onClick = onRowClick
+                                    )
                                     Spacer(modifier = Modifier.height(8.dp))
                                 }
                             }
@@ -1808,9 +1896,16 @@ private fun RoomStatItem(value: String, label: String) {
 }
 
 @Composable
-private fun ActivityRowItem(item: OwnerActivityItem) {
+private fun ActivityRowItem(
+    item: OwnerActivityItem,
+    onClick: () -> Unit = {}
+) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {

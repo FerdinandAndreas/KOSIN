@@ -57,6 +57,14 @@ data class TenantHousingContext(
     val rentPriceIdr: Int = 0
 )
 
+data class NotificationPrivacySettings(
+    val notifInquiryEnabled: Boolean = true,
+    val notifPromoEnabled: Boolean = false,
+    val tenantBillNotifEnabled: Boolean = true,
+    val tenantOwnerNotifEnabled: Boolean = true,
+    val tenantChatNotifEnabled: Boolean = true
+)
+
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "kosin_user_session")
 
 @Singleton
@@ -805,6 +813,63 @@ class SessionManager @Inject constructor(
     private fun favoriteIdsKey(scopeKey: String) = stringPreferencesKey("favorite_ids_${scopeKey.ifBlank { "guest" }}")
     private fun favoriteDirtyKey(scopeKey: String) = booleanPreferencesKey("favorite_ids_dirty_${scopeKey.ifBlank { "guest" }}")
     private fun favoriteSnapshotsKey(scopeKey: String) = stringPreferencesKey("favorite_snapshots_${scopeKey.ifBlank { "guest" }}")
+    private fun notifInquiryKey(scopeKey: String) = booleanPreferencesKey("notif_inquiry_enabled_${scopeKey.ifBlank { "guest" }}")
+    private fun notifPromoKey(scopeKey: String) = booleanPreferencesKey("notif_promo_enabled_${scopeKey.ifBlank { "guest" }}")
+    private fun tenantBillNotifKey(scopeKey: String) = booleanPreferencesKey("tenant_bill_notif_enabled_${scopeKey.ifBlank { "guest" }}")
+    private fun tenantOwnerNotifKey(scopeKey: String) = booleanPreferencesKey("tenant_owner_notif_enabled_${scopeKey.ifBlank { "guest" }}")
+    private fun tenantChatNotifKey(scopeKey: String) = booleanPreferencesKey("tenant_chat_notif_enabled_${scopeKey.ifBlank { "guest" }}")
+
+    private fun Preferences.resolveSettingsScope(): String {
+        val isLoggedIn = this[KEY_IS_LOGGED_IN] ?: false
+        if (!isLoggedIn) return "guest"
+        val uid = this[KEY_USER_ID]?.trim().orEmpty()
+        if (uid.isNotBlank()) return uid
+        val email = this[KEY_EMAIL]?.trim()?.lowercase().orEmpty()
+        return email.ifBlank { "guest" }
+    }
+
+    val notificationPrivacySettings: Flow<NotificationPrivacySettings> = safePreferencesFlow.map { prefs ->
+        val scope = prefs.resolveSettingsScope()
+        NotificationPrivacySettings(
+            notifInquiryEnabled = prefs[notifInquiryKey(scope)] ?: true,
+            notifPromoEnabled = prefs[notifPromoKey(scope)] ?: false,
+            tenantBillNotifEnabled = prefs[tenantBillNotifKey(scope)] ?: true,
+            tenantOwnerNotifEnabled = prefs[tenantOwnerNotifKey(scope)] ?: true,
+            tenantChatNotifEnabled = prefs[tenantChatNotifKey(scope)] ?: true
+        )
+    }
+
+    suspend fun saveUserNotificationPrivacySettings(
+        inquiryEnabled: Boolean,
+        promoEnabled: Boolean
+    ) {
+        try {
+            context.dataStore.edit { prefs ->
+                val scope = prefs.resolveSettingsScope()
+                prefs[notifInquiryKey(scope)] = inquiryEnabled
+                prefs[notifPromoKey(scope)] = promoEnabled
+            }
+        } catch (e: Exception) {
+            Log.w("SessionManager", "Gagal menyimpan pengaturan notifikasi & privasi: ${e.message}")
+        }
+    }
+
+    suspend fun saveTenantNotificationSettings(
+        billNotifEnabled: Boolean,
+        ownerNotifEnabled: Boolean,
+        chatNotifEnabled: Boolean
+    ) {
+        try {
+            context.dataStore.edit { prefs ->
+                val scope = prefs.resolveSettingsScope()
+                prefs[tenantBillNotifKey(scope)] = billNotifEnabled
+                prefs[tenantOwnerNotifKey(scope)] = ownerNotifEnabled
+                prefs[tenantChatNotifKey(scope)] = chatNotifEnabled
+            }
+        } catch (e: Exception) {
+            Log.w("SessionManager", "Gagal menyimpan pengaturan notifikasi penghuni: ${e.message}")
+        }
+    }
 
     private fun parseJsonStringList(array: JSONArray?): List<String> {
         if (array == null) return emptyList()

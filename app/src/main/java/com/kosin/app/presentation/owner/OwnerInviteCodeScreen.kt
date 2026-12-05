@@ -80,7 +80,7 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.kosin.app.core.theme.PlusJakartaSansFamily
 
-private val PrimaryPurple = Color(0xFF5B3CEE)
+private val PrimaryPurple = Color(0xFF6C5CE7)
 private val SoftPurpleBg = Color(0xFFF1EBFF)
 private val LightPurpleBox = Color(0xFFF4F0FF)
 private val TextDark = Color(0xFF1B1736)

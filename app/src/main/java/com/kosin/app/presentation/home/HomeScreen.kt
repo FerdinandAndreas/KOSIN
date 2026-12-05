@@ -86,13 +86,13 @@ import com.kosin.app.core.util.CurrencyUtils
 import kotlinx.coroutines.delay
 
 // Warna spesifik Figma Homepage (Node: 454:49)
-private val FigmaPrimaryPurple = Color(0xFF5341CD)
+private val FigmaPrimaryPurple = Color(0xFF6C5CE7)
 private val FigmaBrandTitle = Color(0xFF333B5D)
 private val FigmaTextTitleDark = Color(0xFF1B1736)
 private val FigmaCardShadow = Color(0xFFE5DEFF)
 private val FigmaCardBorder = Color(0xFFF1EBFF)
 private val FigmaBackground = Color(0xFFFFFFFF)
-private val FigmaDotActive = Color(0xFF7050F5)
+private val FigmaDotActive = Color(0xFF6C5CE7)
 private val FigmaDotInactive = Color(0xFFC4B5FD)
 
 private data class PromoBannerItem(

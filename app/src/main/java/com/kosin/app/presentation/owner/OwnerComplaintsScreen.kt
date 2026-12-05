@@ -61,7 +61,7 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
-private val PrimaryPurple = Color(0xFF5B3CEE)
+private val PrimaryPurple = Color(0xFF6C5CE7)
 private val SoftPurpleBg = Color(0xFFEBE8F7)
 private val TextDark = Color(0xFF1B1736)
 private val TextBody = Color(0xFF474554)
@@ -450,7 +450,7 @@ fun ComplaintStatusBadge(
 ) {
     val (bgColor, textColor) = when (status) {
         ComplaintStatus.BARU -> Color(0xFFFFE4E6) to Color(0xFFDC2626)
-        ComplaintStatus.DIPROSES -> Color(0xFFEDE9FE) to Color(0xFF5B3CEE)
+        ComplaintStatus.DIPROSES -> Color(0xFFEDE9FE) to Color(0xFF6C5CE7)
         ComplaintStatus.SELESAI -> Color(0xFFD9F7E8) to Color(0xFF15A06A)
     }
 

@@ -87,7 +87,7 @@ import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
 import java.util.Locale
 
-private val PrimaryPurple = Color(0xFF5B3CEE)
+private val PrimaryPurple = Color(0xFF6C5CE7)
 private val SoftPurpleBg = Color(0xFFEDE8FF)
 private val TextDark = Color(0xFF1B1736)
 private val TextMuted = Color(0xFF7A7694)
@@ -124,6 +124,7 @@ fun OwnerEditPropertyScreen(
     var priceText by remember(property) { mutableStateOf((property?.priceIdr ?: 650000).toString()) }
     var rulesText by remember(property) { mutableStateOf(property?.rules?.joinToString("\n") { "- $it" } ?: "") }
     var selectedPhotoUri by remember { mutableStateOf<Uri?>(null) }
+    var isSaving by remember { mutableStateOf(false) }
     val currentImageUrl = property?.imageUrl.orEmpty()
 
     var showFullscreenMapDialog by remember { mutableStateOf(false) }
@@ -435,6 +436,13 @@ fun OwnerEditPropertyScreen(
                         modifier = Modifier.size(18.dp)
                     )
                 }
+
+                // Overlay transparan agar ketukan pada preview peta langsung membuka peta penuh
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clickable { showFullscreenMapDialog = true }
+                )
             }
 
             Spacer(modifier = Modifier.height(10.dp))
@@ -844,6 +852,7 @@ fun OwnerEditPropertyScreen(
                         "Dilarang membawa hewan peliharaan"
                     ))
 
+                    isSaving = true
                     viewModel.updateProperty(
                         propertyId = propertyId,
                         name = cleanName,
@@ -857,14 +866,17 @@ fun OwnerEditPropertyScreen(
                         facilities = selectedFacilities.toList(),
                         photoUri = selectedPhotoUri,
                         onSuccess = {
+                            isSaving = false
                             Toast.makeText(context, "Perubahan properti '$cleanName' berhasil disimpan!", Toast.LENGTH_SHORT).show()
                             onSaveSuccess()
                         },
                         onError = { errMsg ->
+                            isSaving = false
                             Toast.makeText(context, errMsg, Toast.LENGTH_LONG).show()
                         }
                     )
                 },
+                enabled = !isSaving,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp)
@@ -883,7 +895,7 @@ fun OwnerEditPropertyScreen(
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
-                        text = "Simpan Perubahan",
+                        text = if (isSaving) "Menyimpan..." else "Simpan Perubahan",
                         fontFamily = PlusJakartaSansFamily,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,

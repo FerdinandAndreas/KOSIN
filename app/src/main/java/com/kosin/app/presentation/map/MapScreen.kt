@@ -227,8 +227,8 @@ private val KNOWN_LOCATIONS = mapOf(
 )
 
 // Warna spesifik Figma Peta Kos (Node: 367:7590)
-private val MapPurplePrimary = Color(0xFF5341CD)
-private val MapPurpleGradientEnd = Color(0xFF7161E3)
+private val MapPurplePrimary = Color(0xFF6C5CE7)
+private val MapPurpleGradientEnd = Color(0xFF8B7BFF)
 private val MapTextDark = Color(0xFF1B1736)
 private val MapTextMuted = Color(0xFF787586)
 private val MapGreenAvailable = Color(0xFF008254)
@@ -1434,13 +1434,13 @@ private fun MapStyleOptionCard(
             .shadow(
                 elevation = if (isSelected) 6.dp else 1.5.dp,
                 shape = RoundedCornerShape(18.dp),
-                spotColor = if (isSelected) Color(0x335B3CEE) else Color(0x1A000000)
+                spotColor = if (isSelected) Color(0x336C5CE7) else Color(0x1A000000)
             )
             .clip(RoundedCornerShape(18.dp))
             .background(if (isSelected) Color(0xFFF8F5FF) else Color.White)
             .border(
                 width = if (isSelected) 1.8.dp else 1.dp,
-                color = if (isSelected) Color(0xFF5B3CEE) else Color(0xFFE2E8F0),
+                color = if (isSelected) Color(0xFF6C5CE7) else Color(0xFFE2E8F0),
                 shape = RoundedCornerShape(18.dp)
             )
             .clickable { onClick() },
@@ -1494,7 +1494,7 @@ private fun MapStyleOptionCard(
                             .padding(5.dp)
                             .size(22.dp)
                             .clip(CircleShape)
-                            .background(Color(0xFF5B3CEE)),
+                            .background(Color(0xFF6C5CE7)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(

@@ -94,8 +94,8 @@ import com.kosin.app.data.remote.dto.KosUiModel
 import com.kosin.app.data.remote.dto.RoomUiModel
 
 // Warna spesifik Figma Detail Kos (Node: 367:8609)
-private val DetailPurplePrimary = Color(0xFF5731DB)
-private val DetailPurpleButton = Color(0xFF5341CD)
+private val DetailPurplePrimary = Color(0xFF6C5CE7)
+private val DetailPurpleButton = Color(0xFF6C5CE7)
 private val DetailPurpleLight = Color(0xFFF3F2FF)
 private val DetailTextDark = Color(0xFF04164D)
 private val DetailTextMuted = Color(0xFF484555)
@@ -322,7 +322,7 @@ fun DetailKosScreen(
                         .clip(RoundedCornerShape(50))
                         .background(
                             Brush.horizontalGradient(
-                                listOf(Color(0xFF7050F5), Color(0xFF5731DB))
+                                listOf(Color(0xFF8B7BFF), Color(0xFF6C5CE7))
                             )
                         )
                         .clickable {

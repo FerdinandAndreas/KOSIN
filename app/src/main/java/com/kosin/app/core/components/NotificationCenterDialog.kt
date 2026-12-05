@@ -1,5 +1,12 @@
 package com.kosin.app.core.components
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -39,10 +46,14 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -106,10 +117,31 @@ fun NotificationCenterFullFrame(
         items.count { it.id !in readIds }
     }
 
+    var visible by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(Unit) { visible = true }
+
+    fun requestDismiss() {
+        if (!visible) return
+        visible = false
+        scope.launch {
+            delay(200)
+            onDismiss()
+        }
+    }
+
     Dialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { requestDismiss() },
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
+        AnimatedVisibility(
+            visible = visible,
+            enter = fadeIn(tween(240, easing = FastOutSlowInEasing)) +
+                slideInVertically(tween(260, easing = FastOutSlowInEasing)) { it / 14 },
+            exit = fadeOut(tween(180, easing = FastOutSlowInEasing)) +
+                slideOutVertically(tween(200, easing = FastOutSlowInEasing)) { it / 14 }
+        ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -136,7 +168,7 @@ fun NotificationCenterFullFrame(
                             .clip(CircleShape)
                             .background(KosinPrimaryLighter)
                             .border(1.dp, Color(0xFFEAE5FC), CircleShape)
-                            .clickable(onClick = onDismiss),
+                            .clickable(onClick = { requestDismiss() }),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -308,6 +340,7 @@ fun NotificationCenterFullFrame(
                     }
                 }
             }
+        }
         }
     }
 }

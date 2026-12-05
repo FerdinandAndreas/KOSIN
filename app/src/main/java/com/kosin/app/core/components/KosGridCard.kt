@@ -318,7 +318,7 @@ fun KosGridCard(
                     fontFamily = PlusJakartaSansFamily,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    color = Color(0xFF5E3BEE)
+                    color = Color(0xFF6C5CE7)
                 )
                 Text(
                     text = "/ bulan",

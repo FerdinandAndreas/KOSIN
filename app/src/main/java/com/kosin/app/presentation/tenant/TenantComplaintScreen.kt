@@ -71,7 +71,7 @@ import com.kosin.app.presentation.owner.OwnerComplaintItem
 import com.kosin.app.presentation.owner.OwnerViewModel
 import com.kosin.app.presentation.owner.formatComplaintTimestamp
 
-private val TenantPrimaryPurple = Color(0xFF5B3CEE)
+private val TenantPrimaryPurple = Color(0xFF6C5CE7)
 private val TenantBackground = Color(0xFFF8F9FD)
 private val TextDark = Color(0xFF1B1736)
 private val TextMuted = Color(0xFF6B6785)

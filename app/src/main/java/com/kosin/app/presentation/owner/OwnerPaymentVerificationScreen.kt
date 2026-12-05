@@ -1,7 +1,5 @@
 package com.kosin.app.presentation.owner
 
-import android.content.Intent
-import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -15,16 +13,19 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.CalendarMonth
@@ -38,26 +39,24 @@ import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Security
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.material.icons.filled.Visibility
-import com.kosin.app.R
-import com.kosin.app.core.util.WhatsAppHelper
-import coil.compose.AsyncImage
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -70,18 +69,24 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
+import com.kosin.app.R
+import com.kosin.app.core.components.KosinNotificationItem
+import com.kosin.app.core.components.NotificationCenterFullFrame
+import com.kosin.app.core.components.NotificationVisualType
+import com.kosin.app.core.components.ProofImageDisplay
 import com.kosin.app.core.theme.PlusJakartaSansFamily
 import com.kosin.app.core.util.CurrencyUtils
+import com.kosin.app.core.util.WhatsAppHelper
 
-private val PrimaryPurple = Color(0xFF5B3CEE)
+private val PrimaryPurple = Color(0xFF6C5CE7)
 private val SoftPurpleBg = Color(0xFFEDE8FF)
 private val LightPurpleBox = Color(0xFFF4F0FF)
 private val TextDark = Color(0xFF1B1736)
@@ -131,10 +136,82 @@ fun OwnerPaymentVerificationScreen(
 
     var selectedDecision by remember { mutableStateOf("Setujui") } // "Setujui", "Tolak", "Tunggu"
     var showProofDialog by remember { mutableStateOf(false) }
+    var showNotificationsFrame by remember { mutableStateOf(false) }
+    var readPaymentNotifIds by remember { mutableStateOf(setOf<String>()) }
 
-    // Dialog Modal Layar Penuh Bukti Pembayaran
+    val paymentNotificationItems = remember(invoice, invoices) {
+        buildList {
+            add(
+                KosinNotificationItem(
+                    id = "pay-curr-${invoice.id}-${invoice.status}",
+                    category = "Tagihan Ini",
+                    title = "${invoice.tenantName} • ${invoice.status}",
+                    message = "Periode ${invoice.period} senilai ${CurrencyUtils.formatRupiah(invoice.amountIdr)} (${invoice.roomInfo}).",
+                    timeLabel = invoice.paymentDate.ifBlank { invoice.dueDate }.ifBlank { "Aktif" },
+                    visualType = NotificationVisualType.BILLING
+                )
+            )
+            invoices
+                .filter { it.id != invoice.id && it.status.equals("Menunggu", ignoreCase = true) }
+                .take(3)
+                .forEach { pendingInv ->
+                    add(
+                        KosinNotificationItem(
+                            id = "pay-wait-${pendingInv.id}",
+                            category = "Menunggu",
+                            title = "Menunggu Verifikasi: ${pendingInv.tenantName}",
+                            message = "${pendingInv.roomInfo} • ${CurrencyUtils.formatRupiah(pendingInv.amountIdr)} (${pendingInv.period}).",
+                            timeLabel = "Perlu Cek",
+                            visualType = NotificationVisualType.BILLING,
+                            actionLabel = "Kembali ke Daftar Tagihan",
+                            onClickAction = {
+                                showNotificationsFrame = false
+                                onNavigateBack()
+                            }
+                        )
+                    )
+                }
+            val unpaidCount = invoices.count { it.status.equals("Belum dibayar", ignoreCase = true) }
+            if (unpaidCount > 0) {
+                add(
+                    KosinNotificationItem(
+                        id = "pay-unpaid-summary-$unpaidCount",
+                        category = "Pengingat",
+                        title = "$unpaidCount Tagihan Belum Dibayar",
+                        message = "Terdapat $unpaidCount tagihan sewa yang belum dilunasi penghuni. Anda dapat mengirim pengingat melalui Chat atau WhatsApp.",
+                        timeLabel = "Pantau",
+                        visualType = NotificationVisualType.ANNOUNCEMENT
+                    )
+                )
+            }
+            add(
+                KosinNotificationItem(
+                    id = "pay-verify-guide",
+                    category = "Info",
+                    title = "Panduan Verifikasi Bukti Transfer",
+                    message = "Pastikan nominal transfer, tanggal transaksi, serta rekening tujuan sesuai sebelum menyetujui pembayaran.",
+                    timeLabel = "Info KOSIN",
+                    visualType = NotificationVisualType.SECURITY
+                )
+            )
+        }
+    }
+    val hasUnreadPaymentNotifs = paymentNotificationItems.any { it.id !in readPaymentNotifIds }
+
+    if (showNotificationsFrame) {
+        NotificationCenterFullFrame(
+            headerTitle = "Notifikasi Pembayaran",
+            items = paymentNotificationItems,
+            readIds = readPaymentNotifIds,
+            onMarkAsRead = { id -> readPaymentNotifIds = readPaymentNotifIds + id },
+            onMarkAllAsRead = { readPaymentNotifIds = paymentNotificationItems.map { it.id }.toSet() },
+            onDismiss = { showNotificationsFrame = false }
+        )
+    }
+
+    // Bottom Sheet Bukti Pembayaran (lebar penuh dari bawah, tidak sepenuh layar)
     if (showProofDialog) {
-        PaymentReceiptDetailDialog(
+        PaymentReceiptBottomSheet(
             invoice = invoice,
             onDismiss = { showProofDialog = false }
         )
@@ -196,14 +273,26 @@ fun OwnerPaymentVerificationScreen(
                             .background(Color(0xFFF1EBFF)),
                         contentAlignment = Alignment.Center
                     ) {
-                        IconButton(onClick = {
-                            Toast.makeText(context, "Notifikasi tagihan sewa aktif.", Toast.LENGTH_SHORT).show()
-                        }) {
+                        IconButton(
+                            onClick = { showNotificationsFrame = true },
+                            modifier = Modifier.size(40.dp)
+                        ) {
                             Icon(
                                 imageVector = Icons.Default.Notifications,
                                 contentDescription = "Pemberitahuan",
                                 tint = PrimaryPurple,
                                 modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        if (hasUnreadPaymentNotifs) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(top = 7.dp, end = 7.dp)
+                                    .size(8.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFFEF4444))
+                                    .border(1.2.dp, Color.White, CircleShape)
                             )
                         }
                     }
@@ -1624,229 +1713,255 @@ private fun DecisionOptionBox(
 }
 
 /**
- * Thumbnail Bukti Pembayaran (BCA Transfer Berhasil Sesuai Image #9 & #10)
+ * Thumbnail Bukti Pembayaran (menampilkan foto bukti asli jika tersedia)
  */
 @Composable
 private fun BankReceiptPreviewThumbnail(
     invoice: OwnerInvoiceItem,
     onClick: () -> Unit
 ) {
+    val hasPhoto = !invoice.proofImageUrl.isNullOrBlank()
     Box(
         modifier = Modifier
-            .size(width = 160.dp, height = 80.dp)
+            .size(width = 160.dp, height = 84.dp)
             .clip(RoundedCornerShape(12.dp))
-            .background(Color(0xFFE8ECEF))
-            .border(1.dp, Color(0xFFD1D5DB), RoundedCornerShape(12.dp))
-            .clickable { onClick() }
-            .padding(8.dp),
+            .background(if (hasPhoto) Color(0xFFF3F0FF) else Color(0xFFE8ECEF))
+            .border(
+                width = 1.dp,
+                color = if (hasPhoto) BorderCard else Color(0xFFD1D5DB),
+                shape = RoundedCornerShape(12.dp)
+            )
+            .clickable { onClick() },
         contentAlignment = Alignment.Center
     ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+        if (hasPhoto) {
+            ProofImageDisplay(
+                proofUrl = invoice.proofImageUrl,
+                contentDescription = "Thumbnail Bukti Pembayaran",
+                contentScale = ContentScale.Crop,
+                isThumbnail = true,
+                modifier = Modifier.fillMaxSize()
+            )
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .background(Color.Black.copy(alpha = 0.45f))
+                    .padding(vertical = 3.dp),
+                contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = "BCA",
+                    text = "Ketuk perbesar bukti",
                     fontFamily = PlusJakartaSansFamily,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = Color(0xFF005BAC)
-                )
-                Icon(
-                    imageVector = Icons.Default.CheckCircle,
-                    contentDescription = null,
-                    tint = Color(0xFF10B981),
-                    modifier = Modifier.size(12.dp)
+                    fontSize = 9.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color.White
                 )
             }
-            Text(
-                text = "Transfer Berhasil",
-                fontFamily = PlusJakartaSansFamily,
-                fontSize = 9.5.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color(0xFF047857)
-            )
-            Text(
-                text = invoice.paymentDate,
-                fontFamily = PlusJakartaSansFamily,
-                fontSize = 7.5.sp,
-                color = Color(0xFF6B7280)
-            )
-            Text(
-                text = CurrencyUtils.formatRupiah(invoice.amountIdr),
-                fontFamily = PlusJakartaSansFamily,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color(0xFF1F2937)
-            )
-            Text(
-                text = "Penerima **** 7890",
-                fontFamily = PlusJakartaSansFamily,
-                fontSize = 7.sp,
-                color = Color(0xFF6B7280)
-            )
+        } else {
+            Column(
+                modifier = Modifier.padding(8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = invoice.paymentMethod.ifBlank { "Transfer" },
+                        fontFamily = PlusJakartaSansFamily,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = PrimaryPurple,
+                        maxLines = 1
+                    )
+                    Icon(
+                        imageVector = Icons.Default.CheckCircle,
+                        contentDescription = null,
+                        tint = Color(0xFF10B981),
+                        modifier = Modifier.size(12.dp)
+                    )
+                }
+                Text(
+                    text = invoice.paymentDate.ifBlank { "Menunggu bukti" },
+                    fontFamily = PlusJakartaSansFamily,
+                    fontSize = 8.sp,
+                    color = Color(0xFF6B7280),
+                    maxLines = 1
+                )
+                Text(
+                    text = CurrencyUtils.formatRupiah(invoice.amountIdr),
+                    fontFamily = PlusJakartaSansFamily,
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF1F2937)
+                )
+            }
         }
     }
 }
 
 /**
- * Dialog Modal Layar Penuh untuk Melihat Bukti Transfer
+ * Bottom Sheet Bukti Pembayaran (muncul dari bawah, lebar penuh, tidak sepenuh layar)
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PaymentReceiptDetailDialog(
+private fun PaymentReceiptBottomSheet(
     invoice: OwnerInvoiceItem,
     onDismiss: () -> Unit
 ) {
-    Dialog(onDismissRequest = onDismiss) {
-        Card(
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val maxSheetHeight = (LocalConfiguration.current.screenHeightDp * 0.74f).dp
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        sheetMaxWidth = Dp.Unspecified,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        containerColor = Color.White
+    ) {
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
-            shape = RoundedCornerShape(24.dp),
-            colors = CardDefaults.cardColors(containerColor = Color.White),
-            elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
+                .heightIn(max = maxSheetHeight)
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 20.dp)
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(20.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+                Column {
                     Text(
-                        text = "Bukti Transfer Bank",
+                        text = "Bukti Pembayaran",
                         fontFamily = PlusJakartaSansFamily,
-                        fontSize = 16.sp,
+                        fontSize = 17.sp,
                         fontWeight = FontWeight.Bold,
                         color = TextDark
                     )
-
-                    IconButton(onClick = onDismiss, modifier = Modifier.size(28.dp)) {
-                        Icon(
-                            imageVector = Icons.Default.Close,
-                            contentDescription = "Tutup",
-                            tint = TextMuted,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
+                    Text(
+                        text = "${invoice.tenantName} • ${invoice.period}",
+                        fontFamily = PlusJakartaSansFamily,
+                        fontSize = 12.sp,
+                        color = TextMuted
+                    )
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                IconButton(
+                    onClick = onDismiss,
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFFF5F3FF))
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = "Tutup",
+                        tint = TextDark,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
 
-                // Jika ada foto bukti asli yang diunggah oleh penghuni
-                if (!invoice.proofImageUrl.isNullOrBlank()) {
-                    AsyncImage(
-                        model = invoice.proofImageUrl,
+            Spacer(modifier = Modifier.height(14.dp))
+
+            Column(
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                // Foto Bukti Pembayaran Asli
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 190.dp, max = 300.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Color(0xFFF6F4FF))
+                        .border(1.dp, BorderCard, RoundedCornerShape(16.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    ProofImageDisplay(
+                        proofUrl = invoice.proofImageUrl,
                         contentDescription = "Foto Bukti Pembayaran",
                         contentScale = ContentScale.Fit,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(240.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .border(1.dp, Color(0xFFD6DFE8), RoundedCornerShape(14.dp))
-                            .background(Color(0xFFF3F6FA))
+                            .heightIn(min = 190.dp, max = 300.dp)
+                            .padding(6.dp)
+                            .clip(RoundedCornerShape(12.dp))
                     )
-                    Spacer(modifier = Modifier.height(12.dp))
                 }
 
-                // Kartu Struk Transaksi Resmi BCA
+                // Ringkasan Detail Transaksi
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(16.dp))
-                        .background(Color(0xFFF3F6FA))
-                        .border(1.dp, Color(0xFFD6DFE8), RoundedCornerShape(16.dp))
-                        .padding(20.dp)
+                        .background(Color(0xFFF8F7FF))
+                        .border(1.dp, BorderCard, RoundedCornerShape(16.dp))
+                        .padding(16.dp)
                 ) {
                     Column(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalAlignment = Alignment.CenterHorizontally
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text(
-                            text = "BCA",
-                            fontFamily = PlusJakartaSansFamily,
-                            fontSize = 24.sp,
-                            fontWeight = FontWeight.Black,
-                            color = Color(0xFF005BAC),
-                            letterSpacing = 1.sp
-                        )
-
-                        Spacer(modifier = Modifier.height(10.dp))
-
-                        Box(
-                            modifier = Modifier
-                                .size(48.dp)
-                                .clip(CircleShape)
-                                .background(Color(0xFFDCFCE7)),
-                            contentAlignment = Alignment.Center
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.Check,
-                                contentDescription = null,
-                                tint = Color(0xFF16A34A),
-                                modifier = Modifier.size(26.dp)
+                            Text(
+                                text = invoice.paymentMethod.ifBlank { "Transfer Bank" },
+                                fontFamily = PlusJakartaSansFamily,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = PrimaryPurple
+                            )
+                            Text(
+                                text = invoice.paymentDate.ifBlank { "-" },
+                                fontFamily = PlusJakartaSansFamily,
+                                fontSize = 11.sp,
+                                color = TextMuted
                             )
                         }
 
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        Text(
-                            text = "Transfer Berhasil",
-                            fontFamily = PlusJakartaSansFamily,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF16A34A)
-                        )
-
-                        Text(
-                            text = invoice.paymentDate,
-                            fontFamily = PlusJakartaSansFamily,
-                            fontSize = 11.5.sp,
-                            color = TextMuted
-                        )
-
-                        Spacer(modifier = Modifier.height(14.dp))
-                        HorizontalDivider(color = Color(0xFFE2E8F0), thickness = 1.dp)
-                        Spacer(modifier = Modifier.height(14.dp))
+                        HorizontalDivider(color = BorderCard, thickness = 1.dp)
 
                         ReceiptDetailRow(label = "Nominal", value = CurrencyUtils.formatRupiah(invoice.amountIdr), isBold = true)
-                        Spacer(modifier = Modifier.height(8.dp))
                         ReceiptDetailRow(label = "Pengirim", value = invoice.tenantName)
-                        Spacer(modifier = Modifier.height(8.dp))
-                        ReceiptDetailRow(label = "Rekening Tujuan", value = invoice.bankAccountNumber)
-                        Spacer(modifier = Modifier.height(8.dp))
-                        ReceiptDetailRow(label = "Penerima", value = invoice.bankAccountTargetName)
-                        Spacer(modifier = Modifier.height(8.dp))
+                        if (invoice.bankAccountNumber.isNotBlank()) {
+                            ReceiptDetailRow(label = "Rekening Tujuan", value = invoice.bankAccountNumber)
+                        }
+                        ReceiptDetailRow(
+                            label = "Penerima",
+                            value = invoice.bankAccountTargetName.ifBlank { invoice.kosName.ifBlank { "Pemilik Kos" } }
+                        )
                         ReceiptDetailRow(label = "Keterangan", value = "Sewa ${invoice.roomInfo} (${invoice.period})")
                     }
                 }
+            }
 
-                Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
-                Button(
-                    onClick = onDismiss,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(46.dp),
-                    shape = RoundedCornerShape(23.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryPurple)
-                ) {
-                    Text(
-                        text = "Tutup",
-                        fontFamily = PlusJakartaSansFamily,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White
-                    )
-                }
+            Button(
+                onClick = onDismiss,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp),
+                shape = RoundedCornerShape(24.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = PrimaryPurple)
+            ) {
+                Text(
+                    text = "Tutup",
+                    fontFamily = PlusJakartaSansFamily,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White
+                )
             }
         }
     }

@@ -85,7 +85,7 @@ import coil.request.ImageRequest
 import com.kosin.app.core.theme.PlusJakartaSansFamily
 import kotlinx.coroutines.delay
 
-private val PrimaryPurple = Color(0xFF5341CD)
+private val PrimaryPurple = Color(0xFF6C5CE7)
 private val SoftPurpleBg = Color(0xFFF1EBFF)
 private val TextDark = Color(0xFF1B1736)
 private val TextMuted = Color(0xFF7A7694)

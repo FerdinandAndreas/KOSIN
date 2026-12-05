@@ -62,9 +62,9 @@ import com.kosin.app.core.util.CurrencyUtils
 import kotlin.math.roundToInt
 
 // Warna spesifik Figma Prominent Rounded Filter Bottom Sheet (Node: 367:8442)
-private val FilterPurplePrimary = Color(0xFF5341CD)
-private val FilterPurpleAccent = Color(0xFF6C5CE7)
-private val FilterPillSelected = Color(0xFF5341CD)
+private val FilterPurplePrimary = Color(0xFF6C5CE7)
+private val FilterPurpleAccent = Color(0xFF8B7BFF)
+private val FilterPillSelected = Color(0xFF6C5CE7)
 private val FilterPillUnselected = Color(0xFFF1EBFF)
 private val FilterBoxSelected = Color(0xFFE5DEFF)
 private val FilterBoxUnselected = Color(0xFFF7F1FF)

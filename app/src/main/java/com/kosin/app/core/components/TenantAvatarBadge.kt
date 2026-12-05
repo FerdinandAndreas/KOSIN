@@ -36,9 +36,9 @@ fun TenantAvatarBadge(
     modifier: Modifier = Modifier,
     size: Dp = 44.dp,
     backgroundColor: Color = Color(0xFFF1EBFF),
-    borderColor: Color? = Color(0x4D5B3CEE),
+    borderColor: Color? = Color(0x4D6C5CE7),
     borderWidth: Dp = 1.dp,
-    textColor: Color = Color(0xFF5B3CEE),
+    textColor: Color = Color(0xFF6C5CE7),
     fontSize: TextUnit = 17.sp
 ) {
     val context = LocalContext.current

@@ -10,6 +10,7 @@ import com.kosin.app.core.util.ImageUploadHelper
 import com.kosin.app.core.util.RoomStatusUtils
 import com.kosin.app.core.util.TenantAvatarUtils
 import com.kosin.app.data.local.AppMode
+import com.kosin.app.data.local.NotificationPrivacySettings
 import com.kosin.app.data.local.SessionManager
 import com.kosin.app.data.local.TenantHousingContext
 import com.kosin.app.data.model.UserProfile
@@ -359,6 +360,26 @@ class OwnerViewModel @Inject constructor(
     private var ownerRoomsByProperty: MutableMap<String, List<OwnerRoomItem>> = linkedMapOf()
 
     val lastAppMode = sessionManager.lastAppMode
+
+    val notificationPrivacySettings: StateFlow<NotificationPrivacySettings> =
+        sessionManager.notificationPrivacySettings
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), NotificationPrivacySettings())
+
+    fun saveTenantNotificationSettings(
+        billNotifEnabled: Boolean,
+        ownerNotifEnabled: Boolean,
+        chatNotifEnabled: Boolean,
+        onComplete: () -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            sessionManager.saveTenantNotificationSettings(
+                billNotifEnabled = billNotifEnabled,
+                ownerNotifEnabled = ownerNotifEnabled,
+                chatNotifEnabled = chatNotifEnabled
+            )
+            onComplete()
+        }
+    }
 
     private var activeObservedUid: String? = null
 
@@ -1749,7 +1770,7 @@ class OwnerViewModel @Inject constructor(
                 return@launch
             }
             val uploadedUrl = if (photoUri != null) {
-                ImageUploadHelper.uploadImage(context, photoUri, requireShareableUrl = true)
+                ImageUploadHelper.uploadImage(context, photoUri)
                     .ifBlank { "file:///android_asset/kos_omah_arunika.png" }
             } else {
                 "https://images.unsplash.com/photo-1555854877-bab0e564b8d5?w=600&auto=format&fit=crop&q=80"
@@ -1884,7 +1905,7 @@ class OwnerViewModel @Inject constructor(
         viewModelScope.launch {
             val previousPropPrice = getPropertyById(propertyId)?.priceIdr ?: 0
             val uploadedUrl = if (photoUri != null) {
-                ImageUploadHelper.uploadImage(context, photoUri, requireShareableUrl = true)
+                ImageUploadHelper.uploadImage(context, photoUri)
                     .takeIf { it.isNotBlank() }
             } else null
 
@@ -2174,7 +2195,7 @@ class OwnerViewModel @Inject constructor(
             }
 
             val uploadedUrl = if (photoUri != null) {
-                ImageUploadHelper.uploadImage(context, photoUri, requireShareableUrl = true)
+                ImageUploadHelper.uploadImage(context, photoUri)
                     .takeIf { it.isNotBlank() }
             } else null
 
@@ -2875,6 +2896,200 @@ class OwnerViewModel @Inject constructor(
     }
 
     /**
+     * Membuat tagihan sewa baru dari sisi Pemilik Kos untuk kamar yang sedang ditempati penghuni.
+     * Dokumen disimpan ke Firestore (/invoices/{invoiceId}) dengan status "Belum dibayar"
+     * sehingga langsung muncul secara real-time di dashboard & menu Tagihan Saya penghuni.
+     */
+    fun createOwnerInvoice(
+        room: OwnerRoomItem,
+        amountIdr: Int,
+        period: String,
+        dueDate: String,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        viewModelScope.launch {
+            val ownerId = firebaseAuth.currentUser?.uid ?: activeObservedUid.orEmpty()
+            if (ownerId.isBlank()) {
+                onError("Sesi pemilik kos tidak ditemukan. Silakan masuk kembali.")
+                return@launch
+            }
+            if (!RoomStatusUtils.isOccupied(room.status) || room.tenantName.isNullOrBlank()) {
+                onError("Pilih kamar yang sedang terisi oleh penghuni aktif.")
+                return@launch
+            }
+            if (amountIdr < 10_000) {
+                onError("Nominal tagihan minimal Rp 10.000.")
+                return@launch
+            }
+            val cleanPeriod = period.trim()
+            if (cleanPeriod.isBlank()) {
+                onError("Periode tagihan wajib diisi.")
+                return@launch
+            }
+            val cleanDueDate = dueDate.trim().ifBlank { "-" }
+
+            val duplicateOpen = _invoicesList.value.any { inv ->
+                inv.roomId == room.id &&
+                    inv.period.equals(cleanPeriod, ignoreCase = true) &&
+                    !inv.status.equals(RoomStatusUtils.INVOICE_REJECTED, ignoreCase = true)
+            }
+            if (duplicateOpen) {
+                onError("Tagihan periode $cleanPeriod untuk ${room.name} sudah tersedia.")
+                return@launch
+            }
+
+            try {
+                var resolvedTenantUid = room.tenantUid.trim()
+                var resolvedTenantName = room.tenantName.trim()
+                var resolvedTenantPhone = room.tenantPhone.orEmpty().trim()
+                var resolvedTenantAvatar = TenantAvatarUtils.normalizeRemoteAvatarUrl(room.tenantAvatarUrl)
+
+                if (resolvedTenantUid.isBlank() && room.propertyId.isNotBlank() && room.id.isNotBlank()) {
+                    try {
+                        val roomDoc = firestore.collection("properties").document(room.propertyId)
+                            .collection("rooms").document(room.id)
+                            .get()
+                            .await()
+                        resolvedTenantUid = roomDoc.getString("tenantUid").orEmpty().trim()
+                        if (resolvedTenantName.isBlank()) {
+                            resolvedTenantName = roomDoc.getString("tenantName").orEmpty().trim()
+                        }
+                        if (resolvedTenantPhone.isBlank()) {
+                            resolvedTenantPhone = roomDoc.getString("tenantPhone").orEmpty().trim()
+                        }
+                        if (resolvedTenantAvatar == null) {
+                            resolvedTenantAvatar = TenantAvatarUtils.normalizeRemoteAvatarUrl(
+                                roomDoc.getString("tenantAvatarUrl")
+                            )
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {}
+                }
+
+                if (resolvedTenantUid.isBlank() && room.roomCode.isNotBlank()) {
+                    try {
+                        val codeDoc = firestore.collection("room_codes")
+                            .document(room.roomCode.trim())
+                            .get()
+                            .await()
+                        if (codeDoc.exists()) {
+                            resolvedTenantUid = codeDoc.getString("tenantUid").orEmpty().trim()
+                            if (resolvedTenantPhone.isBlank()) {
+                                resolvedTenantPhone = codeDoc.getString("tenantPhone").orEmpty().trim()
+                            }
+                            if (resolvedTenantAvatar == null) {
+                                resolvedTenantAvatar = TenantAvatarUtils.normalizeRemoteAvatarUrl(
+                                    codeDoc.getString("tenantAvatarUrl")
+                                )
+                            }
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {}
+                }
+
+                if (resolvedTenantUid.isBlank()) {
+                    onError("Penghuni kamar ini belum terhubung ke akun aplikasi. Pastikan penghuni masuk menggunakan kode kamar.")
+                    return@launch
+                }
+
+                val prop = _ownerProperties.value.find { it.id == room.propertyId }
+                val kosName = prop?.name?.ifBlank { room.kosName }
+                    ?: room.kosName.ifBlank { "Properti Kos" }
+                val kosAddress = prop?.address.orEmpty()
+                val kosImageUrl = prop?.imageUrl.orEmpty()
+                val roomInfo = "$kosName - ${room.name}"
+
+                val regData = sessionManager.getOwnerRegistration() ?: _registrationData.value
+                val paymentMethod = regData.bankName.ifBlank { "Transfer Bank" }
+                val bankAccountNo = regData.bankAccountNumber
+                val bankAccountTargetName = regData.bankAccountName.ifBlank { kosName }
+
+                val nowMs = System.currentTimeMillis()
+                val roomSuffix = room.id.takeLast(4).ifBlank { "room" }
+                val invoiceId = "inv-$nowMs-$roomSuffix"
+
+                val newInvoice = OwnerInvoiceItem(
+                    id = invoiceId,
+                    tenantName = resolvedTenantName,
+                    roomInfo = roomInfo,
+                    amountIdr = amountIdr,
+                    period = cleanPeriod,
+                    status = RoomStatusUtils.INVOICE_UNPAID,
+                    dueDate = cleanDueDate,
+                    hasProof = false,
+                    proofImageUrl = null,
+                    paymentMethod = paymentMethod,
+                    bankAccountNumber = bankAccountNo,
+                    bankAccountTargetName = bankAccountTargetName,
+                    paymentDate = "",
+                    rejectionReason = null,
+                    tenantPhone = resolvedTenantPhone,
+                    chatId = resolvedTenantUid,
+                    propertyId = room.propertyId,
+                    roomId = room.id,
+                    tenantUid = resolvedTenantUid,
+                    kosName = kosName,
+                    kosAddress = kosAddress,
+                    kosImageUrl = kosImageUrl,
+                    tenantAvatarUrl = resolvedTenantAvatar,
+                    updatedAt = nowMs
+                )
+
+                val invoicePayload = hashMapOf(
+                    "id" to newInvoice.id,
+                    "ownerId" to ownerId,
+                    "tenantName" to newInvoice.tenantName,
+                    "roomInfo" to newInvoice.roomInfo,
+                    "amountIdr" to newInvoice.amountIdr,
+                    "period" to newInvoice.period,
+                    "status" to newInvoice.status,
+                    "dueDate" to newInvoice.dueDate,
+                    "hasProof" to false,
+                    "proofImageUrl" to "",
+                    "paymentMethod" to newInvoice.paymentMethod,
+                    "bankAccountNumber" to newInvoice.bankAccountNumber,
+                    "bankAccountTargetName" to newInvoice.bankAccountTargetName,
+                    "paymentDate" to "",
+                    "rejectionReason" to "",
+                    "tenantPhone" to newInvoice.tenantPhone,
+                    "chatId" to newInvoice.chatId,
+                    "propertyId" to newInvoice.propertyId,
+                    "roomId" to newInvoice.roomId,
+                    "tenantUid" to newInvoice.tenantUid,
+                    "kosName" to newInvoice.kosName,
+                    "kosAddress" to newInvoice.kosAddress,
+                    "kosImageUrl" to newInvoice.kosImageUrl,
+                    "tenantAvatarUrl" to (newInvoice.tenantAvatarUrl ?: ""),
+                    "updatedAt" to nowMs
+                )
+
+                firestore.collection("invoices").document(invoiceId).set(invoicePayload).await()
+
+                ownerSourceInvoices = ownerSourceInvoices + (invoiceId to newInvoice)
+                publishMergedOwnerInvoices()
+
+                if (resolvedTenantUid == firebaseAuth.currentUser?.uid) {
+                    applyTenantInvoices(
+                        items = (listOf(newInvoice) + _tenantInvoicesList.value.filterNot { it.id == invoiceId }),
+                        activePropertyId = sessionManager.getTenantHousingContext().propertyId,
+                        activeRoomId = sessionManager.getTenantHousingContext().roomId
+                    )
+                }
+
+                onSuccess()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "Gagal membuat tagihan baru: ${e.message}")
+                onError(e.message ?: "Gagal menyimpan tagihan baru ke server.")
+            }
+        }
+    }
+
+    /**
      * Mengirimkan konfirmasi dan bukti pembayaran dari sisi Penghuni Kos.
      * Mengkorelasikan status ke Firestore & daftar invoice Pemilik Kos.
      */
@@ -2955,7 +3170,7 @@ class OwnerViewModel @Inject constructor(
                 // 1. Unggah bukti pembayaran jika ada foto yang dipilih
                 val uploadedUrl = if (proofUri != null) {
                     try {
-                        val result = ImageUploadHelper.uploadImage(context, proofUri)
+                        val result = ImageUploadHelper.uploadPaymentProof(context, proofUri)
                         result.ifBlank { null }
                     } catch (e: CancellationException) {
                         throw e

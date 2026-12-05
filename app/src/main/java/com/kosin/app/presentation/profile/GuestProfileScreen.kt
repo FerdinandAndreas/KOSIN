@@ -49,9 +49,9 @@ import androidx.compose.ui.unit.sp
 import com.kosin.app.core.theme.PlusJakartaSansFamily
 
 // Warna spesifik Figma Profile non-login (Image 3)
-private val ProfilePurplePrimary = Color(0xFF5341CD)
+private val ProfilePurplePrimary = Color(0xFF6C5CE7)
 private val ProfilePurpleSoftBg = Color(0xFFF1EBFF)
-private val ProfileHeadline = Color(0xFF31258B)
+private val ProfileHeadline = Color(0xFF3A2FA0)
 private val ProfileTextDark = Color(0xFF1B1736)
 private val ProfileTextMuted = Color(0xFF6B6785)
 private val ProfileBg = Color(0xFFFFFFFF)

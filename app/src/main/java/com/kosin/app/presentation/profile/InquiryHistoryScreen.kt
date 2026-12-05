@@ -54,7 +54,7 @@ import java.util.Date
 import java.util.Locale
 
 private val HistoryBg = Color(0xFFF8F9FD)
-private val HistoryPurple = Color(0xFF5341CD)
+private val HistoryPurple = Color(0xFF6C5CE7)
 private val HistoryDark = Color(0xFF1B1736)
 private val HistoryMuted = Color(0xFF6B6785)
 

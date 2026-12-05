@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -22,6 +23,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -35,48 +38,63 @@ import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.Kitchen
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.MyLocation
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.TwoWheeler
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.kosin.app.core.theme.PlusJakartaSansFamily
+import com.kosin.app.core.util.AddressSearchSuggestion
+import com.kosin.app.core.util.MapLocationHelper
 import com.kosin.app.presentation.owner.components.OwnerStepIndicator
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.osmdroid.config.Configuration
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
 import java.util.Locale
 
-private val PrimaryPurple = Color(0xFF5B3CEE)
+private val PrimaryPurple = Color(0xFF6C5CE7)
 private val SoftPurpleBg = Color(0xFFEDE8FF)
 private val TextDark = Color(0xFF1B1736)
 private val TextMuted = Color(0xFF7A7694)
@@ -738,10 +756,79 @@ fun FullscreenMapPickerDialog(
     onDismiss: () -> Unit,
     onConfirmCoordinates: (Double, Double) -> Unit
 ) {
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+
     var centerLat by remember { mutableDoubleStateOf(initialLat) }
     var centerLng by remember { mutableDoubleStateOf(initialLng) }
     var mapViewInstance by remember { mutableStateOf<MapView?>(null) }
     com.kosin.app.core.util.BindMapViewLifecycle(mapViewInstance)
+
+    var searchQuery by remember { mutableStateOf("") }
+    var isSearchingAddress by remember { mutableStateOf(false) }
+    var searchResults by remember { mutableStateOf<List<AddressSearchSuggestion>>(emptyList()) }
+    var hasSearchedEmpty by remember { mutableStateOf(false) }
+    var selectedAddressLabel by remember { mutableStateOf<String?>(null) }
+    var suppressAutoSearch by remember { mutableStateOf(false) }
+
+    fun moveMapToSuggestion(suggestion: AddressSearchSuggestion) {
+        suppressAutoSearch = true
+        searchQuery = suggestion.title
+        selectedAddressLabel = suggestion.subtitle
+        searchResults = emptyList()
+        hasSearchedEmpty = false
+        centerLat = suggestion.latitude
+        centerLng = suggestion.longitude
+        mapViewInstance?.controller?.let { ctrl ->
+            ctrl.setZoom(17.5)
+            ctrl.animateTo(GeoPoint(suggestion.latitude, suggestion.longitude))
+        }
+        focusManager.clearFocus()
+        keyboardController?.hide()
+    }
+
+    fun executeAddressSearch(jumpToFirstIfAvailable: Boolean = false) {
+        val q = searchQuery.trim()
+        if (q.isBlank()) {
+            searchResults = emptyList()
+            hasSearchedEmpty = false
+            return
+        }
+        coroutineScope.launch {
+            isSearchingAddress = true
+            hasSearchedEmpty = false
+            val results = MapLocationHelper.searchAddressSuggestions(context, q)
+            isSearchingAddress = false
+            if (jumpToFirstIfAvailable && results.isNotEmpty()) {
+                moveMapToSuggestion(results.first())
+            } else {
+                searchResults = results
+                hasSearchedEmpty = results.isEmpty()
+            }
+        }
+    }
+
+    LaunchedEffect(searchQuery) {
+        if (suppressAutoSearch) {
+            suppressAutoSearch = false
+            return@LaunchedEffect
+        }
+        val q = searchQuery.trim()
+        if (q.length < 3) {
+            searchResults = emptyList()
+            hasSearchedEmpty = false
+            return@LaunchedEffect
+        }
+        delay(450)
+        isSearchingAddress = true
+        hasSearchedEmpty = false
+        val results = MapLocationHelper.searchAddressSuggestions(context, q)
+        isSearchingAddress = false
+        searchResults = results
+        hasSearchedEmpty = results.isEmpty()
+    }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -802,49 +889,223 @@ fun FullscreenMapPickerDialog(
                 )
             }
 
-            // 3. Header Atas: Tombol Tutup & Panduan
-            Card(
+            // 3. Header Atas: Tombol Tutup, Panduan & Bar Pencarian Alamat (Google Maps Style)
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .align(Alignment.TopCenter)
                     .statusBarsPadding()
                     .padding(16.dp),
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
-                elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
                 ) {
-                    IconButton(
-                        onClick = onDismiss,
-                        modifier = Modifier.size(36.dp)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Close,
-                            contentDescription = "Tutup Peta",
-                            tint = Color(0xFF1B1736)
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            IconButton(
+                                onClick = onDismiss,
+                                modifier = Modifier.size(34.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Close,
+                                    contentDescription = "Tutup Peta",
+                                    tint = Color(0xFF1B1736)
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.width(8.dp))
+
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Tentukan Lokasi Kos Anda",
+                                    fontFamily = PlusJakartaSansFamily,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFF1B1736)
+                                )
+                                Text(
+                                    text = "Cari alamat atau geser peta ke titik kos",
+                                    fontFamily = PlusJakartaSansFamily,
+                                    fontSize = 11.5.sp,
+                                    color = TextMuted
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        // Bar Pencarian Alamat / Lokasi
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(46.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(Color(0xFFF5F3FF))
+                                .border(1.dp, Color(0xFFE4DCFF), RoundedCornerShape(14.dp))
+                                .padding(horizontal = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Search,
+                                contentDescription = "Cari Alamat",
+                                tint = PrimaryPurple,
+                                modifier = Modifier.size(19.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Box(modifier = Modifier.weight(1f)) {
+                                if (searchQuery.isEmpty()) {
+                                    Text(
+                                        text = "Cari alamat, jalan, atau kampus...",
+                                        fontFamily = PlusJakartaSansFamily,
+                                        fontSize = 12.5.sp,
+                                        color = TextMuted,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                BasicTextField(
+                                    value = searchQuery,
+                                    onValueChange = { searchQuery = it },
+                                    singleLine = true,
+                                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                                    keyboardActions = KeyboardActions(
+                                        onSearch = { executeAddressSearch(jumpToFirstIfAvailable = true) }
+                                    ),
+                                    textStyle = TextStyle(
+                                        fontFamily = PlusJakartaSansFamily,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = TextDark
+                                    ),
+                                    cursorBrush = SolidColor(PrimaryPurple),
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                            if (isSearchingAddress) {
+                                CircularProgressIndicator(
+                                    color = PrimaryPurple,
+                                    modifier = Modifier.size(18.dp),
+                                    strokeWidth = 2.dp
+                                )
+                            } else if (searchQuery.isNotEmpty()) {
+                                IconButton(
+                                    onClick = {
+                                        searchQuery = ""
+                                        searchResults = emptyList()
+                                        hasSearchedEmpty = false
+                                    },
+                                    modifier = Modifier.size(28.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Close,
+                                        contentDescription = "Hapus Pencarian",
+                                        tint = TextMuted,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(PrimaryPurple)
+                                    .clickable { executeAddressSearch(jumpToFirstIfAvailable = true) }
+                                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                            ) {
+                                Text(
+                                    text = "Cari",
+                                    fontFamily = PlusJakartaSansFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 11.5.sp,
+                                    color = Color.White
+                                )
+                            }
+                        }
                     }
+                }
 
-                    Spacer(modifier = Modifier.width(8.dp))
-
-                    Column(modifier = Modifier.weight(1f)) {
+                // Daftar Saran Alamat Hasil Pencarian
+                if (searchResults.isNotEmpty()) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            searchResults.forEachIndexed { idx, suggestion ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { moveMapToSuggestion(suggestion) }
+                                        .padding(horizontal = 14.dp, vertical = 11.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(34.dp)
+                                            .clip(CircleShape)
+                                            .background(SoftPurpleBg),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.LocationOn,
+                                            contentDescription = null,
+                                            tint = PrimaryPurple,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = suggestion.title,
+                                            fontFamily = PlusJakartaSansFamily,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 13.sp,
+                                            color = TextDark,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = suggestion.subtitle,
+                                            fontFamily = PlusJakartaSansFamily,
+                                            fontSize = 11.sp,
+                                            color = TextMuted,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                                if (idx < searchResults.lastIndex) {
+                                    HorizontalDivider(color = Color(0xFFF3EFFE), thickness = 1.dp)
+                                }
+                            }
+                        }
+                    }
+                } else if (hasSearchedEmpty && !isSearchingAddress && searchQuery.isNotBlank()) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
+                    ) {
                         Text(
-                            text = "Tentukan Lokasi Kos Anda",
+                            text = "Alamat tidak ditemukan. Coba kata kunci jalan/kecamatan atau geser pin secara manual.",
                             fontFamily = PlusJakartaSansFamily,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF1B1736)
-                        )
-                        Text(
-                            text = "Geser peta hingga pin tepat di titik kos",
-                            fontFamily = PlusJakartaSansFamily,
-                            fontSize = 11.5.sp,
-                            color = TextMuted
+                            fontSize = 12.sp,
+                            color = TextMuted,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
                         )
                     }
                 }
@@ -871,6 +1132,7 @@ fun FullscreenMapPickerDialog(
                 modifier = Modifier
                     .fillMaxWidth()
                     .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
                     .padding(16.dp),
                 shape = RoundedCornerShape(20.dp),
                 colors = CardDefaults.cardColors(containerColor = Color.White),
@@ -881,6 +1143,18 @@ fun FullscreenMapPickerDialog(
                         .fillMaxWidth()
                         .padding(16.dp)
                 ) {
+                    if (!selectedAddressLabel.isNullOrBlank()) {
+                        Text(
+                            text = selectedAddressLabel.orEmpty(),
+                            fontFamily = PlusJakartaSansFamily,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = TextMuted,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                    }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,

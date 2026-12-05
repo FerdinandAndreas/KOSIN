@@ -8,6 +8,12 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -172,6 +178,71 @@ fun MainApp() {
         NavHost(
             navController = navController,
             startDestination = Screen.Onboarding.route,
+            enterTransition = {
+                val fromBottomNav = Screen.matchesBottomNavRoute(initialState.destination.route)
+                val toBottomNav = Screen.matchesBottomNavRoute(targetState.destination.route)
+                when {
+                    initialState.destination.route == Screen.Onboarding.route -> {
+                        fadeIn(animationSpec = tween(420, easing = FastOutSlowInEasing))
+                    }
+                    fromBottomNav && toBottomNav -> {
+                        fadeIn(animationSpec = tween(240, easing = FastOutSlowInEasing)) +
+                            scaleIn(initialScale = 0.985f, animationSpec = tween(240, easing = FastOutSlowInEasing))
+                    }
+                    else -> {
+                        slideIntoContainer(
+                            towards = AnimatedContentTransitionScope.SlideDirection.Start,
+                            animationSpec = tween(320, easing = FastOutSlowInEasing),
+                            initialOffset = { it / 4 }
+                        ) + fadeIn(animationSpec = tween(260, easing = FastOutSlowInEasing))
+                    }
+                }
+            },
+            exitTransition = {
+                val fromBottomNav = Screen.matchesBottomNavRoute(initialState.destination.route)
+                val toBottomNav = Screen.matchesBottomNavRoute(targetState.destination.route)
+                when {
+                    initialState.destination.route == Screen.Onboarding.route -> {
+                        fadeOut(animationSpec = tween(300, easing = FastOutSlowInEasing))
+                    }
+                    fromBottomNav && toBottomNav -> {
+                        fadeOut(animationSpec = tween(180, easing = FastOutSlowInEasing))
+                    }
+                    else -> {
+                        slideOutOfContainer(
+                            towards = AnimatedContentTransitionScope.SlideDirection.Start,
+                            animationSpec = tween(320, easing = FastOutSlowInEasing),
+                            targetOffset = { it / 8 }
+                        ) + fadeOut(animationSpec = tween(220, easing = FastOutSlowInEasing))
+                    }
+                }
+            },
+            popEnterTransition = {
+                val fromBottomNav = Screen.matchesBottomNavRoute(initialState.destination.route)
+                val toBottomNav = Screen.matchesBottomNavRoute(targetState.destination.route)
+                if (fromBottomNav && toBottomNav) {
+                    fadeIn(animationSpec = tween(240, easing = FastOutSlowInEasing))
+                } else {
+                    slideIntoContainer(
+                        towards = AnimatedContentTransitionScope.SlideDirection.End,
+                        animationSpec = tween(300, easing = FastOutSlowInEasing),
+                        initialOffset = { it / 8 }
+                    ) + fadeIn(animationSpec = tween(260, easing = FastOutSlowInEasing))
+                }
+            },
+            popExitTransition = {
+                val fromBottomNav = Screen.matchesBottomNavRoute(initialState.destination.route)
+                val toBottomNav = Screen.matchesBottomNavRoute(targetState.destination.route)
+                if (fromBottomNav && toBottomNav) {
+                    fadeOut(animationSpec = tween(180, easing = FastOutSlowInEasing))
+                } else {
+                    slideOutOfContainer(
+                        towards = AnimatedContentTransitionScope.SlideDirection.End,
+                        animationSpec = tween(300, easing = FastOutSlowInEasing),
+                        targetOffset = { it / 4 }
+                    ) + fadeOut(animationSpec = tween(220, easing = FastOutSlowInEasing))
+                }
+            },
             modifier = if (isBottomBarVisible) {
                 Modifier.padding(innerPadding)
             } else {
@@ -520,6 +591,17 @@ fun MainApp() {
                                 popUpTo(0) { inclusive = true }
                             }
                         }
+                    },
+                    onNavigateToInvoices = {
+                        navController.navigate(Screen.OwnerInvoices.route)
+                    },
+                    onNavigateToComplaints = {
+                        navController.navigate(Screen.OwnerComplaints.route) {
+                            launchSingleTop = true
+                        }
+                    },
+                    onNavigateToRooms = {
+                        navController.navigate(Screen.OwnerRooms.createRoute())
                     }
                 )
             }

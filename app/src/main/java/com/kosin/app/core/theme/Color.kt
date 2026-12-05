@@ -8,23 +8,23 @@ import androidx.compose.ui.graphics.Color
 // Gaya: Modern, friendly, premium "soft SaaS" ungu-lavender
 // ============================================================================
 
-// Primary Purple Palette
+// Primary Purple Palette (Modern Soft Lavender, WCAG AA contrast for white text)
 val KosinPrimary = Color(0xFF6C5CE7)
-val KosinPrimaryVariant = Color(0xFF5641D8)
+val KosinPrimaryVariant = Color(0xFF5D4CE0)
 val KosinPrimaryGradientStart = Color(0xFF6C5CE7)
 val KosinPrimaryGradientEnd = Color(0xFF8B7BFF)
 
 // Lavender Tints & Containers
 val KosinPrimaryLight = Color(0xFFEDE9FE)
 val KosinPrimaryLighter = Color(0xFFF5F3FF)
-val KosinPrimaryDark = Color(0xFF4834D4)
+val KosinPrimaryDark = Color(0xFF5646D6)
 
 // Gradient Brush Siap Pakai untuk Header & Tombol Utama
 val KosinPrimaryGradient = Brush.horizontalGradient(
     colors = listOf(KosinPrimaryGradientStart, KosinPrimaryGradientEnd)
 )
 val KosinHeaderGradient = Brush.verticalGradient(
-    colors = listOf(KosinPrimaryGradientStart, Color(0xFF7C6DF2))
+    colors = listOf(KosinPrimaryGradientEnd, KosinPrimaryGradientStart)
 )
 
 // Neutral & Background (Lavender-White & Clean Card)

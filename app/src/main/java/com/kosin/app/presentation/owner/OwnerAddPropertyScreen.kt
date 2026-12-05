@@ -77,7 +77,7 @@ import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
 import java.util.Locale
 
-private val PrimaryPurple = Color(0xFF5B3CEE)
+private val PrimaryPurple = Color(0xFF6C5CE7)
 private val SoftPurpleBg = Color(0xFFEDE8FF)
 private val TextDark = Color(0xFF1B1736)
 private val TextMuted = Color(0xFF7A7694)
@@ -105,6 +105,7 @@ fun OwnerAddPropertyScreen(
     var priceText by remember { mutableStateOf("") }
     var rulesText by remember { mutableStateOf("") }
     var selectedPhotoUri by remember { mutableStateOf<Uri?>(null) }
+    var isSaving by remember { mutableStateOf(false) }
 
     var showFullscreenMapDialog by remember { mutableStateOf(false) }
 
@@ -779,6 +780,7 @@ fun OwnerAddPropertyScreen(
 
                     val photoUriToUse = selectedPhotoUri ?: Uri.parse("file:///android_asset/kos_omah_arunika.png")
 
+                    isSaving = true
                     viewModel.addNewProperty(
                         name = cleanName,
                         address = cleanAddress,
@@ -792,14 +794,17 @@ fun OwnerAddPropertyScreen(
                         facilities = selectedFacilities.toList(),
                         photoUri = photoUriToUse,
                         onSuccess = {
+                            isSaving = false
                             Toast.makeText(context, "Properti '$cleanName' berhasil ditambahkan!", Toast.LENGTH_LONG).show()
                             onSaveSuccess()
                         },
                         onError = { errMsg ->
+                            isSaving = false
                             Toast.makeText(context, errMsg, Toast.LENGTH_LONG).show()
                         }
                     )
                 },
+                enabled = !isSaving,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp)
@@ -808,7 +813,7 @@ fun OwnerAddPropertyScreen(
                 colors = ButtonDefaults.buttonColors(containerColor = PrimaryPurple)
             ) {
                 Text(
-                    text = "Simpan Properti",
+                    text = if (isSaving) "Menyimpan..." else "Simpan Properti",
                     fontFamily = PlusJakartaSansFamily,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.SemiBold,

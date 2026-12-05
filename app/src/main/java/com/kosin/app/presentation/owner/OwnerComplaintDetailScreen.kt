@@ -101,7 +101,7 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-private val DetailPrimaryPurple = Color(0xFF5B3CEE)
+private val DetailPrimaryPurple = Color(0xFF6C5CE7)
 private val DetailSoftPurpleBg = Color(0xFFEBE8F7)
 private val DetailSoftButtonBg = Color(0xFFEDE9FE)
 private val DetailTextDark = Color(0xFF1B1736)
@@ -958,7 +958,7 @@ private fun AnimatedCompletionShieldIcon(
     val sparkleProgress = remember { Animatable(0f) }
 
     val topGradientColor by animateColorAsState(
-        targetValue = if (isCompletedState) Color(0xFF22C55E) else Color(0xFF6B4EFF),
+        targetValue = if (isCompletedState) Color(0xFF22C55E) else Color(0xFF6C5CE7),
         animationSpec = tween(durationMillis = 320),
         label = "shield_top_color"
     )

@@ -90,9 +90,9 @@ import com.kosin.app.core.theme.PlusJakartaSansFamily
 import com.kosin.app.presentation.owner.OwnerViewModel
 
 // Warna tema resmi Dashboard Penghuni
-private val TenantPrimaryPurple = Color(0xFF5B3CEE)
-private val TenantHeaderGradientStart = Color(0xFF5B3CEE)
-private val TenantHeaderGradientEnd = Color(0xFF6B45F3)
+private val TenantPrimaryPurple = Color(0xFF6C5CE7)
+private val TenantHeaderGradientStart = Color(0xFF8B7BFF)
+private val TenantHeaderGradientEnd = Color(0xFF6C5CE7)
 private val TenantBackground = Color(0xFFF8F9FD)
 private val TextDark = Color(0xFF1B1736)
 private val TextMuted = Color(0xFF6B6785)

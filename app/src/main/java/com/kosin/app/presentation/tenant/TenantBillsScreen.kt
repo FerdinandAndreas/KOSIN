@@ -65,7 +65,7 @@ import coil.compose.AsyncImage
 import com.kosin.app.core.theme.PlusJakartaSansFamily
 import com.kosin.app.presentation.owner.OwnerViewModel
 
-private val TenantPrimaryPurple = Color(0xFF5B3CEE)
+private val TenantPrimaryPurple = Color(0xFF6C5CE7)
 private val TenantBackground = Color(0xFFF9F8FD)
 private val TextDark = Color(0xFF1B1736)
 private val TextMuted = Color(0xFF6B6785)

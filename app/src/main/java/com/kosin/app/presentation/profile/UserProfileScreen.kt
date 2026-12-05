@@ -41,11 +41,11 @@ import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.outlined.AccountCircle
-import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Settings
@@ -65,7 +65,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -120,6 +119,9 @@ fun UserProfileScreen(
     onChangePassword: (oldPwd: String, newPwd: String, onSuccess: () -> Unit, onError: (String) -> Unit) -> Unit = { _, _, _, onErr ->
         onErr("Fitur ubah kata sandi belum tersedia.")
     },
+    notifInquiryEnabled: Boolean = true,
+    notifPromoEnabled: Boolean = false,
+    onSaveNotificationSettings: (inquiryEnabled: Boolean, promoEnabled: Boolean) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -131,8 +133,12 @@ fun UserProfileScreen(
     var showNotifSettingsFrame by remember { mutableStateOf(false) }
     var showHelpFaqFrame by remember { mutableStateOf(false) }
     var showAboutAppFrame by remember { mutableStateOf(false) }
-    var notifInquiryEnabled by rememberSaveable { mutableStateOf(true) }
-    var notifPromoEnabled by rememberSaveable { mutableStateOf(false) }
+    var draftNotifInquiryEnabled by remember(showNotifSettingsFrame, notifInquiryEnabled) {
+        mutableStateOf(notifInquiryEnabled)
+    }
+    var draftNotifPromoEnabled by remember(showNotifSettingsFrame, notifPromoEnabled) {
+        mutableStateOf(notifPromoEnabled)
+    }
     var isUploadingAvatar by remember { mutableStateOf(false) }
     var pendingCropUri by remember { mutableStateOf<Uri?>(null) }
     var pendingCameraTempFile by remember { mutableStateOf<File?>(null) }
@@ -311,12 +317,13 @@ fun UserProfileScreen(
 
     if (showNotifSettingsFrame) {
         NotificationPrivacyFullFrame(
-            notifInquiryEnabled = notifInquiryEnabled,
-            notifPromoEnabled = notifPromoEnabled,
-            onInquiryToggle = { notifInquiryEnabled = it },
-            onPromoToggle = { notifPromoEnabled = it },
+            notifInquiryEnabled = draftNotifInquiryEnabled,
+            notifPromoEnabled = draftNotifPromoEnabled,
+            onInquiryToggle = { draftNotifInquiryEnabled = it },
+            onPromoToggle = { draftNotifPromoEnabled = it },
             onDismiss = { showNotifSettingsFrame = false },
             onSave = {
+                onSaveNotificationSettings(draftNotifInquiryEnabled, draftNotifPromoEnabled)
                 showNotifSettingsFrame = false
                 Toast.makeText(context, "Pengaturan notifikasi & privasi disimpan!", Toast.LENGTH_SHORT).show()
             }
@@ -363,7 +370,123 @@ fun UserProfileScreen(
             Spacer(modifier = Modifier.height(16.dp))
         }
 
-        // 2. Kartu Putih Menu Utama Profil
+        // 2a. Tab Unggulan "Kos yang Saya Huni" (posisi paling atas, aksen lavender lembut)
+        item {
+            val isConnectedToKos = !profile.currentKosName.isNullOrBlank()
+            val occupiedSubtitle = when {
+                !profile.currentKosName.isNullOrBlank() && !profile.currentRoomName.isNullOrBlank() ->
+                    "${profile.currentKosName} • ${profile.currentRoomName}"
+                !profile.currentKosName.isNullOrBlank() ->
+                    profile.currentKosName
+                else ->
+                    "Hubungkan kode kamar untuk masuk mode penghuni"
+            }
+
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .shadow(
+                        elevation = 3.dp,
+                        shape = RoundedCornerShape(22.dp),
+                        spotColor = Color(0x226C5CE7)
+                    )
+                    .clip(RoundedCornerShape(22.dp))
+                    .clickable { onNavigateToOccupiedKos() },
+                shape = RoundedCornerShape(22.dp),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFFF6F4FF)),
+                border = BorderStroke(1.2.dp, Color(0xFFDAD2FC))
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(
+                                Brush.linearGradient(
+                                    colors = listOf(KosinPrimaryGradientEnd, KosinPrimary)
+                                )
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Home,
+                            contentDescription = "Kos yang Saya Huni",
+                            tint = Color.White,
+                            modifier = Modifier.size(21.dp)
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.width(14.dp))
+
+                    Column(modifier = Modifier.weight(1f)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = "Kos yang Saya Huni",
+                                fontFamily = PlusJakartaSansFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.5.sp,
+                                color = MenuTextTitle
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .background(
+                                        if (isConnectedToKos) Color(0xFFD9F7E8) else MenuPurpleBg
+                                    )
+                                    .padding(horizontal = 8.dp, vertical = 2.dp)
+                            ) {
+                                Text(
+                                    text = if (isConnectedToKos) "Aktif" else "Hubungkan",
+                                    fontFamily = PlusJakartaSansFamily,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 10.sp,
+                                    color = if (isConnectedToKos) Color(0xFF15A06A) else KosinPrimary
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(3.dp))
+                        Text(
+                            text = occupiedSubtitle,
+                            fontFamily = PlusJakartaSansFamily,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 12.sp,
+                            color = MenuTextSubtitle,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.width(8.dp))
+
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(CircleShape)
+                            .background(MenuPurpleBg),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = "Detail",
+                            tint = KosinPrimary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+        }
+
+        // 2b. Kartu Putih Menu Utama Profil
         item {
             Card(
                 modifier = Modifier
@@ -391,21 +514,6 @@ fun UserProfileScreen(
                             onNavigateToAccountInfo()
                             showAccountInfoFrame = true
                         }
-                    )
-
-                    HorizontalDivider(color = MenuDividerColor, thickness = 1.dp)
-
-                    ProfileMenuItem(
-                        icon = Icons.Outlined.Home,
-                        title = "Kos yang Saya Huni",
-                        subtitle = if (!profile.currentKosName.isNullOrBlank() && !profile.currentRoomName.isNullOrBlank()) {
-                            "${profile.currentKosName} ${profile.currentRoomName}"
-                        } else if (!profile.currentKosName.isNullOrBlank()) {
-                            profile.currentKosName
-                        } else {
-                            "Belum terhubung dengan kos"
-                        },
-                        onClick = onNavigateToOccupiedKos
                     )
 
                     HorizontalDivider(color = MenuDividerColor, thickness = 1.dp)

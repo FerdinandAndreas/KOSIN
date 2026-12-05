@@ -2,14 +2,18 @@ package com.kosin.app.presentation.profile
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.kosin.app.data.local.NotificationPrivacySettings
+import com.kosin.app.data.local.SessionManager
 import com.kosin.app.data.model.UserProfile
 import com.kosin.app.data.remote.dto.KosInquiryItem
 import com.kosin.app.data.repository.AuthRepository
 import com.kosin.app.data.repository.PropertyRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -28,7 +32,8 @@ sealed interface InquiryHistoryUiState {
 @HiltViewModel
 class ProfileViewModel @Inject constructor(
     private val authRepository: AuthRepository,
-    private val propertyRepository: PropertyRepository
+    private val propertyRepository: PropertyRepository,
+    private val sessionManager: SessionManager
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<ProfileUiState>(ProfileUiState.Loading)
@@ -36,6 +41,10 @@ class ProfileViewModel @Inject constructor(
 
     private val _inquiryHistoryState = MutableStateFlow<InquiryHistoryUiState>(InquiryHistoryUiState.Loading)
     val inquiryHistoryState: StateFlow<InquiryHistoryUiState> = _inquiryHistoryState.asStateFlow()
+
+    val notificationPrivacySettings: StateFlow<NotificationPrivacySettings> =
+        sessionManager.notificationPrivacySettings
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), NotificationPrivacySettings())
 
     init {
         observeSession()
@@ -95,6 +104,20 @@ class ProfileViewModel @Inject constructor(
                 onSuccess = { onSuccess() },
                 onFailure = { err -> onError(err.message ?: "Gagal memperbarui kata sandi.") }
             )
+        }
+    }
+
+    fun saveNotificationPrivacySettings(
+        inquiryEnabled: Boolean,
+        promoEnabled: Boolean,
+        onComplete: () -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            sessionManager.saveUserNotificationPrivacySettings(
+                inquiryEnabled = inquiryEnabled,
+                promoEnabled = promoEnabled
+            )
+            onComplete()
         }
     }
 }

@@ -63,9 +63,9 @@ import com.kosin.app.core.util.CurrencyUtils
 import com.kosin.app.data.remote.dto.KosUiModel
 
 // Warna spesifik Figma Favorit & Detail (Image #3)
-private val FigmaPrimaryPurple = Color(0xFF5341CD)
-private val FigmaBadgeGradientStart = Color(0xFF8372F3)
-private val FigmaBadgeGradientEnd = Color(0xFF5341CD)
+private val FigmaPrimaryPurple = Color(0xFF6C5CE7)
+private val FigmaBadgeGradientStart = Color(0xFF8B7BFF)
+private val FigmaBadgeGradientEnd = Color(0xFF6C5CE7)
 private val FigmaGreenPro = Color(0xFF008254)
 private val FigmaGreenProText = Color(0xFFE0FFE9)
 private val FigmaChipBg = Color(0xFFF1EBFF)

@@ -60,7 +60,7 @@ import com.kosin.app.core.theme.PlusJakartaSansFamily
 import com.kosin.app.core.util.TenantAvatarUtils
 import com.kosin.app.core.util.WhatsAppHelper
 
-private val PrimaryPurple = Color(0xFF5B3CEE)
+private val PrimaryPurple = Color(0xFF6C5CE7)
 private val SoftPurpleBg = Color(0xFFEDE8FF)
 private val TextDark = Color(0xFF1B1736)
 private val TextMuted = Color(0xFF7A7694)

@@ -1,7 +1,13 @@
 package com.kosin.app.presentation.profile
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -64,11 +70,15 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -104,10 +114,47 @@ import com.kosin.app.core.theme.KosinTextSecondary
 import com.kosin.app.core.theme.KosinWhatsApp
 import com.kosin.app.core.theme.PlusJakartaSansFamily
 import com.kosin.app.core.util.PasswordValidator
+import com.kosin.app.core.util.PhoneValidator
 import com.kosin.app.data.model.UserProfile
 
 private val ModalBorder = Color(0xFFEAE5FC)
 private val ModalDivider = Color(0xFFF3EFFE)
+
+@Composable
+private fun SmoothFullFrameDialog(
+    canDismiss: Boolean = true,
+    onDismiss: () -> Unit,
+    content: @Composable (requestDismiss: () -> Unit) -> Unit
+) {
+    var visible by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(Unit) { visible = true }
+
+    fun requestDismiss() {
+        if (!canDismiss || !visible) return
+        visible = false
+        scope.launch {
+            delay(200)
+            onDismiss()
+        }
+    }
+
+    Dialog(
+        onDismissRequest = { requestDismiss() },
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        AnimatedVisibility(
+            visible = visible,
+            enter = fadeIn(tween(240, easing = FastOutSlowInEasing)) +
+                slideInVertically(tween(260, easing = FastOutSlowInEasing)) { it / 14 },
+            exit = fadeOut(tween(180, easing = FastOutSlowInEasing)) +
+                slideOutVertically(tween(200, easing = FastOutSlowInEasing)) { it / 14 }
+        ) {
+            content(::requestDismiss)
+        }
+    }
+}
 
 @Composable
 private fun ModalFrameTopBar(
@@ -256,10 +303,7 @@ fun AccountInfoFullFrame(
     onOpenChangePassword: () -> Unit,
     onOpenNotifPrivacy: () -> Unit
 ) {
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
-    ) {
+    SmoothFullFrameDialog(onDismiss = onDismiss) { requestDismiss ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -269,7 +313,7 @@ fun AccountInfoFullFrame(
             ModalFrameTopBar(
                 title = "Informasi Akun",
                 subtitle = "Detail profil dan pengaturan keamanan akun",
-                onBack = onDismiss
+                onBack = requestDismiss
             )
 
             LazyColumn(
@@ -501,10 +545,10 @@ fun ChangePasswordFullFrame(
 
     val validation = remember(newPwd) { PasswordValidator.validate(newPwd) }
 
-    Dialog(
-        onDismissRequest = { if (!isSubmitting) onDismiss() },
-        properties = DialogProperties(usePlatformDefaultWidth = false)
-    ) {
+    SmoothFullFrameDialog(
+        canDismiss = !isSubmitting,
+        onDismiss = onDismiss
+    ) { requestDismiss ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -514,7 +558,7 @@ fun ChangePasswordFullFrame(
             ModalFrameTopBar(
                 title = "Ubah Kata Sandi",
                 subtitle = "Gunakan kata sandi kuat untuk keamanan akun",
-                onBack = { if (!isSubmitting) onDismiss() }
+                onBack = requestDismiss
             )
 
             LazyColumn(
@@ -750,10 +794,7 @@ fun NotificationPrivacyFullFrame(
     onDismiss: () -> Unit,
     onSave: () -> Unit
 ) {
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
-    ) {
+    SmoothFullFrameDialog(onDismiss = onDismiss) { requestDismiss ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -763,7 +804,7 @@ fun NotificationPrivacyFullFrame(
             ModalFrameTopBar(
                 title = "Notifikasi & Privasi",
                 subtitle = "Kelola pemberitahuan dan perlindungan akun",
-                onBack = onDismiss
+                onBack = requestDismiss
             )
 
             LazyColumn(
@@ -933,10 +974,7 @@ fun HelpFaqFullFrame(
 ) {
     var expandedIndex by remember { mutableIntStateOf(0) }
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
-    ) {
+    SmoothFullFrameDialog(onDismiss = onDismiss) { requestDismiss ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -946,7 +984,7 @@ fun HelpFaqFullFrame(
             ModalFrameTopBar(
                 title = "Pusat Bantuan & FAQ",
                 subtitle = "Pertanyaan umum & dukungan CS KOSIN Madiun",
-                onBack = onDismiss
+                onBack = requestDismiss
             )
 
             LazyColumn(
@@ -1100,10 +1138,7 @@ fun HelpFaqFullFrame(
 fun AboutKosinFullFrame(
     onDismiss: () -> Unit
 ) {
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
-    ) {
+    SmoothFullFrameDialog(onDismiss = onDismiss) { requestDismiss ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -1113,7 +1148,7 @@ fun AboutKosinFullFrame(
             ModalFrameTopBar(
                 title = "Tentang Aplikasi KOSIN",
                 subtitle = "Informasi versi & ekosistem platform",
-                onBack = onDismiss
+                onBack = requestDismiss
             )
 
             LazyColumn(
@@ -1245,6 +1280,518 @@ fun AboutKosinFullFrame(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(vertical = 4.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StyledAccountInput(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    icon: ImageVector,
+    keyboardType: KeyboardType = KeyboardType.Text
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = label,
+            fontFamily = PlusJakartaSansFamily,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 12.sp,
+            color = KosinTextPrimary
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(KosinPrimaryLighter.copy(alpha = 0.45f))
+                .border(1.dp, ModalBorder, RoundedCornerShape(14.dp))
+                .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(icon, contentDescription = null, tint = KosinPrimary, modifier = Modifier.size(18.dp))
+            Spacer(modifier = Modifier.width(8.dp))
+            Box(modifier = Modifier.weight(1f)) {
+                if (value.isEmpty()) {
+                    Text(placeholder, fontFamily = PlusJakartaSansFamily, fontSize = 12.5.sp, color = KosinTextSecondary)
+                }
+                BasicTextField(
+                    value = value,
+                    onValueChange = onValueChange,
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+                    textStyle = TextStyle(
+                        fontFamily = PlusJakartaSansFamily,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = KosinTextPrimary
+                    ),
+                    cursorBrush = SolidColor(KosinPrimary),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        }
+    }
+}
+
+/**
+ * 6. Frame Ubah Informasi Akun Penghuni Modern.
+ */
+@Composable
+fun TenantEditProfileFullFrame(
+    initialName: String,
+    initialPhone: String,
+    initialEmail: String,
+    onDismiss: () -> Unit,
+    onSubmit: (name: String, phone: String, email: String, onFinished: () -> Unit) -> Unit
+) {
+    var editName by remember(initialName) { mutableStateOf(initialName) }
+    var editPhone by remember(initialPhone) { mutableStateOf(initialPhone) }
+    var editEmail by remember(initialEmail) { mutableStateOf(initialEmail) }
+    var isSaving by remember { mutableStateOf(false) }
+    var errorMsg by remember { mutableStateOf<String?>(null) }
+
+    SmoothFullFrameDialog(
+        canDismiss = !isSaving,
+        onDismiss = onDismiss
+    ) { requestDismiss ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(KosinBackground)
+                .navigationBarsPadding()
+        ) {
+            ModalFrameTopBar(
+                title = "Ubah Informasi Akun",
+                subtitle = "Perbarui nama, nomor HP, atau email aktif",
+                onBack = requestDismiss
+            )
+
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(20.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                item {
+                    ModalSectionCard {
+                        StyledAccountInput(
+                            label = "Nama Lengkap",
+                            value = editName,
+                            onValueChange = { editName = it; errorMsg = null },
+                            placeholder = "Masukkan nama lengkap Anda",
+                            icon = Icons.Default.Person
+                        )
+                        Spacer(modifier = Modifier.height(14.dp))
+                        StyledAccountInput(
+                            label = "Nomor WhatsApp / HP",
+                            value = editPhone,
+                            onValueChange = { editPhone = it; errorMsg = null },
+                            placeholder = "Contoh: 081234567890",
+                            icon = Icons.Default.Phone,
+                            keyboardType = KeyboardType.Phone
+                        )
+                        Spacer(modifier = Modifier.height(14.dp))
+                        StyledAccountInput(
+                            label = "Alamat Email",
+                            value = editEmail,
+                            onValueChange = { editEmail = it; errorMsg = null },
+                            placeholder = "nama@email.com",
+                            icon = Icons.Default.Email,
+                            keyboardType = KeyboardType.Email
+                        )
+                    }
+                }
+
+                item {
+                    ModalSectionCard {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(Icons.Default.Shield, contentDescription = null, tint = BadgeAvailableText, modifier = Modifier.size(18.dp))
+                            Text(
+                                text = "Nomor HP dan nama Anda tersinkronisasi aman ke data penghuni kamar kos.",
+                                fontFamily = PlusJakartaSansFamily,
+                                fontSize = 11.5.sp,
+                                color = KosinTextSecondary,
+                                lineHeight = 16.sp
+                            )
+                        }
+                    }
+                }
+
+                if (!errorMsg.isNullOrBlank()) {
+                    item {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color(0xFFFFEBEE))
+                                .border(1.dp, Color(0xFFFFCDD2), RoundedCornerShape(12.dp))
+                                .padding(12.dp)
+                        ) {
+                            Icon(Icons.Default.ErrorOutline, contentDescription = null, tint = Color(0xFFDC2626), modifier = Modifier.size(18.dp))
+                            Text(
+                                text = errorMsg.orEmpty(),
+                                fontFamily = PlusJakartaSansFamily,
+                                fontSize = 12.sp,
+                                color = Color(0xFFB91C1C),
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                    }
+                }
+            }
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Color.White)
+                    .padding(horizontal = 20.dp, vertical = 14.dp)
+            ) {
+                Button(
+                    onClick = {
+                        val trimmedName = editName.trim()
+                        val trimmedPhone = editPhone.trim()
+                        val trimmedEmail = editEmail.trim()
+                        val phoneValidation = PhoneValidator.validateIndonesianPhone(trimmedPhone)
+                        when {
+                            trimmedName.length < 3 -> errorMsg = "Nama lengkap minimal 3 karakter."
+                            trimmedPhone.isBlank() || !phoneValidation.isValid -> {
+                                errorMsg = phoneValidation.errorMessage ?: "Masukkan nomor WhatsApp / HP Indonesia yang valid."
+                            }
+                            trimmedEmail.isBlank() || !trimmedEmail.contains("@") -> {
+                                errorMsg = "Masukkan alamat email yang valid."
+                            }
+                            else -> {
+                                isSaving = true
+                                errorMsg = null
+                                onSubmit(
+                                    trimmedName,
+                                    phoneValidation.normalizedE164 ?: trimmedPhone,
+                                    trimmedEmail
+                                ) {
+                                    isSaving = false
+                                }
+                            }
+                        }
+                    },
+                    enabled = !isSaving,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp),
+                    shape = RoundedCornerShape(25.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = KosinPrimary)
+                ) {
+                    if (isSaving) {
+                        CircularProgressIndicator(color = Color.White, modifier = Modifier.size(20.dp), strokeWidth = 2.5.dp)
+                    } else {
+                        Text(
+                            text = "Simpan Perubahan",
+                            fontFamily = PlusJakartaSansFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.5.sp,
+                            color = Color.White
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * 7. Frame Pengaturan Notifikasi Penghuni Modern (tersimpan permanen ke DataStore).
+ */
+@Composable
+fun TenantNotificationSettingsFullFrame(
+    billNotifEnabled: Boolean,
+    ownerNotifEnabled: Boolean,
+    chatNotifEnabled: Boolean,
+    onBillToggle: (Boolean) -> Unit,
+    onOwnerToggle: (Boolean) -> Unit,
+    onChatToggle: (Boolean) -> Unit,
+    onDismiss: () -> Unit,
+    onSave: () -> Unit
+) {
+    SmoothFullFrameDialog(onDismiss = onDismiss) { requestDismiss ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(KosinBackground)
+                .navigationBarsPadding()
+        ) {
+            ModalFrameTopBar(
+                title = "Pengaturan Notifikasi",
+                subtitle = "Atur notifikasi tagihan, pengumuman, dan pesan",
+                onBack = requestDismiss
+            )
+
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(20.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                item {
+                    ModalSectionCard {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(Icons.Default.NotificationsNone, contentDescription = null, tint = KosinPrimary, modifier = Modifier.size(20.dp))
+                            Text(
+                                text = "Preferensi Pemberitahuan Penghuni",
+                                fontFamily = PlusJakartaSansFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.sp,
+                                color = KosinTextPrimary
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        NotificationToggleRow(
+                            title = "Notifikasi Tagihan & Jatuh Tempo",
+                            subtitle = "Pengingat tagihan sewa bulanan dan status verifikasi pembayaran.",
+                            checked = billNotifEnabled,
+                            onCheckedChange = onBillToggle
+                        )
+                        HorizontalDivider(color = ModalDivider, thickness = 1.dp)
+                        NotificationToggleRow(
+                            title = "Pengumuman Pemilik Kos",
+                            subtitle = "Informasi kebersihan, perawatan fasilitas, dan aturan hunian kos.",
+                            checked = ownerNotifEnabled,
+                            onCheckedChange = onOwnerToggle
+                        )
+                        HorizontalDivider(color = ModalDivider, thickness = 1.dp)
+                        NotificationToggleRow(
+                            title = "Pesan Chat Baru",
+                            subtitle = "Pemberitahuan pesan masuk dan tindak lanjut pengaduan dari pengelola kos.",
+                            checked = chatNotifEnabled,
+                            onCheckedChange = onChatToggle
+                        )
+                    }
+                }
+
+                item {
+                    ModalSectionCard {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(Icons.Default.Security, contentDescription = null, tint = KosinPrimary, modifier = Modifier.size(20.dp))
+                            Text(
+                                text = "Penyimpanan & Privasi Preferensi",
+                                fontFamily = PlusJakartaSansFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.sp,
+                                color = KosinTextPrimary
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(10.dp))
+                        PrivacyBulletRow("Tersimpan Permanen di Perangkat", "Pengaturan notifikasi Anda disimpan di DataStore terisolasi per akun.")
+                        Spacer(modifier = Modifier.height(8.dp))
+                        PrivacyBulletRow("Privasi Data Penghuni", "Identitas dan riwayat pembayaran hanya dibagikan ke pengelola kos aktif Anda.")
+                    }
+                }
+            }
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Color.White)
+                    .padding(horizontal = 20.dp, vertical = 14.dp)
+            ) {
+                Button(
+                    onClick = onSave,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp),
+                    shape = RoundedCornerShape(25.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = KosinPrimary)
+                ) {
+                    Text(
+                        text = "Simpan Pengaturan",
+                        fontFamily = PlusJakartaSansFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.5.sp,
+                        color = Color.White
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * 8. Frame Keamanan & Perangkat Modern.
+ */
+@Composable
+fun SecurityDeviceFullFrame(
+    deviceModel: String,
+    androidRelease: String,
+    isEmailVerified: Boolean,
+    onOpenChangePassword: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    SmoothFullFrameDialog(onDismiss = onDismiss) { requestDismiss ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(KosinBackground)
+                .navigationBarsPadding()
+        ) {
+            ModalFrameTopBar(
+                title = "Keamanan & Perangkat",
+                subtitle = "Perangkat aktif & perlindungan keamanan akun",
+                onBack = requestDismiss
+            )
+
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(20.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                item {
+                    ModalSectionCard {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(Icons.Default.Security, contentDescription = null, tint = KosinPrimary, modifier = Modifier.size(20.dp))
+                            Text(
+                                text = "Perangkat Login Aktif",
+                                fontFamily = PlusJakartaSansFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.sp,
+                                color = KosinTextPrimary
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(10.dp))
+                        DetailInfoRow(
+                            icon = Icons.Default.Shield,
+                            label = "Perangkat Saat Ini",
+                            value = "Android $androidRelease ($deviceModel)"
+                        )
+                        HorizontalDivider(color = ModalDivider, thickness = 1.dp)
+                        DetailInfoRow(
+                            icon = Icons.Default.Verified,
+                            label = "Status Sesi",
+                            value = "Sesi Firebase Auth • Aktif Sekarang"
+                        )
+                    }
+                }
+
+                item {
+                    ModalSectionCard {
+                        Text(
+                            text = "Status Keamanan Akun",
+                            fontFamily = PlusJakartaSansFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp,
+                            color = KosinTextPrimary
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(
+                                    if (isEmailVerified) BadgeAvailableBg.copy(alpha = 0.65f)
+                                    else Color(0xFFFEF3C7)
+                                )
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (isEmailVerified) Icons.Default.CheckCircle else Icons.Default.Info,
+                                contentDescription = null,
+                                tint = if (isEmailVerified) BadgeAvailableText else Color(0xFFD97706),
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = if (isEmailVerified) "Email Terverifikasi" else "Email Belum Terverifikasi",
+                                fontFamily = PlusJakartaSansFamily,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 12.5.sp,
+                                color = if (isEmailVerified) BadgeAvailableText else Color(0xFF92400E)
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        PrivacyBulletRow(
+                            title = "Enkripsi PII AES-256-GCM",
+                            desc = "Nomor HP, kode kamar, dan data sesi dienkripsi menggunakan Android Keystore."
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        PrivacyBulletRow(
+                            title = "Akses Data Berbasis UID",
+                            desc = "Riwayat tagihan, pengaduan, dan kamar hunian dilindungi otorisasi Firebase."
+                        )
+                    }
+                }
+
+                item {
+                    ModalSectionCard {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(KosinPrimaryLighter.copy(alpha = 0.65f))
+                                .clickable(onClick = onOpenChangePassword)
+                                .padding(horizontal = 12.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(CircleShape)
+                                    .background(KosinPrimaryLight),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(Icons.Default.Lock, contentDescription = null, tint = KosinPrimary, modifier = Modifier.size(18.dp))
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Ubah Kata Sandi", fontFamily = PlusJakartaSansFamily, fontWeight = FontWeight.Bold, fontSize = 13.5.sp, color = KosinTextPrimary)
+                                Text("Perbarui kata sandi dengan verifikasi ulang aman", fontFamily = PlusJakartaSansFamily, fontSize = 11.5.sp, color = KosinTextSecondary)
+                            }
+                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = Color(0xFF94A3B8))
+                        }
+                    }
+                }
+            }
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Color.White)
+                    .padding(horizontal = 20.dp, vertical = 14.dp)
+            ) {
+                Button(
+                    onClick = onDismiss,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp),
+                    shape = RoundedCornerShape(25.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = KosinPrimary)
+                ) {
+                    Text(
+                        text = "Mengerti",
+                        fontFamily = PlusJakartaSansFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.5.sp,
+                        color = Color.White
                     )
                 }
             }

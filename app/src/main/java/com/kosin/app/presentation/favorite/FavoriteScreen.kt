@@ -57,8 +57,8 @@ import com.kosin.app.core.theme.PlusJakartaSansFamily
 import com.kosin.app.core.util.CurrencyUtils
 
 // Warna spesifik Figma Kos Favorit (Image #10)
-private val FigmaPrimaryPurple = Color(0xFF5341CD)
-private val FigmaActiveCountBg = Color(0xFF7050F5)
+private val FigmaPrimaryPurple = Color(0xFF6C5CE7)
+private val FigmaActiveCountBg = Color(0xFF8B7BFF)
 private val FigmaPillInactiveBg = Color(0xFFF1EBFF)
 private val FigmaInactiveCountBg = Color(0xFFDDD6FE)
 private val FigmaTextTitleDark = Color(0xFF1B1736)

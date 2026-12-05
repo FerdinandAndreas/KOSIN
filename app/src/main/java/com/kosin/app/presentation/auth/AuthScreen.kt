@@ -101,7 +101,7 @@ import com.kosin.app.core.theme.PlusJakartaSansFamily
 import com.kosin.app.core.util.PasswordValidator
 
 // Warna spesifik Figma Auth
-private val AuthPurplePrimary = Color(0xFF5341CD)
+private val AuthPurplePrimary = Color(0xFF6C5CE7)
 private val AuthPurpleSoftBg = Color(0xFFF1EBFF)
 private val AuthTextDark = Color(0xFF1B1736)
 private val AuthTextMuted = Color(0xFF797587)

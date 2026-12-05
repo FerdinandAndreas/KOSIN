@@ -26,7 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kosin.app.core.theme.PlusJakartaSansFamily
 
-private val ActivePurple = Color(0xFF5B3CEE)
+private val ActivePurple = Color(0xFF6C5CE7)
 private val InactivePurple = Color(0xFFC7B9FF)
 private val InactiveBg = Color(0xFFEFEAFF)
 private val TextDark = Color(0xFF1B1736)

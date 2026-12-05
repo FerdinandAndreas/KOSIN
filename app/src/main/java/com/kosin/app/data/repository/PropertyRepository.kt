@@ -444,7 +444,9 @@ class PropertyRepository @Inject constructor(
         rooms: List<RoomUiModel> = emptyList()
     ): Result<KosUiModel> = withContext(Dispatchers.IO) {
         val newId = "kos-" + UUID.randomUUID().toString().take(8)
-        val shareablePhotos = photoUris.filter { ImageUploadHelper.isShareableImageUrl(it) }
+        val shareablePhotos = photoUris.filter {
+            ImageUploadHelper.isShareableImageUrl(it) || it.startsWith("file:///")
+        }
         val primaryPhoto = shareablePhotos.firstOrNull().orEmpty()
         val extraPhotos = shareablePhotos.drop(1)
         val normalizedType = when {

@@ -215,4 +215,71 @@ object ImageUploadHelper {
             else -> uriStr
         }
     }
+
+    /**
+     * Mengunggah bukti pembayaran ke ImgBB bila API key tersedia; jika tidak tersedia/gagal,
+     * mengonversi gambar terkompresi menjadi Data URI (data:image/jpeg;base64,...) berukuran ringkas
+     * agar foto bukti tetap dapat dilihat oleh pemilik kos lintas perangkat melalui Firestore.
+     */
+    suspend fun uploadPaymentProof(
+        context: Context,
+        imageUri: Uri,
+        apiKey: String = BuildConfig.IMGBB_API_KEY
+    ): String = withContext(Dispatchers.IO) {
+        val uriStr = imageUri.toString()
+        if (uriStr.isBlank()) return@withContext ""
+        if (uriStr.startsWith("http://") || uriStr.startsWith("https://") || uriStr.startsWith("data:image/")) {
+            return@withContext uriStr
+        }
+
+        val remoteOrLocal = uploadImage(
+            context = context,
+            imageUri = imageUri,
+            apiKey = apiKey,
+            isSensitiveKyc = false,
+            requireShareableUrl = true
+        )
+        if (remoteOrLocal.startsWith("http://") || remoteOrLocal.startsWith("https://")) {
+            return@withContext remoteOrLocal
+        }
+
+        try {
+            val sampled = decodeSampledBitmap({ context.contentResolver.openInputStream(imageUri) }, maxDim = 960)
+                ?: return@withContext uploadImage(context, imageUri, apiKey = "")
+            val maxDim = 960
+            val scaled = if (sampled.width > maxDim || sampled.height > maxDim) {
+                val ratio = sampled.width.toFloat() / sampled.height.toFloat()
+                val (targetW, targetH) = if (ratio > 1f) {
+                    maxDim to (maxDim / ratio).toInt().coerceAtLeast(1)
+                } else {
+                    (maxDim * ratio).toInt().coerceAtLeast(1) to maxDim
+                }
+                Bitmap.createScaledBitmap(sampled, targetW, targetH, true)
+            } else {
+                sampled
+            }
+
+            var encodedBytes = ByteArray(0)
+            for (quality in listOf(72, 56, 42, 30)) {
+                val baos = ByteArrayOutputStream()
+                scaled.compress(Bitmap.CompressFormat.JPEG, quality, baos)
+                encodedBytes = baos.toByteArray()
+                if (encodedBytes.size <= 140_000) break
+            }
+            if (scaled !== sampled) sampled.recycle()
+            sampled.recycle()
+
+            if (encodedBytes.isNotEmpty()) {
+                return@withContext "data:image/jpeg;base64," + Base64.encodeToString(encodedBytes, Base64.NO_WRAP)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (BuildConfig.DEBUG) {
+                Log.w(TAG, "Gagal membuat inline proof fallback: ${e.message}")
+            }
+        }
+
+        uploadImage(context, imageUri, apiKey = "")
+    }
 }
