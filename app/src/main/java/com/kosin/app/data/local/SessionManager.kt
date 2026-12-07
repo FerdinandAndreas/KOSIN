@@ -113,6 +113,8 @@ class SessionManager @Inject constructor(
         private val KEY_OWNER_BANK_NAME = stringPreferencesKey("owner_bank_name")
         private val KEY_OWNER_BANK_ACCOUNT_NO = stringPreferencesKey("owner_bank_account_no")
         private val KEY_OWNER_BANK_ACCOUNT_NAME = stringPreferencesKey("owner_bank_account_name")
+        private val KEY_OWNER_QRIS_NAME = stringPreferencesKey("owner_qris_name")
+        private val KEY_OWNER_QRIS_URL = stringPreferencesKey("owner_qris_url")
 
         // Kunci Pembatasan Berbasis Perangkat (Device-based Rate Limiting)
         private val KEY_DEVICE_ID = stringPreferencesKey("kosin_device_id")
@@ -314,6 +316,8 @@ class SessionManager @Inject constructor(
                 prefs[KEY_OWNER_BANK_NAME] = data.bankName
                 prefs[KEY_OWNER_BANK_ACCOUNT_NO] = encryptField(data.bankAccountNumber)
                 prefs[KEY_OWNER_BANK_ACCOUNT_NAME] = encryptField(data.bankAccountName)
+                if (data.qrisName.isNotBlank()) prefs[KEY_OWNER_QRIS_NAME] = data.qrisName else prefs.remove(KEY_OWNER_QRIS_NAME)
+                if (data.qrisImageUrl.isNotBlank()) prefs[KEY_OWNER_QRIS_URL] = data.qrisImageUrl else prefs.remove(KEY_OWNER_QRIS_URL)
 
                 if (prefs[KEY_FULL_NAME].isNullOrBlank() || prefs[KEY_FULL_NAME] == "Pengguna KOSIN") {
                     prefs[KEY_FULL_NAME] = data.fullName
@@ -374,6 +378,8 @@ class SessionManager @Inject constructor(
             bankName = prefs[KEY_OWNER_BANK_NAME].orEmpty(),
             bankAccountNumber = decryptField(prefs[KEY_OWNER_BANK_ACCOUNT_NO]),
             bankAccountName = decryptField(prefs[KEY_OWNER_BANK_ACCOUNT_NAME]),
+            qrisImageUrl = prefs[KEY_OWNER_QRIS_URL].orEmpty(),
+            qrisName = prefs[KEY_OWNER_QRIS_NAME].orEmpty(),
             isAgreed = true
         )
     }
@@ -468,6 +474,8 @@ class SessionManager @Inject constructor(
             prefs.remove(KEY_OWNER_BANK_NAME)
             prefs.remove(KEY_OWNER_BANK_ACCOUNT_NO)
             prefs.remove(KEY_OWNER_BANK_ACCOUNT_NAME)
+            prefs.remove(KEY_OWNER_QRIS_NAME)
+            prefs.remove(KEY_OWNER_QRIS_URL)
 
             // Hapus seluruh sisa kredensial / flag legacy (reg_pwd_*, reg_name_*, reg_is_owner_*, dll.)
             val legacyKeys = prefs.asMap().keys.filter { it.name.startsWith("reg_") }

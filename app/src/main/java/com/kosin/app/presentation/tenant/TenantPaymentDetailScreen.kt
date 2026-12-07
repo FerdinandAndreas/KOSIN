@@ -30,6 +30,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.Check
@@ -37,10 +38,14 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.PhotoCamera
+import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.ZoomIn
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -55,6 +60,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -71,11 +77,17 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import com.kosin.app.core.components.ProofImageDisplay
 import com.kosin.app.core.theme.PlusJakartaSansFamily
 import com.kosin.app.core.util.CurrencyUtils
+import com.kosin.app.core.util.PaymentMediaHelper
+import com.kosin.app.core.util.PaymentMethodUtils
+import com.kosin.app.core.util.TenantPaymentOption
 import com.kosin.app.presentation.owner.OwnerViewModel
+import kotlinx.coroutines.launch
 
 private val TenantPrimaryPurple = Color(0xFF6C5CE7)
 private val TenantBackground = Color(0xFFF9F8FD)
@@ -102,7 +114,9 @@ fun TenantPaymentDetailScreen(
     val housingDetails by viewModel.tenantHousingDetails.collectAsState()
     val tenantBillStatus by viewModel.tenantBillStatus.collectAsState()
     val tenantCurrentInvoice by viewModel.tenantCurrentInvoice.collectAsState()
+    val registrationData by viewModel.registrationData.collectAsState()
     val isSubmitting by viewModel.isPaymentSubmitting.collectAsState()
+    val coroutineScope = rememberCoroutineScope()
 
     val kosName = housingDetails.kosName.ifBlank { housingContext.kosName }.ifBlank { currentProfile?.currentKosName.orEmpty() }.ifBlank { "Hunian Kos" }
     val roomName = housingDetails.roomName.ifBlank { housingContext.roomName }.ifBlank { currentProfile?.currentRoomName.orEmpty() }.ifBlank { "-" }
@@ -127,9 +141,34 @@ fun TenantPaymentDetailScreen(
         tenantCurrentInvoice?.kosImageUrl.orEmpty()
     }.ifBlank { "file:///android_asset/kos_putra_madiun_jaya.png" }
 
-    // State Pilihan Metode Pembayaran
-    val paymentMethods = listOf("BNI", "BTN", "BRI", "BCA", "Mandiri", "QRIS", "Tunai")
-    var selectedMethod by remember { mutableStateOf("BCA") }
+    val ownerFallbackReg = if (housingContext.ownerId == currentProfile?.id && housingContext.ownerId.isNotBlank()) {
+        registrationData
+    } else {
+        null
+    }
+    val paymentInfo = remember(housingDetails, ownerFallbackReg, tenantCurrentInvoice, kosName) {
+        PaymentMethodUtils.resolvePaymentInfo(
+            propBankName = housingDetails.paymentBankName,
+            propAccountNumber = housingDetails.paymentAccountNumber,
+            propAccountHolder = housingDetails.paymentAccountName,
+            propQrisName = housingDetails.paymentQrisName,
+            propQrisUrl = housingDetails.paymentQrisUrl,
+            ownerBankName = ownerFallbackReg?.bankName.orEmpty(),
+            ownerAccountNumber = ownerFallbackReg?.bankAccountNumber.orEmpty(),
+            ownerAccountHolder = ownerFallbackReg?.bankAccountName.orEmpty(),
+            ownerQrisName = ownerFallbackReg?.qrisName.orEmpty(),
+            ownerQrisUrl = ownerFallbackReg?.qrisImageUrl.orEmpty(),
+            invoicePaymentMethod = tenantCurrentInvoice?.paymentMethod.orEmpty(),
+            invoiceBankAccount = tenantCurrentInvoice?.bankAccountNumber.orEmpty(),
+            invoiceAccountHolder = tenantCurrentInvoice?.bankAccountTargetName.orEmpty(),
+            fallbackOwnerName = housingDetails.ownerName.ifBlank { kosName }
+        )
+    }
+
+    // 3 Pilihan Metode Pembayaran Resmi Kos: Transfer Bank, QRIS, Tunai
+    var selectedOption by remember { mutableStateOf(TenantPaymentOption.BANK_TRANSFER) }
+    var isDownloadingQris by remember { mutableStateOf(false) }
+    var showFullQrisDialog by remember { mutableStateOf(false) }
 
     // State Unggah Bukti
     var selectedPhotoUri by remember { mutableStateOf<Uri?>(null) }
@@ -150,6 +189,93 @@ fun TenantPaymentDetailScreen(
         val clip = ClipData.newPlainText(label, text)
         clipboard.setPrimaryClip(clip)
         Toast.makeText(context, "$label disalin ke papan klip", Toast.LENGTH_SHORT).show()
+    }
+
+    fun downloadQrisToGallery() {
+        if (paymentInfo.qrisImageUrl.isBlank() || isDownloadingQris) return
+        coroutineScope.launch {
+            isDownloadingQris = true
+            val label = paymentInfo.qrisName.ifBlank { kosName }
+            val result = PaymentMediaHelper.saveQrisImageToDevice(context, paymentInfo.qrisImageUrl, label)
+            isDownloadingQris = false
+            result.fold(
+                onSuccess = { savedMsg ->
+                    Toast.makeText(context, "Kode QRIS berhasil diunduh ($savedMsg)", Toast.LENGTH_LONG).show()
+                },
+                onFailure = { err ->
+                    Toast.makeText(context, err.localizedMessage ?: "Gagal mengunduh gambar QRIS.", Toast.LENGTH_SHORT).show()
+                }
+            )
+        }
+    }
+
+    if (showFullQrisDialog && paymentInfo.hasQris) {
+        Dialog(onDismissRequest = { showFullQrisDialog = false }) {
+            Card(
+                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = paymentInfo.qrisName.ifBlank { "QRIS $kosName" },
+                        fontFamily = PlusJakartaSansFamily,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = TextDark,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "Pindai atau unduh gambar QRIS untuk melakukan pembayaran",
+                        fontFamily = PlusJakartaSansFamily,
+                        fontSize = 12.sp,
+                        color = TextMuted,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(modifier = Modifier.height(14.dp))
+                    ProofImageDisplay(
+                        proofUrl = paymentInfo.qrisImageUrl,
+                        contentDescription = "Kode QRIS Pembayaran Kos",
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(300.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(Color(0xFFFAFAFE))
+                            .border(1.dp, CardBorderColor, RoundedCornerShape(16.dp))
+                            .padding(8.dp)
+                    )
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = { showFullQrisDialog = false },
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Tutup", fontWeight = FontWeight.Bold, color = TextDark)
+                        }
+                        Button(
+                            onClick = { downloadQrisToGallery() },
+                            enabled = !isDownloadingQris,
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = TenantPrimaryPurple),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(if (isDownloadingQris) "Mengunduh..." else "Unduh QRIS", color = Color.White, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+        }
     }
 
     Box(
@@ -505,58 +631,234 @@ fun TenantPaymentDetailScreen(
 
                         Spacer(modifier = Modifier.height(14.dp))
 
-                        // Baris 1: BNI, BTN, BRI, BCA, Mandiri
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        // 1. Opsi 1: Nomor Rekening Bank Utama Pemilik Kos + Atas Nama
+                        PaymentOptionCard(
+                            numberBadge = "1",
+                            title = if (paymentInfo.bankName.isNotBlank()) "Transfer Bank (${paymentInfo.bankName})" else "Transfer Bank",
+                            subtitle = if (paymentInfo.hasBankTransfer) "Transfer ke rekening utama pemilik kos" else "Rekening belum diatur pemilik",
+                            icon = Icons.Default.AccountBalance,
+                            isSelected = selectedOption == TenantPaymentOption.BANK_TRANSFER,
+                            onClick = { selectedOption = TenantPaymentOption.BANK_TRANSFER }
                         ) {
-                            listOf("BNI", "BTN", "BRI", "BCA", "Mandiri").forEach { method ->
-                                PaymentMethodChip(
-                                    title = method,
-                                    isSelected = selectedMethod == method,
-                                    onClick = { selectedMethod = method },
-                                    modifier = Modifier.weight(1f)
+                            if (paymentInfo.hasBankTransfer) {
+                                Card(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = CardDefaults.cardColors(containerColor = Color(0xFFF7F6FE)),
+                                    border = BorderStroke(1.dp, Color(0xFFEAE6FC))
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = "Bank ${paymentInfo.bankName}",
+                                                fontFamily = PlusJakartaSansFamily,
+                                                fontSize = 11.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = TenantPrimaryPurple
+                                            )
+                                            Spacer(modifier = Modifier.height(2.dp))
+                                            Text(
+                                                text = paymentInfo.accountNumber,
+                                                fontFamily = PlusJakartaSansFamily,
+                                                fontSize = 16.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = TextDark
+                                            )
+                                            Spacer(modifier = Modifier.height(2.dp))
+                                            Text(
+                                                text = "Atas Nama: ${paymentInfo.accountHolder.ifBlank { housingDetails.ownerName.ifBlank { kosName } }}",
+                                                fontFamily = PlusJakartaSansFamily,
+                                                fontSize = 12.sp,
+                                                color = TextMuted
+                                            )
+                                        }
+
+                                        OutlinedButton(
+                                            onClick = {
+                                                copyToClipboard(
+                                                    paymentInfo.accountNumber.replace(" ", ""),
+                                                    "Nomor Rekening ${paymentInfo.bankName}"
+                                                )
+                                            },
+                                            shape = RoundedCornerShape(20),
+                                            border = BorderStroke(1.dp, TenantPrimaryPurple),
+                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                            modifier = Modifier.height(34.dp)
+                                        ) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Default.ContentCopy,
+                                                    contentDescription = "Salin",
+                                                    tint = TenantPrimaryPurple,
+                                                    modifier = Modifier.size(13.dp)
+                                                )
+                                                Text(
+                                                    text = "Salin",
+                                                    fontFamily = PlusJakartaSansFamily,
+                                                    fontSize = 11.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = TenantPrimaryPurple
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            } else {
+                                BankUnconfiguredNotice(
+                                    message = "Pemilik kos belum mengisi nomor rekening utama. Silakan hubungi pemilik kos atau pilih metode QRIS / Tunai."
                                 )
                             }
                         }
 
-                        Spacer(modifier = Modifier.height(8.dp))
+                        Spacer(modifier = Modifier.height(10.dp))
 
-                        // Baris 2: QRIS, Tunai
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        // 2. Opsi 2: Pembayaran melalui QRIS (Lihat & Unduh Kode QRIS Pemilik)
+                        PaymentOptionCard(
+                            numberBadge = "2",
+                            title = if (paymentInfo.qrisName.isNotBlank()) "QRIS • ${paymentInfo.qrisName}" else "QRIS",
+                            subtitle = if (paymentInfo.hasQris) "Pindai atau unduh kode QRIS pemilik kos" else "Kode QRIS belum diunggah pemilik",
+                            icon = Icons.Default.QrCode2,
+                            isSelected = selectedOption == TenantPaymentOption.QRIS,
+                            onClick = { selectedOption = TenantPaymentOption.QRIS }
                         ) {
-                            PaymentMethodChip(
-                                title = "QRIS",
-                                isSelected = selectedMethod == "QRIS",
-                                onClick = { selectedMethod = "QRIS" },
-                                modifier = Modifier.weight(1f)
-                            )
-                            PaymentMethodChip(
-                                title = "Tunai",
-                                isSelected = selectedMethod == "Tunai",
-                                onClick = { selectedMethod = "Tunai" },
-                                modifier = Modifier.weight(1f)
-                            )
-                            // Spacer agar lebar tombol simetris
-                            Spacer(modifier = Modifier.weight(2f))
+                            if (paymentInfo.hasQris) {
+                                Card(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = CardDefaults.cardColors(containerColor = Color(0xFFF6F2FF)),
+                                    border = BorderStroke(1.dp, Color(0xFFE4D9FF))
+                                ) {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(14.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally
+                                    ) {
+                                        Text(
+                                            text = paymentInfo.qrisName.ifBlank { "QRIS $kosName" },
+                                            fontFamily = PlusJakartaSansFamily,
+                                            fontSize = 13.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = TextDark,
+                                            textAlign = TextAlign.Center
+                                        )
+                                        Spacer(modifier = Modifier.height(2.dp))
+                                        Text(
+                                            text = "Pindai langsung atau unduh gambar QRIS ke galeri lalu unggah bukti bayar di bawah.",
+                                            fontFamily = PlusJakartaSansFamily,
+                                            fontSize = 11.sp,
+                                            color = TextMuted,
+                                            textAlign = TextAlign.Center,
+                                            lineHeight = 15.sp
+                                        )
+                                        Spacer(modifier = Modifier.height(10.dp))
+                                        Box(
+                                            modifier = Modifier
+                                                .size(185.dp)
+                                                .clip(RoundedCornerShape(14.dp))
+                                                .background(Color.White)
+                                                .border(1.dp, Color(0xFFE4D9FF), RoundedCornerShape(14.dp))
+                                                .clickable { showFullQrisDialog = true }
+                                                .padding(8.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            ProofImageDisplay(
+                                                proofUrl = paymentInfo.qrisImageUrl,
+                                                contentDescription = "Kode QRIS Pemilik Kos",
+                                                contentScale = ContentScale.Fit,
+                                                modifier = Modifier.fillMaxSize()
+                                            )
+                                        }
+                                        Spacer(modifier = Modifier.height(12.dp))
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            OutlinedButton(
+                                                onClick = { showFullQrisDialog = true },
+                                                shape = RoundedCornerShape(12.dp),
+                                                border = BorderStroke(1.dp, TenantPrimaryPurple),
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .height(38.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Default.ZoomIn,
+                                                    contentDescription = null,
+                                                    tint = TenantPrimaryPurple,
+                                                    modifier = Modifier.size(15.dp)
+                                                )
+                                                Spacer(modifier = Modifier.width(4.dp))
+                                                Text(
+                                                    text = "Perbesar",
+                                                    fontFamily = PlusJakartaSansFamily,
+                                                    fontSize = 12.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = TenantPrimaryPurple
+                                                )
+                                            }
+                                            Button(
+                                                onClick = { downloadQrisToGallery() },
+                                                enabled = !isDownloadingQris,
+                                                shape = RoundedCornerShape(12.dp),
+                                                colors = ButtonDefaults.buttonColors(containerColor = TenantPrimaryPurple),
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .height(38.dp)
+                                            ) {
+                                                if (isDownloadingQris) {
+                                                    CircularProgressIndicator(
+                                                        color = Color.White,
+                                                        modifier = Modifier.size(16.dp),
+                                                        strokeWidth = 2.dp
+                                                    )
+                                                } else {
+                                                    Icon(
+                                                        imageVector = Icons.Default.Download,
+                                                        contentDescription = null,
+                                                        tint = Color.White,
+                                                        modifier = Modifier.size(15.dp)
+                                                    )
+                                                    Spacer(modifier = Modifier.width(4.dp))
+                                                    Text(
+                                                        text = "Unduh QRIS",
+                                                        fontFamily = PlusJakartaSansFamily,
+                                                        fontSize = 12.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = Color.White
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            } else {
+                                BankUnconfiguredNotice(
+                                    message = "Pemilik kos belum mengunggah gambar kode QRIS. Gunakan metode Transfer Bank atau Tunai."
+                                )
+                            }
                         }
 
-                        Spacer(modifier = Modifier.height(14.dp))
+                        Spacer(modifier = Modifier.height(10.dp))
 
-                        // Detail Box Instruksi Rekening / QRIS / Tunai
-                        val accountNumber = when (selectedMethod) {
-                            "BCA" -> "1234 5678 9012"
-                            "Mandiri" -> "9876 5432 1000"
-                            "BRI" -> "0123 4567 8901"
-                            "BNI" -> "3456 7890 1234"
-                            "BTN" -> "5678 9012 3456"
-                            "QRIS" -> "KOSIN-QRIS-MADIUN"
-                            else -> "TUNAI-DIRECT"
-                        }
-
-                        if (selectedMethod == "Tunai") {
+                        // 3. Opsi 3: Pembayaran Tunai langsung ke Pemilik / Pengelola
+                        PaymentOptionCard(
+                            numberBadge = "3",
+                            title = "Tunai",
+                            subtitle = "Bayar langsung ke pemilik atau pengelola kos",
+                            icon = Icons.Default.Payments,
+                            isSelected = selectedOption == TenantPaymentOption.CASH,
+                            onClick = { selectedOption = TenantPaymentOption.CASH }
+                        ) {
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(12.dp),
@@ -575,98 +877,12 @@ fun TenantPaymentDetailScreen(
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Text(
-                                        text = "Pembayaran Tunai: Serahkan uang tunai langsung ke pemilik/pengelola kos, lalu unggah foto nota/kwitansi tanda terima sebagai bukti verifikasi.",
+                                        text = "Pembayaran Tunai: Serahkan uang tunai langsung ke ${paymentInfo.accountHolder.ifBlank { housingDetails.ownerName.ifBlank { "pemilik/pengelola kos" } }}, lalu unggah foto nota/kwitansi atau bukti serah-terima di kolom bawah.",
                                         fontFamily = PlusJakartaSansFamily,
                                         fontSize = 11.5.sp,
                                         color = Color(0xFF92400E),
                                         lineHeight = 16.sp
                                     )
-                                }
-                            }
-                        } else if (selectedMethod == "QRIS") {
-                            Card(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(12.dp),
-                                colors = CardDefaults.cardColors(containerColor = Color(0xFFF3E8FF)),
-                                border = BorderStroke(1.dp, Color(0xFFE9D5FF))
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(12.dp),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    Text(
-                                        text = "QRIS Dinamis KOSIN Properti",
-                                        fontFamily = PlusJakartaSansFamily,
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = TenantPrimaryPurple
-                                    )
-                                    Text(
-                                        text = "Pindai kode QRIS melalui m-Banking (BCA, Mandiri, BRI) atau e-Wallet (GoPay, OVO, ShopeePay), lalu unggah tangkapan layar bukti transfer.",
-                                        fontFamily = PlusJakartaSansFamily,
-                                        fontSize = 11.sp,
-                                        color = TextDark,
-                                        lineHeight = 15.sp
-                                    )
-                                }
-                            }
-                        } else {
-                            Card(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(12.dp),
-                                colors = CardDefaults.cardColors(containerColor = Color(0xFFF7F6FE)),
-                                border = BorderStroke(1.dp, Color(0xFFEAE6FC))
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Column {
-                                        Text(
-                                            text = "No. Rekening $selectedMethod (a.n. Kosin Properti)",
-                                            fontFamily = PlusJakartaSansFamily,
-                                            fontSize = 11.5.sp,
-                                            color = TextMuted
-                                        )
-                                        Spacer(modifier = Modifier.height(2.dp))
-                                        Text(
-                                            text = accountNumber,
-                                            fontFamily = PlusJakartaSansFamily,
-                                            fontSize = 15.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = TextDark
-                                        )
-                                    }
-
-                                    OutlinedButton(
-                                        onClick = { copyToClipboard(accountNumber.replace(" ", ""), "Nomor Rekening $selectedMethod") },
-                                        shape = RoundedCornerShape(20),
-                                        border = BorderStroke(1.dp, TenantPrimaryPurple),
-                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                        modifier = Modifier.height(32.dp)
-                                    ) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.ContentCopy,
-                                                contentDescription = "Salin",
-                                                tint = TenantPrimaryPurple,
-                                                modifier = Modifier.size(13.dp)
-                                            )
-                                            Text(
-                                                text = "Salin",
-                                                fontFamily = PlusJakartaSansFamily,
-                                                fontSize = 11.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = TenantPrimaryPurple
-                                            )
-                                        }
-                                    }
                                 }
                             }
                         }
@@ -880,8 +1096,24 @@ fun TenantPaymentDetailScreen(
         ) {
             Button(
                 onClick = {
+                    if (selectedOption == TenantPaymentOption.BANK_TRANSFER && !paymentInfo.hasBankTransfer) {
+                        Toast.makeText(
+                            context,
+                            "Rekening utama pemilik belum tersedia. Pilih metode Tunai atau hubungi pemilik kos.",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                        return@Button
+                    }
+                    if (selectedOption == TenantPaymentOption.QRIS && !paymentInfo.hasQris) {
+                        Toast.makeText(
+                            context,
+                            "Gambar kode QRIS belum tersedia. Pilih Transfer Bank atau Tunai.",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                        return@Button
+                    }
                     if (selectedPhotoUri == null) {
-                        val alertMsg = if (selectedMethod == "Tunai") {
+                        val alertMsg = if (selectedOption == TenantPaymentOption.CASH) {
                             "Silakan unggah foto nota / kwitansi tanda terima terlebih dahulu."
                         } else {
                             "Silakan unggah foto bukti transfer atau tangkapan layar pembayaran terlebih dahulu."
@@ -889,13 +1121,13 @@ fun TenantPaymentDetailScreen(
                         Toast.makeText(context, alertMsg, Toast.LENGTH_SHORT).show()
                     } else {
                         viewModel.submitTenantPayment(
-                            paymentMethod = selectedMethod,
+                            paymentOption = selectedOption,
                             proofUri = selectedPhotoUri,
                             onSuccess = {
-                                val successMsg = if (selectedMethod == "Tunai") {
+                                val successMsg = if (selectedOption == TenantPaymentOption.CASH) {
                                     "Bukti nota pembayaran tunai berhasil dikirim! Menunggu konfirmasi pemilik kos."
                                 } else {
-                                    "Bukti transfer berhasil dikirim! Menunggu konfirmasi pemilik kos."
+                                    "Bukti pembayaran berhasil dikirim! Menunggu konfirmasi pemilik kos."
                                 }
                                 Toast.makeText(context, successMsg, Toast.LENGTH_LONG).show()
                                 onPaymentSuccess()
@@ -938,30 +1170,132 @@ fun TenantPaymentDetailScreen(
 }
 
 /**
- * Chip Metode Pembayaran Interaktif
+ * Kartu Pilihan Metode Pembayaran (1. Transfer Bank, 2. QRIS, 3. Tunai)
  */
 @Composable
-private fun PaymentMethodChip(
+private fun PaymentOptionCard(
+    numberBadge: String,
     title: String,
+    subtitle: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
     isSelected: Boolean,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    expandedContent: @Composable () -> Unit
 ) {
-    Box(
-        modifier = modifier
-            .height(38.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(if (isSelected) TenantPrimaryPurple else SoftLavenderBg)
+    val borderColor = if (isSelected) TenantPrimaryPurple else CardBorderColor
+    val containerColor = if (isSelected) Color(0xFFFCFBFF) else Color.White
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
             .clickable { onClick() },
-        contentAlignment = Alignment.Center
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = containerColor),
+        border = BorderStroke(if (isSelected) 1.5.dp else 1.dp, borderColor),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
-        Text(
-            text = title,
-            fontFamily = PlusJakartaSansFamily,
-            fontSize = 12.5.sp,
-            fontWeight = FontWeight.Bold,
-            color = if (isSelected) Color.White else TextDark,
-            textAlign = TextAlign.Center
-        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .background(if (isSelected) TenantPrimaryPurple else SoftLavenderBg),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = numberBadge,
+                        fontFamily = PlusJakartaSansFamily,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (isSelected) Color.White else TenantPrimaryPurple
+                    )
+                }
+
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = if (isSelected) TenantPrimaryPurple else TextMuted,
+                    modifier = Modifier.size(20.dp)
+                )
+
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = title,
+                        fontFamily = PlusJakartaSansFamily,
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = TextDark
+                    )
+                    Text(
+                        text = subtitle,
+                        fontFamily = PlusJakartaSansFamily,
+                        fontSize = 11.sp,
+                        color = TextMuted
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .size(20.dp)
+                        .clip(CircleShape)
+                        .border(2.dp, if (isSelected) TenantPrimaryPurple else Color(0xFFD0C9EE), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (isSelected) {
+                        Box(
+                            modifier = Modifier
+                                .size(10.dp)
+                                .clip(CircleShape)
+                                .background(TenantPrimaryPurple)
+                        )
+                    }
+                }
+            }
+
+            if (isSelected) {
+                Spacer(modifier = Modifier.height(12.dp))
+                expandedContent()
+            }
+        }
+    }
+}
+
+@Composable
+private fun BankUnconfiguredNotice(message: String) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFFF3F4F6)),
+        border = BorderStroke(1.dp, Color(0xFFE5E7EB))
+    ) {
+        Row(
+            modifier = Modifier.padding(12.dp),
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Default.Info,
+                contentDescription = null,
+                tint = TextMuted,
+                modifier = Modifier.size(18.dp)
+            )
+            Text(
+                text = message,
+                fontFamily = PlusJakartaSansFamily,
+                fontSize = 11.5.sp,
+                color = TextMuted,
+                lineHeight = 16.sp
+            )
+        }
     }
 }

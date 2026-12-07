@@ -36,7 +36,12 @@ data class KosUiModel(
     val secondaryBadge: String? = null,
     val rules: List<String> = emptyList(),
     val rooms: List<RoomUiModel> = emptyList(),
-    val createdAt: Long = 0L
+    val createdAt: Long = 0L,
+    val paymentBankName: String = "",
+    val paymentAccountNumber: String = "",
+    val paymentAccountName: String = "",
+    val paymentQrisName: String = "",
+    val paymentQrisUrl: String = ""
 )
 
 data class KosInquiryItem(

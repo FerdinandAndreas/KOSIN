@@ -20,6 +20,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -31,12 +33,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Edit
@@ -47,6 +53,7 @@ import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Phone
+import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -56,6 +63,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -81,6 +89,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -90,11 +99,13 @@ import com.kosin.app.core.components.AvatarSourcePickerSheet
 import com.kosin.app.core.components.KosinNotificationItem
 import com.kosin.app.core.components.NotificationCenterFullFrame
 import com.kosin.app.core.components.NotificationVisualType
+import com.kosin.app.core.components.ProofImageDisplay
 import com.kosin.app.core.theme.KosinPrimary
 import com.kosin.app.core.theme.KosinPrimaryGradientEnd
 import com.kosin.app.core.theme.PlusJakartaSansFamily
 import com.kosin.app.core.util.CurrencyUtils
 import com.kosin.app.core.util.ImageUploadHelper
+import com.kosin.app.core.util.PaymentMethodUtils
 import com.kosin.app.core.util.PhoneValidator
 import com.kosin.app.core.util.RoomStatusUtils
 import com.kosin.app.core.util.WhatsAppHelper
@@ -132,6 +143,7 @@ fun OwnerProfileScreen(
     var showLogoutDialog by remember { mutableStateOf(false) }
     var showFaqDialog by remember { mutableStateOf(false) }
     var showEditAccountDialog by remember { mutableStateOf(false) }
+    var showPaymentSettingsDialog by remember { mutableStateOf(false) }
     var showAboutFrame by remember { mutableStateOf(false) }
     var showNotificationsFrame by remember { mutableStateOf(false) }
     var readOwnerNotifIds by remember { mutableStateOf(setOf<String>()) }
@@ -495,6 +507,36 @@ fun OwnerProfileScreen(
                 }
             },
             containerColor = Color.White
+        )
+    }
+
+    if (showPaymentSettingsDialog) {
+        OwnerPaymentSettingsDialog(
+            initialBank = registrationData.bankName.ifBlank { "BCA" },
+            initialAccountNo = registrationData.bankAccountNumber,
+            initialAccountName = registrationData.bankAccountName.ifBlank { ownerName },
+            initialQrisName = registrationData.qrisName,
+            initialQrisUrl = registrationData.qrisImageUrl,
+            onDismiss = { showPaymentSettingsDialog = false },
+            onSave = { bank, accNo, accHolder, qName, qUri, keepUrl, done ->
+                viewModel.updateOwnerPaymentSettings(
+                    bankName = bank,
+                    bankAccountNumber = accNo,
+                    bankAccountName = accHolder,
+                    qrisName = qName,
+                    newQrisUri = qUri,
+                    keepExistingQris = keepUrl,
+                    onSuccess = {
+                        done()
+                        showPaymentSettingsDialog = false
+                        Toast.makeText(context, "Rekening utama & QRIS kos berhasil diperbarui!", Toast.LENGTH_SHORT).show()
+                    },
+                    onError = { err ->
+                        done()
+                        Toast.makeText(context, err, Toast.LENGTH_LONG).show()
+                    }
+                )
+            }
         )
     }
 
@@ -925,6 +967,23 @@ fun OwnerProfileScreen(
                     .padding(horizontal = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                // Menu 0: Rekening & QRIS Penerima Sewa
+                val bankSubtitle = if (registrationData.bankAccountNumber.isNotBlank()) {
+                    val bankTag = "${registrationData.bankName.ifBlank { "Bank" }} • ${registrationData.bankAccountNumber}"
+                    val qrisTag = if (registrationData.qrisImageUrl.isNotBlank()) " + QRIS aktif" else ""
+                    "$bankTag$qrisTag"
+                } else {
+                    "Atur rekening utama & gambar kode QRIS kos"
+                }
+                OwnerMenuRowCard(
+                    icon = Icons.Default.AccountBalance,
+                    iconBg = Color(0xFFEDE8FF),
+                    iconTint = PrimaryPurple,
+                    title = "Rekening & QRIS Penerima Sewa",
+                    subtitle = bankSubtitle,
+                    onClick = { showPaymentSettingsDialog = true }
+                )
+
                 // Menu 1: Bagaimana cara menambahkan properti kos?
                 OwnerMenuRowCard(
                     icon = Icons.Default.Help,
@@ -1070,4 +1129,213 @@ private fun OwnerMenuRowCard(
             )
         }
     }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun OwnerPaymentSettingsDialog(
+    initialBank: String,
+    initialAccountNo: String,
+    initialAccountName: String,
+    initialQrisName: String,
+    initialQrisUrl: String,
+    onDismiss: () -> Unit,
+    onSave: (
+        bankName: String,
+        accountNumber: String,
+        accountHolder: String,
+        qrisName: String,
+        newQrisUri: Uri?,
+        keepExistingQris: Boolean,
+        onComplete: () -> Unit
+    ) -> Unit
+) {
+    var bankName by remember(initialBank) { mutableStateOf(initialBank.ifBlank { "BCA" }) }
+    var accNo by remember(initialAccountNo) { mutableStateOf(initialAccountNo) }
+    var accHolder by remember(initialAccountName) { mutableStateOf(initialAccountName) }
+    var qrisName by remember(initialQrisName) { mutableStateOf(initialQrisName) }
+    var newQrisUri by remember { mutableStateOf<Uri?>(null) }
+    var keepExistingQris by remember(initialQrisUrl) { mutableStateOf(initialQrisUrl.isNotBlank()) }
+    var errMsg by remember { mutableStateOf<String?>(null) }
+    var isSaving by remember { mutableStateOf(false) }
+
+    val qrisPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri != null) {
+            newQrisUri = uri
+            keepExistingQris = false
+            errMsg = null
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = { if (!isSaving) onDismiss() },
+        containerColor = Color.White,
+        title = {
+            Text(
+                text = "Rekening & QRIS Kos",
+                fontFamily = PlusJakartaSansFamily,
+                fontWeight = FontWeight.Bold,
+                color = TextDark
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = "Pilih Bank Utama",
+                    fontFamily = PlusJakartaSansFamily,
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = TextDark
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    PaymentMethodUtils.SUPPORTED_BANKS.forEach { bank ->
+                        val active = bankName.equals(bank, ignoreCase = true)
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (active) PrimaryPurple else Color(0xFFEDE8FF))
+                                .clickable { bankName = bank; errMsg = null }
+                                .padding(horizontal = 12.dp, vertical = 7.dp)
+                        ) {
+                            Text(
+                                text = bank,
+                                fontFamily = PlusJakartaSansFamily,
+                                fontSize = 12.sp,
+                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                color = if (active) Color.White else TextDark
+                            )
+                        }
+                    }
+                }
+
+                OutlinedTextField(
+                    value = accNo,
+                    onValueChange = { accNo = it; errMsg = null },
+                    label = { Text("Nomor Rekening") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = accHolder,
+                    onValueChange = { accHolder = it; errMsg = null },
+                    label = { Text("Nama Pengguna Rekening") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Text(
+                    text = "Gambar Kode QRIS (Opsional)",
+                    fontFamily = PlusJakartaSansFamily,
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = TextDark
+                )
+                val previewModel = newQrisUri?.toString() ?: if (keepExistingQris) initialQrisUrl else ""
+                if (previewModel.isNotBlank()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        ProofImageDisplay(
+                            proofUrl = previewModel,
+                            contentDescription = "Kode QRIS",
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier
+                                .size(78.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .border(1.dp, BorderCard, RoundedCornerShape(10.dp))
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            OutlinedButton(onClick = { qrisPicker.launch("image/*") }) {
+                                Text("Ganti QRIS", fontSize = 11.sp, color = PrimaryPurple)
+                            }
+                            TextButton(
+                                onClick = {
+                                    newQrisUri = null
+                                    keepExistingQris = false
+                                }
+                            ) {
+                                Text("Hapus QRIS", fontSize = 11.sp, color = Color(0xFFDC2626))
+                            }
+                        }
+                    }
+                } else {
+                    OutlinedButton(
+                        onClick = { qrisPicker.launch("image/*") },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.QrCode2,
+                            contentDescription = null,
+                            tint = PrimaryPurple,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Pilih Gambar Kode QRIS", color = PrimaryPurple, fontSize = 12.5.sp)
+                    }
+                }
+
+                OutlinedTextField(
+                    value = qrisName,
+                    onValueChange = { qrisName = it; errMsg = null },
+                    label = { Text("Nama QRIS") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                if (!errMsg.isNullOrBlank()) {
+                    Text(
+                        text = errMsg!!,
+                        fontFamily = PlusJakartaSansFamily,
+                        fontSize = 12.sp,
+                        color = Color(0xFFDC2626)
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                enabled = !isSaving,
+                onClick = {
+                    val hasQris = newQrisUri != null || (keepExistingQris && initialQrisUrl.isNotBlank())
+                    val check = PaymentMethodUtils.validateOwnerPaymentInput(
+                        bankName = bankName,
+                        accountNumber = accNo,
+                        accountHolder = accHolder,
+                        hasQrisImage = hasQris,
+                        qrisName = qrisName,
+                        requireQris = false
+                    )
+                    if (!check.isValid) {
+                        errMsg = check.errorMessage
+                    } else {
+                        isSaving = true
+                        onSave(bankName, accNo, accHolder, qrisName, newQrisUri, keepExistingQris) {
+                            isSaving = false
+                        }
+                    }
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = PrimaryPurple)
+            ) {
+                Text(if (isSaving) "Menyimpan..." else "Simpan", color = Color.White)
+            }
+        },
+        dismissButton = {
+            TextButton(enabled = !isSaving, onClick = onDismiss) {
+                Text("Batal", color = TextDark)
+            }
+        }
+    )
 }

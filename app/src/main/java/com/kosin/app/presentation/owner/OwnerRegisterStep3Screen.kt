@@ -29,6 +29,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.material.icons.filled.QrCode2
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
@@ -62,6 +66,7 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.kosin.app.core.theme.PlusJakartaSansFamily
+import com.kosin.app.core.util.PaymentMethodUtils
 import com.kosin.app.presentation.owner.components.OwnerStepIndicator
 
 private val PrimaryPurple = Color(0xFF6C5CE7)
@@ -87,6 +92,8 @@ fun OwnerRegisterStep3Screen(
     var selectedBank by remember { mutableStateOf(registrationData.bankName) }
     var bankAccountNo by remember { mutableStateOf(registrationData.bankAccountNumber) }
     var bankAccountName by remember { mutableStateOf(registrationData.bankAccountName) }
+    var selectedQrisUri by remember { mutableStateOf<Uri?>(registrationData.qrisPhotoUri) }
+    var qrisName by remember { mutableStateOf(registrationData.qrisName) }
     var isAgreed by remember { mutableStateOf(registrationData.isAgreed) }
 
     val photoPickerLauncher = rememberLauncherForActivityResult(
@@ -98,7 +105,16 @@ fun OwnerRegisterStep3Screen(
         }
     }
 
-    val bankOptions = listOf("BCA", "Mandiri", "BRI", "BNI", "Bank Jatim")
+    val qrisPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            selectedQrisUri = uri
+            viewModel.updateQrisPhotoUri(uri)
+        }
+    }
+
+    val bankOptions = PaymentMethodUtils.SUPPORTED_BANKS
     val scrollState = rememberScrollState()
 
     Column(
@@ -243,8 +259,16 @@ fun OwnerRegisterStep3Screen(
 
             Spacer(modifier = Modifier.height(20.dp))
 
-            // Field 2: Nama Bank Penerima Sewa
-            FormLabel(label = "Nama Bank Penerima Sewa")
+            // Field 2: Rekening Utama — Nama Bank Penerima Sewa
+            Text(
+                text = "Rekening Utama Penerima Sewa",
+                fontFamily = PlusJakartaSansFamily,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                color = TextDark
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            FormLabel(label = "Pilih Bank")
             Spacer(modifier = Modifier.height(8.dp))
             @OptIn(ExperimentalLayoutApi::class)
             FlowRow(
@@ -293,7 +317,7 @@ fun OwnerRegisterStep3Screen(
             Spacer(modifier = Modifier.height(18.dp))
 
             // Field 4: Nama Pemilik Rekening
-            FormLabel(label = "Nama Pemilik Rekening")
+            FormLabel(label = "Nama Pengguna Rekening")
             Spacer(modifier = Modifier.height(6.dp))
             OutlinedTextField(
                 value = bankAccountName,
@@ -305,9 +329,169 @@ fun OwnerRegisterStep3Screen(
                 placeholder = { Text("Sesuai buku tabungan bank", color = TextMuted) }
             )
 
+            Spacer(modifier = Modifier.height(22.dp))
+            HorizontalDivider(color = Color(0xFFEDE8FF), thickness = 1.dp)
+            Spacer(modifier = Modifier.height(18.dp))
+
+            // Field 5: Pembayaran QRIS (Gambar Kode QRIS + Nama QRIS)
+            Text(
+                text = "Pembayaran QRIS (Opsional)",
+                fontFamily = PlusJakartaSansFamily,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                color = TextDark
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = "Unggah kode QRIS kos agar penghuni dapat memindai atau mengunduh kode QR saat membayar tagihan.",
+                fontFamily = PlusJakartaSansFamily,
+                fontSize = 11.5.sp,
+                color = TextMuted,
+                lineHeight = 16.sp
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Text(
+                text = "Gambar Kode QRIS",
+                fontFamily = PlusJakartaSansFamily,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = TextDark
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(145.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Color(0xFFFAF8FF))
+                    .drawBehind {
+                        val stroke = Stroke(
+                            width = 2.dp.toPx(),
+                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 10f), 0f)
+                        )
+                        drawRoundRect(
+                            color = dashedBorderColor,
+                            cornerRadius = CornerRadius(16.dp.toPx(), 16.dp.toPx()),
+                            style = stroke
+                        )
+                    }
+                    .clickable { qrisPickerLauncher.launch("image/*") },
+                contentAlignment = Alignment.Center
+            ) {
+                if (selectedQrisUri != null) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        AsyncImage(
+                            model = ImageRequest.Builder(context)
+                                .data(selectedQrisUri)
+                                .crossfade(true)
+                                .build(),
+                            contentDescription = "Kode QRIS Terpilih",
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier
+                                .size(110.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color.White)
+                                .border(1.dp, Color(0xFFE4DCFF), RoundedCornerShape(12.dp))
+                                .padding(4.dp)
+                        )
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = "Gambar QRIS siap digunakan",
+                                fontFamily = PlusJakartaSansFamily,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF16A34A)
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(
+                                    onClick = { qrisPickerLauncher.launch("image/*") },
+                                    shape = RoundedCornerShape(10.dp)
+                                ) {
+                                    Text("Ganti", fontSize = 12.sp, color = PrimaryPurple)
+                                }
+                                TextButton(
+                                    onClick = {
+                                        selectedQrisUri = null
+                                        viewModel.updateQrisPhotoUri(null)
+                                    }
+                                ) {
+                                    Text("Hapus", fontSize = 12.sp, color = Color(0xFFDC2626))
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(46.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFFEDE8FF)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.QrCode2,
+                                contentDescription = "Unggah QRIS",
+                                tint = PrimaryPurple,
+                                modifier = Modifier.size(26.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Text(
+                            text = "Unggah Gambar Kode QRIS",
+                            fontFamily = PlusJakartaSansFamily,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = TextDark
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = "Pilih gambar QRIS dari galeri perangkat",
+                            fontFamily = PlusJakartaSansFamily,
+                            fontSize = 11.5.sp,
+                            color = TextMuted
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Text(
+                text = "Nama QRIS",
+                fontFamily = PlusJakartaSansFamily,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = TextDark
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            OutlinedTextField(
+                value = qrisName,
+                onValueChange = { qrisName = it },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                colors = defaultFieldColors(),
+                singleLine = true,
+                placeholder = { Text("Contoh: Kos Melati Asri / QRIS Pemilik", color = TextMuted) }
+            )
+
             Spacer(modifier = Modifier.height(20.dp))
 
-            // Field 5: Checkbox Syarat & Ketentuan
+            // Field 6: Checkbox Syarat & Ketentuan
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -338,22 +522,19 @@ fun OwnerRegisterStep3Screen(
             Button(
                 onClick = {
                     val cleanAccNo = bankAccountNo.trim()
-                    if (cleanAccNo.isBlank()) {
-                        Toast.makeText(context, "Nomor rekening bank wajib diisi.", Toast.LENGTH_SHORT).show()
-                        return@Button
-                    }
-                    if (cleanAccNo.length < 5 || !cleanAccNo.all { it.isDigit() || it == '-' }) {
-                        Toast.makeText(context, "Nomor rekening bank minimal 5 digit angka.", Toast.LENGTH_SHORT).show()
-                        return@Button
-                    }
-
                     val cleanAccName = bankAccountName.trim()
-                    if (cleanAccName.isBlank()) {
-                        Toast.makeText(context, "Nama pemilik rekening wajib diisi sesuai buku tabungan.", Toast.LENGTH_SHORT).show()
-                        return@Button
-                    }
-                    if (cleanAccName.length < 3) {
-                        Toast.makeText(context, "Nama pemilik rekening minimal 3 karakter.", Toast.LENGTH_SHORT).show()
+                    val cleanQrisName = qrisName.trim()
+                    val hasQrisImg = selectedQrisUri != null || registrationData.qrisImageUrl.isNotBlank()
+                    val validation = PaymentMethodUtils.validateOwnerPaymentInput(
+                        bankName = selectedBank,
+                        accountNumber = cleanAccNo,
+                        accountHolder = cleanAccName,
+                        hasQrisImage = hasQrisImg,
+                        qrisName = cleanQrisName,
+                        requireQris = false
+                    )
+                    if (!validation.isValid) {
+                        Toast.makeText(context, validation.errorMessage ?: "Data rekening belum lengkap.", Toast.LENGTH_SHORT).show()
                         return@Button
                     }
 
@@ -365,6 +546,8 @@ fun OwnerRegisterStep3Screen(
                         bankName = selectedBank,
                         bankAccountNumber = cleanAccNo,
                         bankAccountName = cleanAccName,
+                        qrisName = cleanQrisName,
+                        qrisPhotoUri = selectedQrisUri,
                         isAgreed = isAgreed
                     )
                     viewModel.submitCompleteRegistration(

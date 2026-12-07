@@ -7,8 +7,11 @@ import com.kosin.app.core.util.AppLogger as Log
 import androidx.lifecycle.viewModelScope
 import com.kosin.app.core.util.CurrencyUtils
 import com.kosin.app.core.util.ImageUploadHelper
+import com.kosin.app.core.util.PaymentMethodUtils
+import com.kosin.app.core.util.ResolvedOwnerPaymentInfo
 import com.kosin.app.core.util.RoomStatusUtils
 import com.kosin.app.core.util.TenantAvatarUtils
+import com.kosin.app.core.util.TenantPaymentOption
 import com.kosin.app.data.local.AppMode
 import com.kosin.app.data.local.NotificationPrivacySettings
 import com.kosin.app.data.local.SessionManager
@@ -166,8 +169,22 @@ data class TenantHousingDetails(
     val rentPriceIdr: Int = 0,
     val ownerName: String = "",
     val ownerPhone: String = "",
-    val facilities: List<String> = emptyList()
-)
+    val facilities: List<String> = emptyList(),
+    val paymentBankName: String = "",
+    val paymentAccountNumber: String = "",
+    val paymentAccountName: String = "",
+    val paymentQrisName: String = "",
+    val paymentQrisUrl: String = ""
+) {
+    fun resolvePaymentInfo(): ResolvedOwnerPaymentInfo = PaymentMethodUtils.resolvePaymentInfo(
+        propBankName = paymentBankName,
+        propAccountNumber = paymentAccountNumber,
+        propAccountHolder = paymentAccountName,
+        propQrisName = paymentQrisName,
+        propQrisUrl = paymentQrisUrl,
+        fallbackOwnerName = ownerName
+    )
+}
 
 data class OwnerComplaintItem(
     val id: String,
@@ -488,13 +505,17 @@ class OwnerViewModel @Inject constructor(
                         val restoredBankName = (ownerMap["bankName"] as? String).orEmpty()
                         val restoredBankNo = (ownerMap["bankAccountNumber"] as? String).orEmpty()
                         val restoredBankAccName = (ownerMap["bankAccountName"] as? String).orEmpty()
+                        val restoredQrisName = (ownerMap["qrisName"] as? String).orEmpty()
+                        val restoredQrisUrl = (ownerMap["qrisImageUrl"] as? String).orEmpty()
                         _registrationData.value = currentReg.copy(
                             nik = restoredNik.ifBlank { currentReg.nik },
                             domicileAddress = restoredDomicile.ifBlank { currentReg.domicileAddress },
                             whatsapp = restoredWa.ifBlank { currentReg.whatsapp },
                             bankName = restoredBankName.ifBlank { currentReg.bankName },
                             bankAccountNumber = restoredBankNo.ifBlank { currentReg.bankAccountNumber },
-                            bankAccountName = restoredBankAccName.ifBlank { currentReg.bankAccountName }
+                            bankAccountName = restoredBankAccName.ifBlank { currentReg.bankAccountName },
+                            qrisName = restoredQrisName.ifBlank { currentReg.qrisName },
+                            qrisImageUrl = restoredQrisUrl.ifBlank { currentReg.qrisImageUrl }
                         )
                     }
                 } catch (e: CancellationException) {
@@ -505,15 +526,16 @@ class OwnerViewModel @Inject constructor(
 
                 val remoteProps = propertyRepository.getOwnerProperties(ownerId)
                 if (remoteProps.isNotEmpty()) {
-                    _ownerProperties.value = remoteProps
-                    _totalProperties.value = remoteProps.size
-                    val featured = remoteProps.first()
+                    val syncedProps = backfillPropertyPaymentFields(remoteProps, _registrationData.value)
+                    _ownerProperties.value = syncedProps
+                    _totalProperties.value = syncedProps.size
+                    val featured = syncedProps.first()
                     _featuredProperty.value = featured
 
                     // Muat subkoleksi rooms nyata dari SELURUH properti pemilik (SYNC-04 & SYNC-05)
                     val loadedRooms = mutableListOf<OwnerRoomItem>()
                     ownerRoomsByProperty.clear()
-                    for (prop in remoteProps) {
+                    for (prop in syncedProps) {
                         try {
                             val roomsSnap = firestore.collection("properties").document(prop.id)
                                 .collection("rooms").get().await()
@@ -531,15 +553,15 @@ class OwnerViewModel @Inject constructor(
                     if (loadedRooms.isNotEmpty()) {
                         updateRoomStats()
                     } else {
-                        _availableRooms.value = remoteProps.sumOf { it.availableRooms }
+                        _availableRooms.value = syncedProps.sumOf { it.availableRooms }
                         _occupiedRooms.value = 0
                     }
 
                     // Pantau kamar secara real-time agar penghuni baru & foto profil penghuni sinkron otomatis
-                    observeOwnerRooms(remoteProps)
+                    observeOwnerRooms(syncedProps)
 
                     // Muat & pantau tagihan nyata milik owner/properti ini secara real-time dari Firestore
-                    loadOwnerInvoices(ownerId, remoteProps.map { it.id })
+                    loadOwnerInvoices(ownerId, syncedProps.map { it.id })
                 } else {
                     clearOwnerRoomListeners()
                     ownerRoomsByProperty.clear()
@@ -1002,6 +1024,11 @@ class OwnerViewModel @Inject constructor(
             var ownerName = ""
             var ownerPhone = ""
             var facilities = emptyList<String>()
+            var paymentBankName = ""
+            var paymentAccountNumber = ""
+            var paymentAccountName = ""
+            var paymentQrisName = ""
+            var paymentQrisUrl = ""
 
             if (propId.isNotBlank()) {
                 var propPrice = 0
@@ -1020,6 +1047,11 @@ class OwnerViewModel @Inject constructor(
                         ownerName = propSnap.getString("ownerName").orEmpty()
                         ownerPhone = propSnap.getString("contactWhatsapp").orEmpty()
                             .ifBlank { propSnap.getString("ownerPhone").orEmpty() }
+                        paymentBankName = propSnap.getString("paymentBankName").orEmpty()
+                        paymentAccountNumber = propSnap.getString("paymentAccountNumber").orEmpty()
+                        paymentAccountName = propSnap.getString("paymentAccountName").orEmpty()
+                        paymentQrisName = propSnap.getString("paymentQrisName").orEmpty()
+                        paymentQrisUrl = propSnap.getString("paymentQrisUrl").orEmpty()
                         propPrice = (propSnap.getLong("priceMonthlyIdr")
                             ?: propSnap.getLong("priceIdr")
                             ?: 0L).toInt()
@@ -1047,6 +1079,11 @@ class OwnerViewModel @Inject constructor(
                             ownerName = fallbackProp.getString("ownerName").orEmpty()
                             ownerPhone = fallbackProp.getString("contactWhatsapp").orEmpty()
                                 .ifBlank { fallbackProp.getString("ownerPhone").orEmpty() }
+                            paymentBankName = fallbackProp.getString("paymentBankName").orEmpty()
+                            paymentAccountNumber = fallbackProp.getString("paymentAccountNumber").orEmpty()
+                            paymentAccountName = fallbackProp.getString("paymentAccountName").orEmpty()
+                            paymentQrisName = fallbackProp.getString("paymentQrisName").orEmpty()
+                            paymentQrisUrl = fallbackProp.getString("paymentQrisUrl").orEmpty()
                             propPrice = (fallbackProp.getLong("priceMonthlyIdr")
                                 ?: fallbackProp.getLong("priceIdr")
                                 ?: 0L).toInt()
@@ -1163,17 +1200,24 @@ class OwnerViewModel @Inject constructor(
                 observeTenantRoomMembership(propId, roomId, housing.roomCode, tenantUid)
             }
 
-            if (ownerPhone.isBlank() && ownerId.isNotBlank()) {
+            if ((ownerPhone.isBlank() || paymentAccountNumber.isBlank()) && ownerId.isNotBlank()) {
                 val ownerDoc = runCatching {
                     firestore.collection("users").document(ownerId).get().await()
                 }.getOrNull()
                 if (ownerDoc != null && ownerDoc.exists()) {
                     val ownerMap = ownerDoc.get("ownerData") as? Map<*, *>
-                    ownerPhone = (ownerMap?.get("whatsapp") as? String).orEmpty()
-                        .ifBlank { ownerDoc.getString("phone").orEmpty() }
+                    if (ownerPhone.isBlank()) {
+                        ownerPhone = (ownerMap?.get("whatsapp") as? String).orEmpty()
+                            .ifBlank { ownerDoc.getString("phone").orEmpty() }
+                    }
                     if (ownerName.isBlank()) {
                         ownerName = ownerDoc.getString("fullName").orEmpty()
                     }
+                    if (paymentBankName.isBlank()) paymentBankName = (ownerMap?.get("bankName") as? String).orEmpty()
+                    if (paymentAccountNumber.isBlank()) paymentAccountNumber = (ownerMap?.get("bankAccountNumber") as? String).orEmpty()
+                    if (paymentAccountName.isBlank()) paymentAccountName = (ownerMap?.get("bankAccountName") as? String).orEmpty()
+                    if (paymentQrisName.isBlank()) paymentQrisName = (ownerMap?.get("qrisName") as? String).orEmpty()
+                    if (paymentQrisUrl.isBlank()) paymentQrisUrl = (ownerMap?.get("qrisImageUrl") as? String).orEmpty()
                 }
             }
 
@@ -1197,7 +1241,12 @@ class OwnerViewModel @Inject constructor(
                 rentPriceIdr = rentPriceIdr,
                 ownerName = ownerName,
                 ownerPhone = ownerPhone,
-                facilities = facilities
+                facilities = facilities,
+                paymentBankName = paymentBankName,
+                paymentAccountNumber = paymentAccountNumber,
+                paymentAccountName = paymentAccountName,
+                paymentQrisName = paymentQrisName,
+                paymentQrisUrl = paymentQrisUrl
             )
 
             val invSnap = firestore.collection("invoices")
@@ -1466,6 +1515,182 @@ class OwnerViewModel @Inject constructor(
         _registrationData.value = _registrationData.value.copy(selfiePhotoUri = uri)
     }
 
+    fun updateQrisPhotoUri(uri: Uri?) {
+        _registrationData.value = _registrationData.value.copy(
+            qrisPhotoUri = uri,
+            qrisImageUrl = if (uri == null) "" else _registrationData.value.qrisImageUrl
+        )
+    }
+
+    fun updateStep3Data(
+        bankName: String,
+        bankAccountNumber: String,
+        bankAccountName: String,
+        qrisName: String = "",
+        qrisPhotoUri: Uri? = _registrationData.value.qrisPhotoUri,
+        isAgreed: Boolean
+    ) {
+        _registrationData.value = _registrationData.value.copy(
+            bankName = bankName,
+            bankAccountNumber = bankAccountNumber,
+            bankAccountName = bankAccountName,
+            qrisName = qrisName,
+            qrisPhotoUri = qrisPhotoUri,
+            isAgreed = isAgreed
+        )
+    }
+
+    /**
+     * Memperbarui pengaturan rekening utama & kode QRIS pemilik kos dari halaman Profil Pemilik Kos,
+     * lalu menyinkronkannya ke dokumen users dan seluruh properti kos milik pemilik agar langsung tampil ke penghuni.
+     */
+    fun updateOwnerPaymentSettings(
+        bankName: String,
+        bankAccountNumber: String,
+        bankAccountName: String,
+        qrisName: String,
+        newQrisUri: Uri?,
+        keepExistingQris: Boolean,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        viewModelScope.launch {
+            val uid = firebaseAuth.currentUser?.uid
+            if (uid.isNullOrBlank()) {
+                onError("Sesi login tidak ditemukan.")
+                return@launch
+            }
+            try {
+                val existingQrisUrl = _registrationData.value.qrisImageUrl
+                val resolvedQrisUrl = when {
+                    newQrisUri != null -> ImageUploadHelper.uploadPaymentProof(context, newQrisUri)
+                    keepExistingQris -> existingQrisUrl
+                    else -> ""
+                }
+                if (newQrisUri != null && resolvedQrisUrl.isBlank()) {
+                    onError("Gagal memproses gambar kode QRIS. Coba pilih ulang gambar.")
+                    return@launch
+                }
+                val cleanBank = bankName.trim()
+                val cleanAccNo = bankAccountNumber.trim()
+                val cleanAccName = bankAccountName.trim()
+                val cleanQrisName = if (resolvedQrisUrl.isNotBlank()) qrisName.trim() else ""
+
+                val userDoc = firestore.collection("users").document(uid).get().await()
+                val existingOwnerData = (userDoc.get("ownerData") as? Map<*, *>)
+                    ?.entries
+                    ?.associate { (k, v) -> k.toString() to (v ?: "") }
+                    ?.toMutableMap()
+                    ?: mutableMapOf()
+                existingOwnerData["bankName"] = cleanBank
+                existingOwnerData["bankAccountNumber"] = cleanAccNo
+                existingOwnerData["bankAccountName"] = cleanAccName
+                existingOwnerData["qrisName"] = cleanQrisName
+                existingOwnerData["qrisImageUrl"] = resolvedQrisUrl
+                existingOwnerData["updatedAt"] = System.currentTimeMillis()
+
+                firestore.collection("users").document(uid).set(
+                    mapOf("ownerData" to existingOwnerData),
+                    SetOptions.merge()
+                ).await()
+
+                val paymentPropUpdates = mapOf(
+                    "paymentBankName" to cleanBank,
+                    "paymentAccountNumber" to cleanAccNo,
+                    "paymentAccountName" to cleanAccName,
+                    "paymentQrisName" to cleanQrisName,
+                    "paymentQrisUrl" to resolvedQrisUrl
+                )
+                val updatedProps = mutableListOf<KosUiModel>()
+                for (prop in _ownerProperties.value) {
+                    try {
+                        firestore.collection("properties").document(prop.id).update(paymentPropUpdates).await()
+                    } catch (_: Exception) {}
+                    updatedProps.add(
+                        prop.copy(
+                            paymentBankName = cleanBank,
+                            paymentAccountNumber = cleanAccNo,
+                            paymentAccountName = cleanAccName,
+                            paymentQrisName = cleanQrisName,
+                            paymentQrisUrl = resolvedQrisUrl
+                        )
+                    )
+                }
+                if (updatedProps.isNotEmpty()) {
+                    _ownerProperties.value = updatedProps
+                    _featuredProperty.value = updatedProps.first()
+                }
+
+                val updatedReg = _registrationData.value.copy(
+                    bankName = cleanBank,
+                    bankAccountNumber = cleanAccNo,
+                    bankAccountName = cleanAccName,
+                    qrisName = cleanQrisName,
+                    qrisImageUrl = resolvedQrisUrl,
+                    qrisPhotoUri = null
+                )
+                _registrationData.value = updatedReg
+                sessionManager.saveOwnerRegistration(updatedReg)
+
+                val curDetails = _tenantHousingDetails.value
+                if (sessionManager.getTenantHousingContext().ownerId == uid) {
+                    _tenantHousingDetails.value = curDetails.copy(
+                        paymentBankName = cleanBank,
+                        paymentAccountNumber = cleanAccNo,
+                        paymentAccountName = cleanAccName,
+                        paymentQrisName = cleanQrisName,
+                        paymentQrisUrl = resolvedQrisUrl
+                    )
+                }
+                onSuccess()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Gagal update rekening/QRIS pemilik: ${e.message}")
+                onError(e.message ?: "Gagal menyimpan perubahan rekening & QRIS.")
+            }
+        }
+    }
+
+    private suspend fun backfillPropertyPaymentFields(
+        props: List<KosUiModel>,
+        reg: OwnerRegistrationData
+    ): List<KosUiModel> {
+        val bank = reg.bankName.trim()
+        val accNo = reg.bankAccountNumber.trim()
+        val accHolder = reg.bankAccountName.trim()
+        val qrisName = reg.qrisName.trim()
+        val qrisUrl = reg.qrisImageUrl.trim()
+        if (accNo.isBlank() && qrisUrl.isBlank()) return props
+
+        return props.map { prop ->
+            val needSync = (accNo.isNotBlank() && prop.paymentAccountNumber.isBlank()) ||
+                (qrisUrl.isNotBlank() && prop.paymentQrisUrl.isBlank())
+            if (!needSync) {
+                prop
+            } else {
+                val updates = mutableMapOf<String, Any>()
+                if (prop.paymentBankName.isBlank() && bank.isNotBlank()) updates["paymentBankName"] = bank
+                if (prop.paymentAccountNumber.isBlank() && accNo.isNotBlank()) updates["paymentAccountNumber"] = accNo
+                if (prop.paymentAccountName.isBlank() && accHolder.isNotBlank()) updates["paymentAccountName"] = accHolder
+                if (prop.paymentQrisName.isBlank() && qrisName.isNotBlank()) updates["paymentQrisName"] = qrisName
+                if (prop.paymentQrisUrl.isBlank() && qrisUrl.isNotBlank()) updates["paymentQrisUrl"] = qrisUrl
+                if (updates.isNotEmpty()) {
+                    try {
+                        firestore.collection("properties").document(prop.id).update(updates).await()
+                    } catch (_: Exception) {}
+                }
+                prop.copy(
+                    paymentBankName = prop.paymentBankName.ifBlank { bank },
+                    paymentAccountNumber = prop.paymentAccountNumber.ifBlank { accNo },
+                    paymentAccountName = prop.paymentAccountName.ifBlank { accHolder },
+                    paymentQrisName = prop.paymentQrisName.ifBlank { qrisName },
+                    paymentQrisUrl = prop.paymentQrisUrl.ifBlank { qrisUrl }
+                )
+            }
+        }
+    }
+
     fun updateStep1Data(
         fullName: String,
         nik: String,
@@ -1584,6 +1809,24 @@ class OwnerViewModel @Inject constructor(
                     ImageUploadHelper.KYC_PRIVATE_MARKER
                 }
 
+                val uploadedQrisUrl = if (form.qrisPhotoUri != null) {
+                    // Gambar QRIS bersifat publik untuk penghuni agar dapat dipindai & diunduh, berbeda dengan KYC KTP/Selfie privat.
+                    val url = ImageUploadHelper.uploadPaymentProof(context, form.qrisPhotoUri!!)
+                    if (url.isBlank()) {
+                        _isSubmitting.value = false
+                        onError("Gagal memproses gambar kode QRIS. Pastikan gambar valid dan coba lagi.")
+                        return@launch
+                    }
+                    url
+                } else {
+                    form.qrisImageUrl.trim()
+                }
+                val resolvedQrisName = if (uploadedQrisUrl.isNotBlank()) {
+                    form.qrisName.trim().ifBlank { form.kosName.trim() }
+                } else {
+                    ""
+                }
+
                 // 1. Simpan profil pemilik ke Firestore untuk UID terautentikasi
                 val ownerProfileData = hashMapOf(
                     "isOwner" to true,
@@ -1597,6 +1840,8 @@ class OwnerViewModel @Inject constructor(
                     "bankName" to form.bankName,
                     "bankAccountNumber" to form.bankAccountNumber,
                     "bankAccountName" to form.bankAccountName,
+                    "qrisName" to resolvedQrisName,
+                    "qrisImageUrl" to uploadedQrisUrl,
                     "kosName" to form.kosName,
                     "kosAddress" to form.kosAddress,
                     "district" to form.district.ifBlank { "Kartoharjo" },
@@ -1648,7 +1893,12 @@ class OwnerViewModel @Inject constructor(
                     photoUris = listOf("https://images.unsplash.com/photo-1555854877-bab0e564b8d5?w=600&auto=format&fit=crop&q=80"),
                     contactWhatsapp = form.whatsapp,
                     totalRooms = targetRoomsCount,
-                    availableRooms = targetRoomsCount
+                    availableRooms = targetRoomsCount,
+                    paymentBankName = form.bankName.trim(),
+                    paymentAccountNumber = form.bankAccountNumber.trim(),
+                    paymentAccountName = form.bankAccountName.trim(),
+                    paymentQrisName = resolvedQrisName,
+                    paymentQrisUrl = uploadedQrisUrl
                 )
 
                 val newKos = createdKos.getOrElse { err ->
@@ -1727,7 +1977,13 @@ class OwnerViewModel @Inject constructor(
                 )
 
                 // 4. Update status session menjadi isOwner = true, simpan formulir registrasi lokal, dan aktifkan mode pemilik
-                sessionManager.saveOwnerRegistration(form)
+                val savedForm = form.copy(
+                    qrisName = resolvedQrisName,
+                    qrisImageUrl = uploadedQrisUrl,
+                    qrisPhotoUri = null
+                )
+                _registrationData.value = savedForm
+                sessionManager.saveOwnerRegistration(savedForm)
                 sessionManager.setOwnerStatus(true)
                 sessionManager.setLastAppMode(AppMode.OWNER)
 
@@ -1784,6 +2040,7 @@ class OwnerViewModel @Inject constructor(
                 "Dilarang membawa hewan peliharaan"
             )
 
+            val regPayment = sessionManager.getOwnerRegistration() ?: _registrationData.value
             val result = propertyRepository.createProperty(
                 ownerId = currentUid,
                 ownerName = currentProfile.value?.fullName ?: "Pemilik Kos",
@@ -1802,7 +2059,12 @@ class OwnerViewModel @Inject constructor(
                 photoUris = listOf(uploadedUrl),
                 contactWhatsapp = currentProfile.value?.phone ?: "6287757771142",
                 totalRooms = totalRooms,
-                availableRooms = totalRooms
+                availableRooms = totalRooms,
+                paymentBankName = regPayment.bankName.trim(),
+                paymentAccountNumber = regPayment.bankAccountNumber.trim(),
+                paymentAccountName = regPayment.bankAccountName.trim(),
+                paymentQrisName = regPayment.qrisName.trim(),
+                paymentQrisUrl = regPayment.qrisImageUrl.trim()
             )
 
             result.fold(
@@ -3094,7 +3356,7 @@ class OwnerViewModel @Inject constructor(
      * Mengkorelasikan status ke Firestore & daftar invoice Pemilik Kos.
      */
     fun submitTenantPayment(
-        paymentMethod: String,
+        paymentOption: TenantPaymentOption,
         proofUri: Uri?,
         onSuccess: () -> Unit,
         onError: (String) -> Unit
@@ -3198,8 +3460,34 @@ class OwnerViewModel @Inject constructor(
                     ?: currentMonthPeriod
                 val invoiceDueDate = existingOpenInvoice?.dueDate?.takeIf { it.isNotBlank() } ?: "-"
 
-                val ownerRegBankNo = sessionManager.getOwnerRegistration()?.bankAccountNumber.orEmpty()
-                val targetBankNo = ownerRegBankNo.ifBlank { paymentMethod }
+                val resolvedPaymentInfo = _tenantHousingDetails.value.resolvePaymentInfo().let { detailInfo ->
+                    if (detailInfo.accountNumber.isNotBlank() && detailInfo.qrisImageUrl.isNotBlank()) {
+                        detailInfo
+                    } else {
+                        val fallbackReg = if (ownerId == firebaseAuth.currentUser?.uid) {
+                            sessionManager.getOwnerRegistration() ?: _registrationData.value
+                        } else null
+                        PaymentMethodUtils.resolvePaymentInfo(
+                            propBankName = detailInfo.bankName,
+                            propAccountNumber = detailInfo.accountNumber,
+                            propAccountHolder = detailInfo.accountHolder,
+                            propQrisName = detailInfo.qrisName,
+                            propQrisUrl = detailInfo.qrisImageUrl,
+                            ownerBankName = fallbackReg?.bankName.orEmpty(),
+                            ownerAccountNumber = fallbackReg?.bankAccountNumber.orEmpty(),
+                            ownerAccountHolder = fallbackReg?.bankAccountName.orEmpty(),
+                            ownerQrisName = fallbackReg?.qrisName.orEmpty(),
+                            ownerQrisUrl = fallbackReg?.qrisImageUrl.orEmpty(),
+                            invoicePaymentMethod = existingOpenInvoice?.paymentMethod.orEmpty(),
+                            invoiceBankAccount = existingOpenInvoice?.bankAccountNumber.orEmpty(),
+                            invoiceAccountHolder = existingOpenInvoice?.bankAccountTargetName.orEmpty(),
+                            fallbackOwnerName = _tenantHousingDetails.value.ownerName.ifBlank { kosName }
+                        )
+                    }
+                }
+                val finalMethodLabel = PaymentMethodUtils.formatInvoiceMethodLabel(paymentOption, resolvedPaymentInfo)
+                val targetBankNo = PaymentMethodUtils.resolveInvoiceAccountNumber(paymentOption, resolvedPaymentInfo)
+                val targetAccName = PaymentMethodUtils.resolveInvoiceTargetName(paymentOption, resolvedPaymentInfo, kosName)
 
                 val submittedInvoice = OwnerInvoiceItem(
                     id = invoiceId,
@@ -3211,9 +3499,9 @@ class OwnerViewModel @Inject constructor(
                     dueDate = invoiceDueDate,
                     hasProof = uploadedUrl != null,
                     proofImageUrl = uploadedUrl,
-                    paymentMethod = paymentMethod,
+                    paymentMethod = finalMethodLabel,
                     bankAccountNumber = targetBankNo,
-                    bankAccountTargetName = kosName,
+                    bankAccountTargetName = targetAccName,
                     paymentDate = paymentDateStr,
                     rejectionReason = null,
                     tenantPhone = tenantPhone,

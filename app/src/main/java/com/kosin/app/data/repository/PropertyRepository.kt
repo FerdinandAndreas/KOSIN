@@ -441,7 +441,12 @@ class PropertyRepository @Inject constructor(
         contactWhatsapp: String = "6287757771142",
         totalRooms: Int = 0,
         availableRooms: Int = totalRooms,
-        rooms: List<RoomUiModel> = emptyList()
+        rooms: List<RoomUiModel> = emptyList(),
+        paymentBankName: String = "",
+        paymentAccountNumber: String = "",
+        paymentAccountName: String = "",
+        paymentQrisName: String = "",
+        paymentQrisUrl: String = ""
     ): Result<KosUiModel> = withContext(Dispatchers.IO) {
         val newId = "kos-" + UUID.randomUUID().toString().take(8)
         val shareablePhotos = photoUris.filter {
@@ -482,7 +487,12 @@ class PropertyRepository @Inject constructor(
             primaryBadge = "Baru Terdaftar",
             rules = rules,
             rooms = rooms,
-            createdAt = createdAtMs
+            createdAt = createdAtMs,
+            paymentBankName = paymentBankName,
+            paymentAccountNumber = paymentAccountNumber,
+            paymentAccountName = paymentAccountName,
+            paymentQrisName = paymentQrisName,
+            paymentQrisUrl = paymentQrisUrl
         )
 
         try {
@@ -510,7 +520,12 @@ class PropertyRepository @Inject constructor(
                 "rating" to 5.0,
                 "reviewCount" to 0,
                 "status" to "published",
-                "createdAt" to createdAtMs
+                "createdAt" to createdAtMs,
+                "paymentBankName" to paymentBankName,
+                "paymentAccountNumber" to paymentAccountNumber,
+                "paymentAccountName" to paymentAccountName,
+                "paymentQrisName" to paymentQrisName,
+                "paymentQrisUrl" to paymentQrisUrl
             )
             firestore.collection("properties").document(newId).set(propData).await()
             _createdProperties.value = listOf(newKosUiModel) + _createdProperties.value.filter { it.id != newId }
@@ -724,7 +739,12 @@ class PropertyRepository @Inject constructor(
             ownerId = doc.getString("ownerId").orEmpty(),
             rules = rules,
             rooms = realRooms,
-            createdAt = createdAt
+            createdAt = createdAt,
+            paymentBankName = doc.getString("paymentBankName").orEmpty(),
+            paymentAccountNumber = doc.getString("paymentAccountNumber").orEmpty(),
+            paymentAccountName = doc.getString("paymentAccountName").orEmpty(),
+            paymentQrisName = doc.getString("paymentQrisName").orEmpty(),
+            paymentQrisUrl = doc.getString("paymentQrisUrl").orEmpty()
         )
     }
 

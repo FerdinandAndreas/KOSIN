@@ -33,11 +33,14 @@ data class OwnerRegistrationData(
     val rulesText: String = "",
     val facilities: List<String> = listOf("Wi-Fi", "Parkir", "AC", "Kamar Mandi Dalam", "Dapur"),
 
-    // Step 3: Dokumen & Rekening
+    // Step 3: Dokumen, Rekening Utama & QRIS
     val selfiePhotoUri: Uri? = null,
     val selfieAssetName: String = "Selfie.webp",
     val bankName: String = "BCA",
     val bankAccountNumber: String = "",
     val bankAccountName: String = "",
+    val qrisPhotoUri: Uri? = null,
+    val qrisImageUrl: String = "",
+    val qrisName: String = "",
     val isAgreed: Boolean = false
 )
